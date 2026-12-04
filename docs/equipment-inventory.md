@@ -8,7 +8,7 @@ An entry detailing the equipment installed on a vessel. Only 1 should exist per 
 
 | Abstract            | Extensible | Status         | Identifiable | Custom Properties | Additional Properties | Access Restrictions | Defined In                                                                                |
 | :------------------ | :--------- | :------------- | :----------- | :---------------- | :-------------------- | :------------------ | :---------------------------------------------------------------------------------------- |
-| Can be instantiated | No         | Unknown status | No           | Forbidden         | Allowed               | none                | [equipment-inventory.json](schemas/entry/equipment-inventory.json "open original schema") |
+| Can be instantiated | No         | Unknown status | No           | Forbidden         | Forbidden             | none                | [equipment-inventory.json](schemas/entry/equipment-inventory.json "open original schema") |
 
 ## Equipment inventory Type
 
@@ -20,11 +20,11 @@ all of
 
 # Equipment inventory Properties
 
-| Property                  | Type     | Required | Nullable       | Defined by                                                                                                                                                     |
-| :------------------------ | :------- | :------- | :------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [entry_type](#entry_type) | `string` | Required | cannot be null | [Equipment inventory](equipment-inventory-properties-entry_type.md "https://poseidat.org/schema/entry/equipment-inventory.json#/properties/entry_type")        |
-| [equipment](#equipment)   | `array`  | Required | cannot be null | [Equipment inventory](equipment-inventory-properties-equipment-on-board.md "https://poseidat.org/schema/entry/equipment-inventory.json#/properties/equipment") |
-| Additional Properties     | Any      | Optional | can be null    |                                                                                                                                                                |
+| Property                                                                 | Type          | Required | Nullable       | Defined by                                                                                                                                                                                                                                 |
+| :----------------------------------------------------------------------- | :------------ | :------- | :------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [entry_type](#entry_type)                                                | `string`      | Required | cannot be null | [Equipment inventory](equipment-inventory-properties-entry_type.md "https://poseidat.org/schema/entry/equipment-inventory.json#/properties/entry_type")                                                                                    |
+| [equipment](#equipment)                                                  | `array`       | Required | cannot be null | [Equipment inventory](equipment-inventory-properties-equipment-on-board.md "https://poseidat.org/schema/entry/equipment-inventory.json#/properties/equipment")                                                                             |
+| `^(journal_id\|entry_id\|entry_datetime\|revision\|immutable\|remarks)$` | Not specified | Optional | cannot be null | [Equipment inventory](equipment-inventory-patternproperties-base-entry-property.md "https://poseidat.org/schema/entry/equipment-inventory.json#/patternProperties/^(journal_id\|entry_id\|entry_datetime\|revision\|immutable\|remarks)$") |
 
 ## entry_type
 
@@ -84,6 +84,20 @@ The collection of equipment for the vessel
 
 **unique items**: all items in this array must be unique. Duplicates are not allowed.
 
-## Additional Properties
+## Pattern: `^(journal_id|entry_id|entry_datetime|revision|immutable|remarks)$`
 
-Additional properties are allowed and do not have to follow a specific schema
+A property that the base entry schema defines and validates
+
+`^(journal_id|entry_id|entry_datetime|revision|immutable|remarks)$`
+
+*   is optional
+
+*   Type: unknown ([Base entry property](equipment-inventory-patternproperties-base-entry-property.md))
+
+*   cannot be null
+
+*   defined in: [Equipment inventory](equipment-inventory-patternproperties-base-entry-property.md "https://poseidat.org/schema/entry/equipment-inventory.json#/patternProperties/^(journal_id|entry_id|entry_datetime|revision|immutable|remarks)$")
+
+### ^(journal_id|entry_id|entry_datetime|revision|immutable|remarks)$ Type
+
+unknown ([Base entry property](equipment-inventory-patternproperties-base-entry-property.md))
