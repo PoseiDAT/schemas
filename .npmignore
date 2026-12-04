@@ -10,5 +10,7 @@ poseidat-schemas-*.tgz
 .githooks
 .github
 .nvmrc
+.release-please-manifest.json
 CODEOWNERS
 licence-exemptions.json
+release-please-config.json

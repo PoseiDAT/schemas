@@ -173,6 +173,22 @@ Do not push to `master` directly.
 
 Commits follow [Conventional Commits](https://www.conventionalcommits.org/).
 
+### Releasing
+
+Releases are fully handled by GitHub Actions (`.github/workflows/release.yml`); never publish from a laptop.
+
+1. Merge pull requests with conventional commit titles into `master`
+2. release-please opens or updates a release pull request with the version bump and changelog
+3. Merging the release pull request creates the tag and GitHub release, and the release workflow runs `npm publish`
+
+See [trusted publishing](https://docs.npmjs.com/trusted-publishers) for background.
+
+One-time setup:
+
+- npm: trusted publisher for this repository, workflow `release.yml` and environment `npm-publish`
+- GitHub: the `npm-publish` environment, limited to `master`
+- GitHub: an organization GitHub App with contents, pull requests and issues write access on this repository; its client id as the `RELEASE_APP_CLIENT_ID` repository variable and its private key as the `RELEASE_APP_PRIVATE_KEY` repository secret
+
 ## Compliance
 
 The shared supply-chain workflow of SpringTree gates this repository (`.github/workflows/compliance.yml`).
