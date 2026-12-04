@@ -146,7 +146,7 @@ These will evolve as the project continues.
 This repository is setup to help develop and validate new and existing schemas for PoseiDAT.
 
 If you want to get involved with developing the PoseiDAT schemas you can clone this repository.
-You will need to have  NodeJS v12 installed
+You need Node.js v24.22.3. The version is pinned in `.nvmrc`, so `nvm use` or `fnm use` selects it.
 
 ```bash
 git clone git@github.com:PoseiDAT/schemas.git
@@ -163,6 +163,48 @@ All the code and unit tests are written in TypeScript targeted for NodeJS.
 You can check the line based coverage after running `npm run test` by opening `coverage/lcov-report/index.html` in a web browser.
 
 Documentation is generated on each build and hosted on [github pages](https://poseidat.github.io/schemas/). You can locally test them with `npm run docs`.
+
+### Branch strategy
+
+All changes reach the `master` branch through a reviewed pull request.
+Do not push to `master` directly.
+
+### Commit messages
+
+Commits follow [Conventional Commits](https://www.conventionalcommits.org/).
+
+## Compliance
+
+The shared supply-chain workflow of SpringTree gates this repository (`.github/workflows/compliance.yml`).
+It runs four gates on every pull request and scans the full history every week:
+
+| Gate         | Refuses                                                 |
+| ------------ | ------------------------------------------------------- |
+| `secrets`    | a credential committed anywhere in the scanned range    |
+| `licences`   | a dependency whose licence is not on the allow-list     |
+| `code`       | a code pattern the ruleset classes as a security defect |
+| `quarantine` | a missing or incorrect package-cooldown window          |
+
+Fix a red gate here, in this repository.
+[`springtree-ci-workflows`](https://github.com/SpringTree/springtree-ci-workflows) documents what each gate does and which inputs it takes.
+
+npm refuses packages younger than seven days (`min-release-age` in `.npmrc`).
+That window is a management decision, not a local preference. Do not lower it here.
+
+The gates do not run on a pull request from a fork, because that runs unreviewed code on the runners of the project.
+A maintainer reviews such a change first and then pushes it to a branch of this repository.
+
+### Before you push
+
+```bash
+git config core.hooksPath .githooks   # once per clone
+brew install gitleaks                 # once per machine
+```
+
+The hook scans the commits that you are about to push.
+Without gitleaks on your machine, the hook refuses the push.
+The hook is feedback, not enforcement: `git push --no-verify` skips it, but CI still scans the same commits.
+Skip it only in an emergency.
 
 ## Installation
 

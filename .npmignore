@@ -5,3 +5,10 @@ docs
 tsconfig.json
 tsconfig.tsbuildinfo
 poseidat-schemas-*.tgz
+
+# Repository tooling and policy files, not part of the published package
+.githooks
+.github
+.nvmrc
+CODEOWNERS
+licence-exemptions.json

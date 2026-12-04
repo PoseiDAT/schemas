@@ -71,5 +71,8 @@
     "ajv": "^7.0.4",
     "ajv-formats": "^1.5.1",
     "ajv-keywords": "^4.0.0"
+  },
+  "overrides": {
+    "ferrum": "1.9.3"
   }
 }

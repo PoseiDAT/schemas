@@ -1,0 +1,48 @@
+# The project's own checks: install, build, lint and tests.
+#
+# Kept separate from compliance.yml. That one is the shared supply-chain gate,
+# defined centrally; this one is this project's build, which it owns and may
+# extend freely.
+#
+# The job key is the status-check name a branch ruleset must require: `verify`.
+# Require it only after it has reported once — a required check that has never
+# run leaves every pull request waiting rather than failing.
+
+name: verify
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    # Never run on a pull request from a fork: this repository is public, and
+    # the install and build below would execute a stranger's code on our
+    # runners before anyone has read it. Same guard as compliance.yml. A
+    # maintainer reviews a fork's change and pushes it to a branch here.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          # .nvmrc holds the one pinned Node version, so CI and a developer's
+          # `nvm use` / `fnm use` agree. Raise it there deliberately, once the
+          # release has cleared the same quarantine window as any dependency.
+          node-version-file: .nvmrc
+          # Off, so no dependency cache is shared between workflows of a public
+          # repository.
+          package-manager-cache: false
+
+      # `npm ci` installs exactly what package-lock.json records: a lockfile
+      # that drifts inside CI would pass checks against dependencies nobody
+      # reviewed. It also runs the `prepare` script, which is the full build
+      # (typings, compile, schema copy and docs).
+      - run: npm ci
+
+      - run: npm run lint
+
+      - run: npm test
