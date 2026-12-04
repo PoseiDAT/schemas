@@ -14,3 +14,11 @@ tsconfig.tsbuildinfo
 
 # NPM pack output
 poseidat-schemas-*.tgz
+
+# dotenv environment variable files
+.env
+.env.*
+!.env.example
+
+# Local-only Claude Code permission overrides (not shared policy)
+.claude/settings.local.json
