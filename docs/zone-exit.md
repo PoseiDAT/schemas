@@ -8,7 +8,7 @@ Exit declaration of a fishing zone
 
 | Abstract            | Extensible | Status         | Identifiable | Custom Properties | Additional Properties | Access Restrictions | Defined In                                                            |
 | :------------------ | :--------- | :------------- | :----------- | :---------------- | :-------------------- | :------------------ | :-------------------------------------------------------------------- |
-| Can be instantiated | No         | Unknown status | No           | Forbidden         | Allowed               | none                | [zone-exit.json](schemas/entry/zone-exit.json "open original schema") |
+| Can be instantiated | No         | Unknown status | No           | Forbidden         | Forbidden             | none                | [zone-exit.json](schemas/entry/zone-exit.json "open original schema") |
 
 ## ZoneExit Type
 
@@ -20,18 +20,18 @@ all of
 
 # ZoneExit Properties
 
-| Property                                                | Type      | Required | Nullable       | Defined by                                                                                                                                             |
-| :------------------------------------------------------ | :-------- | :------- | :------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [entry_type](#entry_type)                               | `string`  | Required | cannot be null | [ZoneExit](zone-exit-properties-entry_type.md "https://poseidat.org/schema/entry/zone-exit.json#/properties/entry_type")                               |
-| [activity_date](#activity_date)                         | `string`  | Required | cannot be null | [ZoneExit](zone-exit-properties-activity_date.md "https://poseidat.org/schema/entry/zone-exit.json#/properties/activity_date")                         |
-| [zone](#zone)                                           | `object`  | Required | cannot be null | [ZoneExit](fishing-tow-properties-fishing-zone.md "https://poseidat.org/schema/core/fishing-zone.json#/properties/zone")                               |
-| [location](#location)                                   | `object`  | Required | cannot be null | [ZoneExit](trip-entry-properties-position.md "https://poseidat.org/schema/core/measurement/position.json#/properties/location")                        |
-| [catch_on_board](#catch_on_board)                       | `array`   | Optional | cannot be null | [ZoneExit](zone-exit-properties-catch-on-board.md "https://poseidat.org/schema/entry/zone-exit.json#/properties/catch_on_board")                       |
-| [target_species](#target_species)                       | `string`  | Optional | cannot be null | [ZoneExit](zone-exit-properties-target_species.md "https://poseidat.org/schema/entry/zone-exit.json#/properties/target_species")                       |
-| [effort_zone](#effort_zone)                             | `string`  | Optional | cannot be null | [ZoneExit](zone-enter-properties-effort-zone.md "https://poseidat.org/schema/enum/effort-zone.json#/properties/effort_zone")                           |
-| [trans_zonal_fishing](#trans_zonal_fishing)             | `boolean` | Optional | cannot be null | [ZoneExit](zone-exit-properties-trans_zonal_fishing.md "https://poseidat.org/schema/entry/zone-exit.json#/properties/trans_zonal_fishing")             |
-| [trans_zonal_fishing_zones](#trans_zonal_fishing_zones) | `array`   | Optional | cannot be null | [ZoneExit](zone-exit-properties-trans-zonal-fishing-areas.md "https://poseidat.org/schema/entry/zone-exit.json#/properties/trans_zonal_fishing_zones") |
-| Additional Properties                                   | Any       | Optional | can be null    |                                                                                                                                                        |
+| Property                                                                 | Type          | Required | Nullable       | Defined by                                                                                                                                                                                                  |
+| :----------------------------------------------------------------------- | :------------ | :------- | :------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [entry_type](#entry_type)                                                | `string`      | Required | cannot be null | [ZoneExit](zone-exit-properties-entry_type.md "https://poseidat.org/schema/entry/zone-exit.json#/properties/entry_type")                                                                                    |
+| [activity_date](#activity_date)                                          | `string`      | Required | cannot be null | [ZoneExit](zone-exit-properties-activity_date.md "https://poseidat.org/schema/entry/zone-exit.json#/properties/activity_date")                                                                              |
+| [zone](#zone)                                                            | `object`      | Required | cannot be null | [ZoneExit](fishing-tow-properties-fishing-zone.md "https://poseidat.org/schema/core/fishing-zone.json#/properties/zone")                                                                                    |
+| [location](#location)                                                    | `object`      | Required | cannot be null | [ZoneExit](trip-entry-properties-position.md "https://poseidat.org/schema/core/measurement/position.json#/properties/location")                                                                             |
+| [catch_on_board](#catch_on_board)                                        | `array`       | Optional | cannot be null | [ZoneExit](zone-exit-properties-catch-on-board.md "https://poseidat.org/schema/entry/zone-exit.json#/properties/catch_on_board")                                                                            |
+| [target_species](#target_species)                                        | `string`      | Optional | cannot be null | [ZoneExit](zone-exit-properties-target_species.md "https://poseidat.org/schema/entry/zone-exit.json#/properties/target_species")                                                                            |
+| [effort_zone](#effort_zone)                                              | `string`      | Optional | cannot be null | [ZoneExit](zone-enter-properties-effort-zone.md "https://poseidat.org/schema/enum/effort-zone.json#/properties/effort_zone")                                                                                |
+| [trans_zonal_fishing](#trans_zonal_fishing)                              | `boolean`     | Optional | cannot be null | [ZoneExit](zone-exit-properties-trans_zonal_fishing.md "https://poseidat.org/schema/entry/zone-exit.json#/properties/trans_zonal_fishing")                                                                  |
+| [trans_zonal_fishing_zones](#trans_zonal_fishing_zones)                  | `array`       | Optional | cannot be null | [ZoneExit](zone-exit-properties-trans-zonal-fishing-areas.md "https://poseidat.org/schema/entry/zone-exit.json#/properties/trans_zonal_fishing_zones")                                                      |
+| `^(journal_id\|entry_id\|entry_datetime\|revision\|immutable\|remarks)$` | Not specified | Optional | cannot be null | [ZoneExit](zone-exit-patternproperties-base-entry-property.md "https://poseidat.org/schema/entry/zone-exit.json#/patternProperties/^(journal_id\|entry_id\|entry_datetime\|revision\|immutable\|remarks)$") |
 
 ## entry_type
 
@@ -246,6 +246,20 @@ The zones involved in trans-zonal fishing. NLD: NLTRZ
 
 `object[]` ([Fishing zone](fishing-tow-properties-fishing-zone.md))
 
-## Additional Properties
+## Pattern: `^(journal_id|entry_id|entry_datetime|revision|immutable|remarks)$`
 
-Additional properties are allowed and do not have to follow a specific schema
+A property that the base entry schema defines and validates
+
+`^(journal_id|entry_id|entry_datetime|revision|immutable|remarks)$`
+
+*   is optional
+
+*   Type: unknown ([Base entry property](zone-exit-patternproperties-base-entry-property.md))
+
+*   cannot be null
+
+*   defined in: [ZoneExit](zone-exit-patternproperties-base-entry-property.md "https://poseidat.org/schema/entry/zone-exit.json#/patternProperties/^(journal_id|entry_id|entry_datetime|revision|immutable|remarks)$")
+
+### ^(journal_id|entry_id|entry_datetime|revision|immutable|remarks)$ Type
+
+unknown ([Base entry property](zone-exit-patternproperties-base-entry-property.md))

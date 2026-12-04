@@ -8,7 +8,7 @@ An entry detailing the registered details of a vessel like hull number, flag sta
 
 | Abstract            | Extensible | Status         | Identifiable | Custom Properties | Additional Properties | Access Restrictions | Defined In                                                                                |
 | :------------------ | :--------- | :------------- | :----------- | :---------------- | :-------------------- | :------------------ | :---------------------------------------------------------------------------------------- |
-| Can be instantiated | No         | Unknown status | No           | Forbidden         | Allowed               | none                | [vessel-registration.json](schemas/entry/vessel-registration.json "open original schema") |
+| Can be instantiated | No         | Unknown status | No           | Forbidden         | Forbidden             | none                | [vessel-registration.json](schemas/entry/vessel-registration.json "open original schema") |
 
 ## Vessel registration Type
 
@@ -20,11 +20,11 @@ all of
 
 # Vessel registration Properties
 
-| Property                  | Type     | Required | Nullable       | Defined by                                                                                                                                              |
-| :------------------------ | :------- | :------- | :------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [entry_type](#entry_type) | `string` | Required | cannot be null | [Vessel registration](vessel-registration-properties-entry_type.md "https://poseidat.org/schema/entry/vessel-registration.json#/properties/entry_type") |
-| [vessel](#vessel)         | `object` | Required | cannot be null | [Vessel registration](vessel-registration-properties-vessel.md "https://poseidat.org/schema/core/vessel.json#/properties/vessel")                       |
-| Additional Properties     | Any      | Optional | can be null    |                                                                                                                                                         |
+| Property                                                                 | Type          | Required | Nullable       | Defined by                                                                                                                                                                                                                                 |
+| :----------------------------------------------------------------------- | :------------ | :------- | :------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [entry_type](#entry_type)                                                | `string`      | Required | cannot be null | [Vessel registration](vessel-registration-properties-entry_type.md "https://poseidat.org/schema/entry/vessel-registration.json#/properties/entry_type")                                                                                    |
+| [vessel](#vessel)                                                        | `object`      | Required | cannot be null | [Vessel registration](vessel-registration-properties-vessel.md "https://poseidat.org/schema/core/vessel.json#/properties/vessel")                                                                                                          |
+| `^(journal_id\|entry_id\|entry_datetime\|revision\|immutable\|remarks)$` | Not specified | Optional | cannot be null | [Vessel registration](vessel-registration-patternproperties-base-entry-property.md "https://poseidat.org/schema/entry/vessel-registration.json#/patternProperties/^(journal_id\|entry_id\|entry_datetime\|revision\|immutable\|remarks)$") |
 
 ## entry_type
 
@@ -78,6 +78,20 @@ The vessel information
 
 `object` ([Vessel](vessel-registration-properties-vessel.md))
 
-## Additional Properties
+## Pattern: `^(journal_id|entry_id|entry_datetime|revision|immutable|remarks)$`
 
-Additional properties are allowed and do not have to follow a specific schema
+A property that the base entry schema defines and validates
+
+`^(journal_id|entry_id|entry_datetime|revision|immutable|remarks)$`
+
+*   is optional
+
+*   Type: unknown ([Base entry property](vessel-registration-patternproperties-base-entry-property.md))
+
+*   cannot be null
+
+*   defined in: [Vessel registration](vessel-registration-patternproperties-base-entry-property.md "https://poseidat.org/schema/entry/vessel-registration.json#/patternProperties/^(journal_id|entry_id|entry_datetime|revision|immutable|remarks)$")
+
+### ^(journal_id|entry_id|entry_datetime|revision|immutable|remarks)$ Type
+
+unknown ([Base entry property](vessel-registration-patternproperties-base-entry-property.md))

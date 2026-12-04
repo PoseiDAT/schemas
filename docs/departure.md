@@ -8,7 +8,7 @@ A departure from port event
 
 | Abstract            | Extensible | Status         | Identifiable | Custom Properties | Additional Properties | Access Restrictions | Defined In                                                            |
 | :------------------ | :--------- | :------------- | :----------- | :---------------- | :-------------------- | :------------------ | :-------------------------------------------------------------------- |
-| Can be instantiated | No         | Unknown status | No           | Forbidden         | Allowed               | none                | [departure.json](schemas/entry/departure.json "open original schema") |
+| Can be instantiated | No         | Unknown status | No           | Forbidden         | Forbidden             | none                | [departure.json](schemas/entry/departure.json "open original schema") |
 
 ## Departure Type
 
@@ -20,16 +20,16 @@ all of
 
 # Departure Properties
 
-| Property                                      | Type     | Required | Nullable       | Defined by                                                                                                                                      |
-| :-------------------------------------------- | :------- | :------- | :------------- | :---------------------------------------------------------------------------------------------------------------------------------------------- |
-| [entry_type](#entry_type)                     | `string` | Required | cannot be null | [Departure](departure-properties-entry_type.md "https://poseidat.org/schema/entry/departure.json#/properties/entry_type")                       |
-| [trip](#trip)                                 | `object` | Required | cannot be null | [Departure](arrival-properties-trip-entry.md "https://poseidat.org/schema/core/trip-entry.json#/properties/trip")                               |
-| [activity_date](#activity_date)               | `string` | Required | cannot be null | [Departure](departure-properties-activity_date.md "https://poseidat.org/schema/entry/departure.json#/properties/activity_date")                 |
-| [port](#port)                                 | `object` | Required | cannot be null | [Departure](arrival-properties-port.md "https://poseidat.org/schema/core/port.json#/properties/port")                                           |
-| [anticipated_activity](#anticipated_activity) | `string` | Optional | cannot be null | [Departure](departure-properties-reason-departure.md "https://poseidat.org/schema/enum/reason-departure.json#/properties/anticipated_activity") |
-| [gear_on_board](#gear_on_board)               | `array`  | Optional | cannot be null | [Departure](departure-properties-gear-on-board.md "https://poseidat.org/schema/entry/departure.json#/properties/gear_on_board")                 |
-| [catch_on_board](#catch_on_board)             | `array`  | Optional | cannot be null | [Departure](departure-properties-catch-on-board.md "https://poseidat.org/schema/entry/departure.json#/properties/catch_on_board")               |
-| Additional Properties                         | Any      | Optional | can be null    |                                                                                                                                                 |
+| Property                                                                 | Type          | Required | Nullable       | Defined by                                                                                                                                                                                                   |
+| :----------------------------------------------------------------------- | :------------ | :------- | :------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [entry_type](#entry_type)                                                | `string`      | Required | cannot be null | [Departure](departure-properties-entry_type.md "https://poseidat.org/schema/entry/departure.json#/properties/entry_type")                                                                                    |
+| [trip](#trip)                                                            | `object`      | Required | cannot be null | [Departure](arrival-properties-trip-entry.md "https://poseidat.org/schema/core/trip-entry.json#/properties/trip")                                                                                            |
+| [activity_date](#activity_date)                                          | `string`      | Required | cannot be null | [Departure](departure-properties-activity_date.md "https://poseidat.org/schema/entry/departure.json#/properties/activity_date")                                                                              |
+| [port](#port)                                                            | `object`      | Required | cannot be null | [Departure](arrival-properties-port.md "https://poseidat.org/schema/core/port.json#/properties/port")                                                                                                        |
+| [anticipated_activity](#anticipated_activity)                            | `string`      | Optional | cannot be null | [Departure](departure-properties-reason-departure.md "https://poseidat.org/schema/enum/reason-departure.json#/properties/anticipated_activity")                                                              |
+| [gear_on_board](#gear_on_board)                                          | `array`       | Optional | cannot be null | [Departure](departure-properties-gear-on-board.md "https://poseidat.org/schema/entry/departure.json#/properties/gear_on_board")                                                                              |
+| [catch_on_board](#catch_on_board)                                        | `array`       | Optional | cannot be null | [Departure](departure-properties-catch-on-board.md "https://poseidat.org/schema/entry/departure.json#/properties/catch_on_board")                                                                            |
+| `^(journal_id\|entry_id\|entry_datetime\|revision\|immutable\|remarks)$` | Not specified | Optional | cannot be null | [Departure](departure-patternproperties-base-entry-property.md "https://poseidat.org/schema/entry/departure.json#/patternProperties/^(journal_id\|entry_id\|entry_datetime\|revision\|immutable\|remarks)$") |
 
 ## entry_type
 
@@ -194,6 +194,20 @@ The previously caught fish present on board the vessel
 
 `object[]` ([Fishing catch](arrival-properties-catch-on-board-fishing-catch.md))
 
-## Additional Properties
+## Pattern: `^(journal_id|entry_id|entry_datetime|revision|immutable|remarks)$`
 
-Additional properties are allowed and do not have to follow a specific schema
+A property that the base entry schema defines and validates
+
+`^(journal_id|entry_id|entry_datetime|revision|immutable|remarks)$`
+
+*   is optional
+
+*   Type: unknown ([Base entry property](departure-patternproperties-base-entry-property.md))
+
+*   cannot be null
+
+*   defined in: [Departure](departure-patternproperties-base-entry-property.md "https://poseidat.org/schema/entry/departure.json#/patternProperties/^(journal_id|entry_id|entry_datetime|revision|immutable|remarks)$")
+
+### ^(journal_id|entry_id|entry_datetime|revision|immutable|remarks)$ Type
+
+unknown ([Base entry property](departure-patternproperties-base-entry-property.md))

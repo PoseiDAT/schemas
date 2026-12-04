@@ -8,7 +8,7 @@ Enter declaration of a fishing zone
 
 | Abstract            | Extensible | Status         | Identifiable | Custom Properties | Additional Properties | Access Restrictions | Defined In                                                              |
 | :------------------ | :--------- | :------------- | :----------- | :---------------- | :-------------------- | :------------------ | :---------------------------------------------------------------------- |
-| Can be instantiated | No         | Unknown status | No           | Forbidden         | Allowed               | none                | [zone-enter.json](schemas/entry/zone-enter.json "open original schema") |
+| Can be instantiated | No         | Unknown status | No           | Forbidden         | Forbidden             | none                | [zone-enter.json](schemas/entry/zone-enter.json "open original schema") |
 
 ## ZoneEnter Type
 
@@ -20,18 +20,18 @@ all of
 
 # ZoneEnter Properties
 
-| Property                                    | Type      | Required | Nullable       | Defined by                                                                                                                                    |
-| :------------------------------------------ | :-------- | :------- | :------------- | :-------------------------------------------------------------------------------------------------------------------------------------------- |
-| [entry_type](#entry_type)                   | `string`  | Required | cannot be null | [ZoneEnter](zone-enter-properties-entry_type.md "https://poseidat.org/schema/entry/zone-enter.json#/properties/entry_type")                   |
-| [activity_date](#activity_date)             | `string`  | Required | cannot be null | [ZoneEnter](zone-enter-properties-activity_date.md "https://poseidat.org/schema/entry/zone-enter.json#/properties/activity_date")             |
-| [zone](#zone)                               | `object`  | Required | cannot be null | [ZoneEnter](fishing-tow-properties-fishing-zone.md "https://poseidat.org/schema/core/fishing-zone.json#/properties/zone")                     |
-| [location](#location)                       | `object`  | Required | cannot be null | [ZoneEnter](trip-entry-properties-position.md "https://poseidat.org/schema/core/measurement/position.json#/properties/location")              |
-| [catch_on_board](#catch_on_board)           | `array`   | Optional | cannot be null | [ZoneEnter](zone-enter-properties-catch-on-board.md "https://poseidat.org/schema/entry/zone-enter.json#/properties/catch_on_board")           |
-| [target_species](#target_species)           | `string`  | Optional | cannot be null | [ZoneEnter](zone-enter-properties-target_species.md "https://poseidat.org/schema/entry/zone-enter.json#/properties/target_species")           |
-| [directed_species](#directed_species)       | `string`  | Optional | cannot be null | [ZoneEnter](zone-enter-properties-directed_species.md "https://poseidat.org/schema/entry/zone-enter.json#/properties/directed_species")       |
-| [effort_zone](#effort_zone)                 | `string`  | Optional | cannot be null | [ZoneEnter](zone-enter-properties-effort-zone.md "https://poseidat.org/schema/enum/effort-zone.json#/properties/effort_zone")                 |
-| [trans_zonal_fishing](#trans_zonal_fishing) | `boolean` | Optional | cannot be null | [ZoneEnter](zone-enter-properties-trans_zonal_fishing.md "https://poseidat.org/schema/entry/zone-enter.json#/properties/trans_zonal_fishing") |
-| Additional Properties                       | Any       | Optional | can be null    |                                                                                                                                               |
+| Property                                                                 | Type          | Required | Nullable       | Defined by                                                                                                                                                                                                     |
+| :----------------------------------------------------------------------- | :------------ | :------- | :------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [entry_type](#entry_type)                                                | `string`      | Required | cannot be null | [ZoneEnter](zone-enter-properties-entry_type.md "https://poseidat.org/schema/entry/zone-enter.json#/properties/entry_type")                                                                                    |
+| [activity_date](#activity_date)                                          | `string`      | Required | cannot be null | [ZoneEnter](zone-enter-properties-activity_date.md "https://poseidat.org/schema/entry/zone-enter.json#/properties/activity_date")                                                                              |
+| [zone](#zone)                                                            | `object`      | Required | cannot be null | [ZoneEnter](fishing-tow-properties-fishing-zone.md "https://poseidat.org/schema/core/fishing-zone.json#/properties/zone")                                                                                      |
+| [location](#location)                                                    | `object`      | Required | cannot be null | [ZoneEnter](trip-entry-properties-position.md "https://poseidat.org/schema/core/measurement/position.json#/properties/location")                                                                               |
+| [catch_on_board](#catch_on_board)                                        | `array`       | Optional | cannot be null | [ZoneEnter](zone-enter-properties-catch-on-board.md "https://poseidat.org/schema/entry/zone-enter.json#/properties/catch_on_board")                                                                            |
+| [target_species](#target_species)                                        | `string`      | Optional | cannot be null | [ZoneEnter](zone-enter-properties-target_species.md "https://poseidat.org/schema/entry/zone-enter.json#/properties/target_species")                                                                            |
+| [directed_species](#directed_species)                                    | `string`      | Optional | cannot be null | [ZoneEnter](zone-enter-properties-directed_species.md "https://poseidat.org/schema/entry/zone-enter.json#/properties/directed_species")                                                                        |
+| [effort_zone](#effort_zone)                                              | `string`      | Optional | cannot be null | [ZoneEnter](zone-enter-properties-effort-zone.md "https://poseidat.org/schema/enum/effort-zone.json#/properties/effort_zone")                                                                                  |
+| [trans_zonal_fishing](#trans_zonal_fishing)                              | `boolean`     | Optional | cannot be null | [ZoneEnter](zone-enter-properties-trans_zonal_fishing.md "https://poseidat.org/schema/entry/zone-enter.json#/properties/trans_zonal_fishing")                                                                  |
+| `^(journal_id\|entry_id\|entry_datetime\|revision\|immutable\|remarks)$` | Not specified | Optional | cannot be null | [ZoneEnter](zone-enter-patternproperties-base-entry-property.md "https://poseidat.org/schema/entry/zone-enter.json#/patternProperties/^(journal_id\|entry_id\|entry_datetime\|revision\|immutable\|remarks)$") |
 
 ## entry_type
 
@@ -246,6 +246,20 @@ Indicates the vessel has engaged in trans-zonal fishing: GRB: GBRTRZ
 
 `boolean`
 
-## Additional Properties
+## Pattern: `^(journal_id|entry_id|entry_datetime|revision|immutable|remarks)$`
 
-Additional properties are allowed and do not have to follow a specific schema
+A property that the base entry schema defines and validates
+
+`^(journal_id|entry_id|entry_datetime|revision|immutable|remarks)$`
+
+*   is optional
+
+*   Type: unknown ([Base entry property](zone-enter-patternproperties-base-entry-property.md))
+
+*   cannot be null
+
+*   defined in: [ZoneEnter](zone-enter-patternproperties-base-entry-property.md "https://poseidat.org/schema/entry/zone-enter.json#/patternProperties/^(journal_id|entry_id|entry_datetime|revision|immutable|remarks)$")
+
+### ^(journal_id|entry_id|entry_datetime|revision|immutable|remarks)$ Type
+
+unknown ([Base entry property](zone-enter-patternproperties-base-entry-property.md))

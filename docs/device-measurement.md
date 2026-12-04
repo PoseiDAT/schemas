@@ -8,7 +8,7 @@ A device measurement journal entry
 
 | Abstract            | Extensible | Status         | Identifiable | Custom Properties | Additional Properties | Access Restrictions | Defined In                                                                              |
 | :------------------ | :--------- | :------------- | :----------- | :---------------- | :-------------------- | :------------------ | :-------------------------------------------------------------------------------------- |
-| Can be instantiated | No         | Unknown status | No           | Forbidden         | Allowed               | none                | [device-measurement.json](schemas/entry/device-measurement.json "open original schema") |
+| Can be instantiated | No         | Unknown status | No           | Forbidden         | Forbidden             | none                | [device-measurement.json](schemas/entry/device-measurement.json "open original schema") |
 
 ## Device measurement Type
 
@@ -20,12 +20,12 @@ all of
 
 # Device measurement Properties
 
-| Property                  | Type     | Required | Nullable       | Defined by                                                                                                                                                       |
-| :------------------------ | :------- | :------- | :------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [entry_type](#entry_type) | `string` | Required | cannot be null | [Device measurement](device-measurement-properties-entry_type.md "https://poseidat.org/schema/entry/device-measurement.json#/properties/entry_type")             |
-| [device_id](#device_id)   | `string` | Required | cannot be null | [Device measurement](device-measurement-properties-device_id.md "https://poseidat.org/schema/entry/device-measurement.json#/properties/device_id")               |
-| [value](#value)           | Merged   | Required | cannot be null | [Device measurement](device-measurement-properties-measurement-value.md "https://poseidat.org/schema/core/measurement/measurement-value.json#/properties/value") |
-| Additional Properties     | Any      | Optional | can be null    |                                                                                                                                                                  |
+| Property                                                                 | Type          | Required | Nullable       | Defined by                                                                                                                                                                                                                              |
+| :----------------------------------------------------------------------- | :------------ | :------- | :------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [entry_type](#entry_type)                                                | `string`      | Required | cannot be null | [Device measurement](device-measurement-properties-entry_type.md "https://poseidat.org/schema/entry/device-measurement.json#/properties/entry_type")                                                                                    |
+| [device_id](#device_id)                                                  | `string`      | Required | cannot be null | [Device measurement](device-measurement-properties-device_id.md "https://poseidat.org/schema/entry/device-measurement.json#/properties/device_id")                                                                                      |
+| [value](#value)                                                          | Merged        | Required | cannot be null | [Device measurement](device-measurement-properties-measurement-value.md "https://poseidat.org/schema/core/measurement/measurement-value.json#/properties/value")                                                                        |
+| `^(journal_id\|entry_id\|entry_datetime\|revision\|immutable\|remarks)$` | Not specified | Optional | cannot be null | [Device measurement](device-measurement-patternproperties-base-entry-property.md "https://poseidat.org/schema/entry/device-measurement.json#/patternProperties/^(journal_id\|entry_id\|entry_datetime\|revision\|immutable\|remarks)$") |
 
 ## entry_type
 
@@ -117,6 +117,20 @@ one (and only one) of
 
 *   [Untitled undefined type in Measurement value](measurement-value-oneof-8.md "check type definition")
 
-## Additional Properties
+## Pattern: `^(journal_id|entry_id|entry_datetime|revision|immutable|remarks)$`
 
-Additional properties are allowed and do not have to follow a specific schema
+A property that the base entry schema defines and validates
+
+`^(journal_id|entry_id|entry_datetime|revision|immutable|remarks)$`
+
+*   is optional
+
+*   Type: unknown ([Base entry property](device-measurement-patternproperties-base-entry-property.md))
+
+*   cannot be null
+
+*   defined in: [Device measurement](device-measurement-patternproperties-base-entry-property.md "https://poseidat.org/schema/entry/device-measurement.json#/patternProperties/^(journal_id|entry_id|entry_datetime|revision|immutable|remarks)$")
+
+### ^(journal_id|entry_id|entry_datetime|revision|immutable|remarks)$ Type
+
+unknown ([Base entry property](device-measurement-patternproperties-base-entry-property.md))
