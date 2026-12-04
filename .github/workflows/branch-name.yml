@@ -1,0 +1,25 @@
+# Caller for the shared branch name check.
+#
+# The rule lives in springtree-ci-workflows, so every SpringTree repository
+# names branches the same way. `branch-name / conventional` is required on main
+# by the org ruleset "Require conventional branch name" (custom property
+# conventional-branch-name) and on support/** by the support-protection
+# ruleset. .husky/pre-push gives the same answer before a push.
+#
+
+name: branch-name
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+# A newer push makes the running check irrelevant.
+concurrency:
+  group: branch-name-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  branch-name:
+    uses: SpringTree/springtree-ci-workflows/.github/workflows/branch-name.yml@main
+    permissions:
+      contents: read
