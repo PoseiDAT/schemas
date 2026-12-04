@@ -11,21 +11,22 @@
 # Only teams of the PoseiDAT organisation can be named: this repository lives
 # there, and a team of another organisation is ignored.
 #
-*  @PoseiDAT/poseidat-maintainers
-
-# Supply-chain policy. The exemptions file accepts a package despite a licence
-# the organisation has not allowed; the caller decides which gates run and
-# against which version of the shared workflow. .gitleaksignore accepts a
-# secret-scan finding as not a secret; this file decides who reviews everything
-# else.
+# Day-to-day changes are reviewed by any contributor. GitHub never counts an
+# author's own approval, so a wider team keeps work moving when one reviewer is
+# unavailable.
 #
-# These files have the same owner as the rest of the repository today, so the
-# lines below change nothing yet. They are listed by name so that a separate
-# reviewing team, once the PoseiDAT organisation has one, is a one-word edit
-# per line.
+*  @PoseiDAT/poseidat-contributors
+
+# Supply-chain and release policy, reviewed by maintainers only. The exemptions
+# file accepts a package despite a licence the organisation has not allowed;
+# the compliance caller decides which gates run and against which version of
+# the shared workflow. .gitleaksignore accepts a secret-scan finding as not a
+# secret. release.yml publishes to npm. This file decides who reviews
+# everything else.
 #
 # These lines stay below the * line: the last matching line wins.
 /licence-exemptions.json            @PoseiDAT/poseidat-maintainers
 /.github/workflows/compliance.yml   @PoseiDAT/poseidat-maintainers
+/.github/workflows/release.yml      @PoseiDAT/poseidat-maintainers
 /.gitleaksignore                    @PoseiDAT/poseidat-maintainers
 /CODEOWNERS                         @PoseiDAT/poseidat-maintainers
