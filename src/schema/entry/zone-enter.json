@@ -60,5 +60,8 @@
     { "$ref": "https://poseidat.org/schema/core/base-entry.json" }
   ],
   "type": "object",
-  "additionalProperties": true
+  "patternProperties": {
+    "^(journal_id|entry_id|entry_datetime|revision|immutable|remarks)$": { "title": "Base entry property", "description": "A property that the base entry schema defines and validates" }
+  },
+  "additionalProperties": false
 }
