@@ -21,12 +21,13 @@
 # file accepts a package despite a licence the organisation has not allowed;
 # the compliance caller decides which gates run and against which version of
 # the shared workflow. .gitleaksignore accepts a secret-scan finding as not a
-# secret. release.yml publishes to npm. This file decides who reviews
-# everything else.
+# secret. release.yml publishes to npm and docs.yml deploys the site. This file
+# decides who reviews everything else.
 #
 # These lines stay below the * line: the last matching line wins.
 /licence-exemptions.json            @PoseiDAT/poseidat-maintainers
 /.github/workflows/compliance.yml   @PoseiDAT/poseidat-maintainers
 /.github/workflows/release.yml      @PoseiDAT/poseidat-maintainers
+/.github/workflows/docs.yml         @PoseiDAT/poseidat-maintainers
 /.gitleaksignore                    @PoseiDAT/poseidat-maintainers
 /CODEOWNERS                         @PoseiDAT/poseidat-maintainers

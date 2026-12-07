@@ -4,8 +4,8 @@
 # defined centrally; this one is this project's build, which it owns and may
 # extend freely.
 #
-# The job key is the status-check name a branch ruleset must require: `verify`.
-# Require it only after it has reported once — a required check that has never
+# The job keys are the status-check names a branch ruleset must require:
+# `verify` and `docs`. Require each only after it has reported once — a required check that has never
 # run leaves every pull request waiting rather than failing.
 
 name: verify
@@ -40,9 +40,42 @@ jobs:
       # `npm ci` installs exactly what package-lock.json records: a lockfile
       # that drifts inside CI would pass checks against dependencies nobody
       # reviewed. It also runs the `prepare` script, which is the full build
-      # (typings, compile, schema copy and docs).
+      # (typings, compile and schema copy).
       - run: npm ci
 
       - run: npm run lint
 
       - run: npm test
+
+  # Protects the documentation site: its tests, its types and a full build with
+  # the link check, so a change that breaks the site is found before merge. The
+  # site is a separate npm project in docs/ with its own lockfile. The job key
+  # is the status-check name a ruleset must require: `docs`. The deployment
+  # workflow docs.yml has no pull request trigger, so it adds no second check
+  # of that name.
+  docs:
+    # Never run on a pull request from a fork. Same guard and reason as the
+    # verify job: the install and build would execute a stranger's code.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          # The same pinned Node as the verify job.
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      # Installs exactly what docs/package-lock.json records.
+      - run: npm ci
+        working-directory: docs
+
+      - run: npm test
+        working-directory: docs
+
+      - run: npm run typecheck
+        working-directory: docs
+
+      - run: npm run build
+        working-directory: docs

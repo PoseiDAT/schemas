@@ -1,0 +1,87 @@
+# Builds the documentation site and deploys it to GitHub Pages.
+#
+# One deployment holds two variants of the site. `/` shows the documentation of
+# the latest release (its tag), so readers see what the published package does.
+# `/next/` shows master, so readers see what the next release will do.
+# docs/scripts/build-site.ts builds both and assembles them into docs/site.
+#
+# A merge of the release pull request causes two runs: the push to master, then
+# the published release. The first run still reads the previous release for `/`.
+# The second run reads the new one. Both build the current master.
+#
+# Runs never cancel each other. A cancelled run could stop between the upload
+# and the deployment, and a newer run does not always hold what an older one
+# did. They wait in line instead.
+#
+# The workflow has no pull request trigger, so it reports no status check on a
+# pull request. The check named `docs` there comes from verify.yml.
+
+name: docs
+
+on:
+  push:
+    branches: [master]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      # master on every trigger: a release event would otherwise check out the
+      # tag, and `/next/` must show master. fetch-depth 0 fetches all history
+      # and all tags (fetch-tags is only needed with a shallow fetch). The site
+      # assembly builds the release variant from the tag, and fails when the
+      # checkout does not have it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: master
+          fetch-depth: 0
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          # The same pinned Node as verify.yml.
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      # The tag of the latest release. With no release this fails, and so does
+      # the run: there is nothing to show on `/`.
+      - id: release
+        run: echo "tag=$(gh release view --json tagName --jq .tagName)" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - run: npm ci
+        working-directory: docs
+
+      # The script builds the release variant in a git worktree and installs
+      # its dependencies there by itself.
+      - run: node scripts/build-site.ts --release-ref "$TAG"
+        working-directory: docs
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: docs/site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      pages: write # publish to GitHub Pages
+      id-token: write # OIDC, so Pages can verify the deployment's source
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
