@@ -4,6 +4,9 @@
   "exclude": ["dist", "site"],
   "compilerOptions": {
     "erasableSyntaxOnly": true,
-    "allowImportingTsExtensions": true
+    "allowImportingTsExtensions": true,
+    "paths": {
+      "@poseidat/schemas": ["../lib/index.d.ts"]
+    }
   }
 }

@@ -56,6 +56,23 @@ The notes for a schema are in `docs/schema-notes/`.
 The example documents are in `docs/examples/`.
 The hand-written pages are in `docs/src/content/docs/`.
 
+The samples of the tutorials are in `docs/samples/`.
+The docs tests run each sample with the built package of this repository in `lib/`.
+Before you run `npm test` in `docs/`, run `npm ci` in the root of the repository.
+
+The output on a tutorial page comes from a file in an `output/` folder in `docs/samples/`.
+Do not change these files by hand. To record them again, run this command in `docs/`:
+
+```bash
+LESSON_RECORD=1 npm test
+```
+
+Record mode packs the package and installs it in an empty folder, as a reader does.
+It needs network access.
+If `src/` differs from the latest release tag, record mode stops with an error.
+A reader gets Ajv 7, and this repository uses Ajv 8.
+The tests replace `should` with `must` in both texts before they compare the output.
+
 For maintainers: `npm ci && npm run build` inside `docs/` must always produce `docs/dist/` for the base path `/`, because the deployment builds the latest release tag that way.
 
 ### Branch strategy

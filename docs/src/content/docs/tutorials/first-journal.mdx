@@ -1,0 +1,92 @@
+---
+title: Your first journal
+description: Make a project with the PoseiDAT npm package, write a journal for one vessel, and validate it.
+sidebar:
+  order: 1
+---
+
+import { Code, Steps } from '@astrojs/starlight/components';
+import journal from '../../../../examples/core/journal/minimal.json?raw';
+import validateJournal from '../../../../samples/first-journal/validate-journal.ts?raw';
+import validOutput from '../../../../samples/first-journal/output/valid.txt?raw';
+import missingHullNumberOutput from '../../../../samples/first-journal/output/missing-hull-number.txt?raw';
+
+In this lesson, you make a project folder with a [journal](/reference/core/journal/) for one vessel.
+You also write a file that validates the journal and prints the result.
+The lesson takes about 15 minutes.
+
+## What you need
+
+- Node.js 24 or later. To see your version, run `node --version`.
+- A terminal and a text editor.
+
+## Steps
+
+<Steps>
+
+1. Make an empty project folder, set it to ES modules, and install the package.
+
+   ```bash
+   mkdir poseidat-journal
+   cd poseidat-journal
+   npm init -y
+   npm pkg set type=module
+   npm install @poseidat/schemas
+   ```
+
+   npm installs the package. It also installs [Ajv](https://ajv.js.org/), the library that validates the documents.
+
+2. In the folder `poseidat-journal`, create the file `journal.json`:
+
+   <Code code={journal} lang="json" title="journal.json" />
+
+   A journal is the record of one vessel. The [vessel](/reference/core/vessel/) object has a name, a flag state, and a hull number.
+
+   `journal_id` is a fixed identifier in this lesson.
+   In real code, make a new identifier for each journal with `randomUUID` from `node:crypto`.
+
+3. In the same folder, create the file `validate-journal.ts`:
+
+   <Code code={validateJournal} lang="ts" title="validate-journal.ts" />
+
+   The file reads `journal.json` from its own folder and gives the data to the `Journal` class.
+   `validate()` returns a list of errors. An empty list means that the journal is valid.
+
+4. Run the file:
+
+   ```bash
+   node validate-journal.ts
+   ```
+
+   The file prints one line:
+
+   <Code code={validOutput} lang="text" />
+
+5. Open `journal.json`. Delete the line with `hull_number`.
+   Also delete the comma at the end of the line before it. Then run the file again:
+
+   ```bash
+   node validate-journal.ts
+   ```
+
+   The file prints one line for each error:
+
+   <Code code={missingHullNumberOutput} lang="text" />
+
+   `message` tells what is wrong. `params` gives the details. Here, `missingProperty` names the absent property.
+
+   Put the line and the comma back. The file prints `The journal is valid.` again.
+
+</Steps>
+
+## What you learned
+
+- A journal is the record of one vessel.
+- The package validates a document against its schema.
+- Each error names the problem. `message` tells what is wrong, and `params` gives the details.
+
+## Related pages
+
+- [The journal and its entries](/explanation/journal-and-entries/) explains what a journal holds.
+- [Journal](/reference/core/journal/) and [Vessel](/reference/core/vessel/) list all the properties.
+- [Create a journal](/how-to/create-a-journal/) builds a journal in TypeScript code.
