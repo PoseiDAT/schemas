@@ -16,7 +16,11 @@
     "rebuild": "npm-run-all clean build:compile",
     "test:jest": "jest --silent --coverage test/",
     "test": "npm-run-all build:typings test:jest",
-    "watch": "tsc -b src/ --watch"
+    "watch": "tsc -b src/ --watch",
+    "docs:install": "npm ci --prefix docs",
+    "docs:dev": "npm run dev --prefix docs",
+    "docs:build": "npm run build --prefix docs",
+    "docs:site": "npm run site --prefix docs"
   },
   "repository": {
     "type": "git",
