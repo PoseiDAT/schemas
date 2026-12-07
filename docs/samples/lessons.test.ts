@@ -1,10 +1,13 @@
 import { test } from 'node:test';
+import type { TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { resolve } from 'node:path';
-import { makeReaderFolder, matchOutput, normalize } from './harness.ts';
+import { join, resolve } from 'node:path';
+import { makeReaderFolder, matchOutput, normalize, recordMode } from './harness.ts';
 import type { ReaderFolder } from './harness.ts';
+import { EntryStore } from './build-a-receiver/store.ts';
 
 /** The reader's folder after lesson 1. */
 function firstJournalFolder(): ReaderFolder {
@@ -198,4 +201,335 @@ test('lesson 3: the refused revision is valid for the Departure schema', (t) => 
   assert.equal(result.status, 0, result.stderr);
   const line = result.stdout.split('\n').find((candidate) => candidate.startsWith('departure-revision-2.json'));
   assert.ok(line !== undefined && line.endsWith(': valid'), result.stdout);
+});
+
+// Lesson 4: the store, the entry classes, and the receiver.
+
+const journalId = '6f1c2a52-8d3b-4a0e-9c1f-5b7e2d4a9c10';
+
+/** A complete entry for the store tests. Only the properties that the store reads. */
+function storeEntry(entryId: string, revision: string, immutable: boolean, extra: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    journal_id: journalId,
+    entry_id: entryId,
+    entry_type: 'fishing-activity',
+    revision,
+    immutable,
+    ...extra,
+  };
+}
+
+test('store: a second revision replaces the first in latest()', () => {
+  const store = new EntryStore();
+
+  assert.deepEqual(store.add(storeEntry('a', '2021-03-08T04:00:00Z', false, { entry_type: 'departure' })), { stored: true });
+  assert.deepEqual(store.add(storeEntry('b', '2021-03-08T11:30:00Z', false, { weight: 320 })), { stored: true });
+  assert.deepEqual(store.add(storeEntry('b', '2021-03-08T15:00:00Z', false, { weight: 302 })), { stored: true });
+  // An older revision is stored, but it is not the latest.
+  assert.deepEqual(store.add(storeEntry('b', '2021-03-08T12:00:00Z', false, { weight: 999 })), { stored: true });
+  // 16:00+02:00 is 14:00Z. It is earlier than 15:00Z, but it sorts later as text.
+  assert.deepEqual(store.add(storeEntry('b', '2021-03-08T16:00:00+02:00', false, { weight: 998 })), { stored: true });
+
+  const latest = store.latest(journalId);
+  assert.deepEqual(latest.map((item) => item.entry_id), ['a', 'b']);
+  assert.equal(latest[1]?.revision, '2021-03-08T15:00:00Z');
+  assert.equal(latest[1]?.entry.weight, 302);
+  assert.equal(latest[1]?.journal_id, journalId);
+  assert.equal(latest[1]?.entry_type, 'fishing-activity');
+  assert.equal(latest[1]?.immutable, false);
+  assert.deepEqual(store.revisions('b').map((item) => item.revision), [
+    '2021-03-08T11:30:00Z',
+    '2021-03-08T12:00:00Z',
+    '2021-03-08T16:00:00+02:00',
+    '2021-03-08T15:00:00Z',
+  ]);
+  assert.deepEqual(store.latest(journalId, { entryType: 'departure' }).map((item) => item.entry_id), ['a']);
+  assert.deepEqual(store.latest('another-journal'), []);
+});
+
+test('store: refuses a revision of an immutable entry', () => {
+  const store = new EntryStore();
+
+  assert.deepEqual(store.add(storeEntry('a', '2021-03-08T04:00:00Z', true)), { stored: true });
+  assert.deepEqual(store.add(storeEntry('a', '2021-03-08T06:00:00Z', true)), { stored: false, reason: 'immutable' });
+  assert.deepEqual(store.add(storeEntry('a', '2021-03-08T07:00:00Z', false)), { stored: false, reason: 'immutable' });
+  assert.equal(store.revisions('a').length, 1);
+
+  // A mutable entry that becomes immutable with its second revision.
+  assert.deepEqual(store.add(storeEntry('b', '2021-03-08T04:00:00Z', false)), { stored: true });
+  assert.deepEqual(store.add(storeEntry('b', '2021-03-08T05:00:00Z', true)), { stored: true });
+  assert.deepEqual(store.add(storeEntry('b', '2021-03-08T06:00:00Z', false)), { stored: false, reason: 'immutable' });
+});
+
+test('store: refuses the same revision time twice, also with another offset', () => {
+  const store = new EntryStore();
+
+  assert.deepEqual(store.add(storeEntry('a', '2021-03-08T15:00:00Z', false)), { stored: true });
+  assert.deepEqual(store.add(storeEntry('a', '2021-03-08T15:00:00Z', false)), { stored: false, reason: 'duplicate-revision' });
+  assert.deepEqual(store.add(storeEntry('a', '2021-03-08T17:00:00+02:00', false)), { stored: false, reason: 'duplicate-revision' });
+  // The same time for another entry is no duplicate.
+  assert.deepEqual(store.add(storeEntry('b', '2021-03-08T15:00:00Z', false)), { stored: true });
+  assert.equal(store.revisions('a').length, 1);
+});
+
+test('store: keeps a rejected entry with its errors', () => {
+  const store = new EntryStore();
+  const entry = { entry_type: 'arrival' };
+  const errors = [{ message: "must have required property 'port'", params: { missingProperty: 'port' } }];
+
+  assert.deepEqual(store.rejected(), []);
+  store.reject(entry, errors);
+  store.reject('not json', ['not-a-json-object']);
+
+  assert.deepEqual(store.rejected(), [
+    { entry, errors },
+    { entry: 'not json', errors: ['not-a-json-object'] },
+  ]);
+  assert.deepEqual(store.latest(journalId), []);
+});
+
+const entryTypes = [
+  'arrival',
+  'departure',
+  'device-measurement',
+  'end-of-fishing',
+  'equipment-inventory',
+  'fishing-activity',
+  'route',
+  'vessel-registration',
+  'zone-enter',
+  'zone-exit',
+];
+
+test('entryFor: knows the ten entry types and no other', (t) => {
+  const folder = makeReaderFolder();
+  t.after(() => folder.dispose());
+  folder.put('entry-classes.ts', 'samples/build-a-receiver/entry-classes.ts');
+  const unknownTypes = ['depart', 'base-entry', 'constructor', 'toString', '__proto__', 'hasOwnProperty', ''];
+  folder.write('probe.ts', [
+    "import { entryFor } from './entry-classes.ts';",
+    `const types = ${JSON.stringify([...entryTypes, ...unknownTypes])};`,
+    'const result = [];',
+    'for (const type of types) {',
+    '  const document = { entry_type: type };',
+    '  const entry = entryFor(document);',
+    "  result.push([type, entry === undefined ? null : { typeAfter: document.entry_type, errors: entry.validate().length }]);",
+    '}',
+    "result.push(['(absent)', entryFor({}) === undefined ? null : 'found']);",
+    "result.push(['(number)', entryFor({ entry_type: 1 }) === undefined ? null : 'found']);",
+    'console.log(JSON.stringify(result));',
+    '',
+  ].join('\n'));
+
+  const run = folder.run('probe.ts');
+
+  assert.equal(run.status, 0, run.stderr);
+  const result = new Map(JSON.parse(run.stdout) as [string, { typeAfter: string; errors: number } | null][]);
+  assert.equal(result.size, entryTypes.length + unknownTypes.length + 2);
+  for (const type of entryTypes) {
+    // The constructor of a class writes its own type. The same type means the right class.
+    assert.equal(result.get(type)?.typeAfter, type, type);
+    assert.ok((result.get(type)?.errors ?? 0) > 0, type);
+  }
+  for (const type of [...unknownTypes, '(absent)', '(number)']) assert.equal(result.get(type), null, type);
+});
+
+/** The reader's folder after lesson 4: lesson 3 complete, and the receiver. */
+function receiverFolder(): ReaderFolder {
+  const folder = correctedTripFolder();
+  folder.put('trip/departure-revision-2.json', 'samples/correct-an-entry/departure-revision-2.json');
+  folder.put('entry-classes.ts', 'samples/build-a-receiver/entry-classes.ts');
+  folder.put('store.ts', 'samples/build-a-receiver/store.ts');
+  folder.put('server.ts', 'samples/build-a-receiver/server.ts');
+  folder.put('refused/arrival-without-port.json', 'samples/build-a-receiver/arrival-without-port.json');
+  return folder;
+}
+
+/** A free port. Record mode uses port 3000, because the page shows it. */
+async function receiverPort(): Promise<number> {
+  if (recordMode) return 3000;
+  const probe = createServer();
+  await new Promise<void>((resolveListen) => probe.listen(0, '127.0.0.1', resolveListen));
+  const address = probe.address();
+  await new Promise<void>((resolveClose) => probe.close(() => resolveClose()));
+  if (address === null || typeof address === 'string') throw new Error('No free port.');
+  return address.port;
+}
+
+interface Receiver {
+  folder: ReaderFolder;
+  url: string;
+  /** Posts a body as `curl --data` does. Returns the status and the body text. */
+  post(body: string): Promise<{ status: number; body: string }>;
+  /** Posts a file of the reader's folder. */
+  send(readerPath: string): Promise<{ status: number; body: string }>;
+  get(path: string): Promise<{ status: number; body: string }>;
+  stdout(): string;
+}
+
+/** Starts the receiver in a reader folder. Stops it and removes the folder after the test. */
+async function startReceiver(t: TestContext): Promise<Receiver> {
+  const folder = receiverFolder();
+  // dispose() kills a server that still runs. stop() waits until it has stopped.
+  t.after(() => folder.dispose());
+  const port = await receiverPort();
+  const server = await folder.start('server.ts', { PORT: String(port) });
+  t.after(() => server.stop());
+  const url = `http://localhost:${port}`;
+  const answer = async (response: Response): Promise<{ status: number; body: string }> => ({ status: response.status, body: await response.text() });
+  const post = async (body: string) => answer(await fetch(`${url}/entries`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }));
+  return {
+    folder,
+    url,
+    post,
+    send: (readerPath) => post(readFileSync(join(folder.dir, readerPath), 'utf8')),
+    get: async (path) => answer(await fetch(`${url}${path}`)),
+    stdout: () => server.stdout(),
+  };
+}
+
+test('lesson 4: accepts the departure', async (t) => {
+  const receiver = await startReceiver(t);
+  matchOutput(receiver.stdout(), 'samples/build-a-receiver/output/start.txt');
+
+  const answer = await receiver.send('trip/departure.json');
+
+  assert.equal(answer.status, 201, answer.body);
+  assert.deepEqual(JSON.parse(answer.body), {
+    accepted: true,
+    entry_type: 'departure',
+    entry_id: '1b0c5e2a-7d14-4f6b-9a3e-2c8d5f1a7b01',
+    revision: '2021-03-08T04:00:00Z',
+  });
+  assert.ok(answer.body.endsWith('}\n'), answer.body);
+  matchOutput(answer.body, 'samples/build-a-receiver/output/departure.txt');
+
+  for (const name of ['fishing-activity', 'end-of-fishing', 'arrival']) {
+    const other = await receiver.send(`trip/${name}.json`);
+    assert.equal(other.status, 201, other.body);
+    assert.equal(JSON.parse(other.body).entry_type, name);
+    matchOutput(other.body, `samples/build-a-receiver/output/${name}.txt`);
+  }
+});
+
+test('lesson 4: refuses an arrival without port with the error list', async (t) => {
+  const receiver = await startReceiver(t);
+
+  const answer = await receiver.send('refused/arrival-without-port.json');
+
+  assert.equal(answer.status, 422, answer.body);
+  const body = JSON.parse(answer.body);
+  assert.equal(body.accepted, false);
+  assert.equal(body.reason, 'invalid-entry');
+  assert.equal(body.errors.length, 1, answer.body);
+  assert.deepEqual(Object.keys(body.errors[0]), ['message', 'params']);
+  assert.deepEqual(body.errors[0].params, { missingProperty: 'port' });
+  assert.ok(answer.body.includes('port'), answer.body);
+  assert.ok(!answer.body.includes('dataPath'), answer.body);
+  assert.ok(!answer.body.includes('instancePath'), answer.body);
+  matchOutput(answer.body, 'samples/build-a-receiver/output/arrival-without-port.txt');
+
+  // The refused entry is not stored.
+  const journal = JSON.parse((await receiver.get(`/entries?journal_id=${journalId}`)).body);
+  assert.deepEqual(journal.entries, []);
+});
+
+test('lesson 4: refuses an unknown journal and an unknown entry type', async (t) => {
+  const receiver = await startReceiver(t);
+  const departure = JSON.parse(readFileSync(join(receiver.folder.dir, 'trip/departure.json'), 'utf8'));
+
+  const unknownJournal = await receiver.post(JSON.stringify({ ...departure, journal_id: '00000000-0000-4000-8000-000000000000' }));
+  const noJournal = await receiver.post(JSON.stringify({ ...departure, journal_id: undefined }));
+  const unknownType = await receiver.post(JSON.stringify({ ...departure, entry_type: 'depart' }));
+  const constructorType = await receiver.post(JSON.stringify({ ...departure, entry_type: 'constructor' }));
+  // Rule 2 comes before rule 3: an unknown journal and an unknown type give the journal refusal.
+  const both = await receiver.post(JSON.stringify({ ...departure, journal_id: '00000000-0000-4000-8000-000000000000', entry_type: 'depart' }));
+
+  for (const answer of [unknownJournal, noJournal, both]) {
+    assert.equal(answer.status, 422, answer.body);
+    assert.deepEqual(JSON.parse(answer.body), { accepted: false, reason: 'unknown-journal' });
+  }
+  for (const answer of [unknownType, constructorType]) {
+    assert.equal(answer.status, 422, answer.body);
+    assert.deepEqual(JSON.parse(answer.body), { accepted: false, reason: 'unknown-entry-type' });
+  }
+
+  const unknownList = await receiver.get('/entries?journal_id=00000000-0000-4000-8000-000000000000');
+  assert.equal(unknownList.status, 404, unknownList.body);
+  const journal = JSON.parse((await receiver.get(`/entries?journal_id=${journalId}`)).body);
+  assert.deepEqual(journal.entries, []);
+});
+
+test('lesson 4: refuses the same revision twice and the immutable departure revision', async (t) => {
+  const receiver = await startReceiver(t);
+  for (const name of ['departure', 'fishing-activity']) assert.equal((await receiver.send(`trip/${name}.json`)).status, 201);
+
+  const first = await receiver.send('trip/fishing-activity-revision-2.json');
+  const again = await receiver.send('trip/fishing-activity-revision-2.json');
+  const immutable = await receiver.send('trip/departure-revision-2.json');
+
+  assert.equal(first.status, 201, first.body);
+  assert.deepEqual(JSON.parse(first.body), {
+    accepted: true,
+    entry_type: 'fishing-activity',
+    entry_id: '2c1d6f3b-8e25-4a7c-8b4f-3d9e6a2b8c02',
+    revision: '2021-03-08T15:00:00Z',
+  });
+  assert.equal(again.status, 409, again.body);
+  assert.deepEqual(JSON.parse(again.body), { accepted: false, reason: 'duplicate-revision' });
+  assert.equal(immutable.status, 409, immutable.body);
+  assert.deepEqual(JSON.parse(immutable.body), { accepted: false, reason: 'immutable' });
+  matchOutput(first.body, 'samples/build-a-receiver/output/fishing-activity-revision-2.txt');
+  matchOutput(again.body, 'samples/build-a-receiver/output/fishing-activity-revision-2-again.txt');
+  matchOutput(immutable.body, 'samples/build-a-receiver/output/departure-revision-2.txt');
+});
+
+test('lesson 4: lists the latest revision of each entry', async (t) => {
+  const receiver = await startReceiver(t);
+  // The posts of the lesson, in the order of the page.
+  const files = [
+    'trip/departure.json',
+    'trip/fishing-activity.json',
+    'trip/end-of-fishing.json',
+    'trip/arrival.json',
+    'refused/arrival-without-port.json',
+    'trip/fishing-activity-revision-2.json',
+    'trip/fishing-activity-revision-2.json',
+    'trip/departure-revision-2.json',
+  ];
+  for (const file of files) await receiver.send(file);
+
+  const answer = await receiver.get(`/entries?journal_id=${journalId}`);
+
+  assert.equal(answer.status, 200, answer.body);
+  const body = JSON.parse(answer.body);
+  assert.equal(body.journal_id, journalId);
+  assert.deepEqual(body.entries.map((entry: { entry_type: string }) => entry.entry_type), ['departure', 'fishing-activity', 'end-of-fishing', 'arrival']);
+  const read = (repoPath: string): unknown => JSON.parse(readFileSync(resolve(import.meta.dirname, '..', repoPath), 'utf8'));
+  assert.deepEqual(body.entries, [
+    read('examples/entry/departure/fishing-trip.json'),
+    read('examples/entry/fishing-activity/fishing-trip-revision-2.json'),
+    read('examples/entry/end-of-fishing/fishing-trip.json'),
+    read('examples/entry/arrival/fishing-trip.json'),
+  ]);
+  assert.ok(answer.body.includes('302'), answer.body);
+  assert.ok(!answer.body.includes('320'), answer.body);
+  assert.ok(!answer.body.includes('NLHAR'), answer.body);
+  matchOutput(answer.body, 'samples/build-a-receiver/output/journal.txt');
+});
+
+test('lesson 4: a body that is not JSON, an array, and an empty body get a client error', async (t) => {
+  const receiver = await startReceiver(t);
+
+  for (const body of ['not json', '{"journal_id":', '[]', '[{"entry_type":"departure"}]', 'null', '"departure"', '42', 'true', '']) {
+    const answer = await receiver.post(body);
+    assert.equal(answer.status, 400, `${JSON.stringify(body)}: ${answer.body}`);
+    assert.deepEqual(JSON.parse(answer.body), { accepted: false, reason: 'not-a-json-object' });
+  }
+
+  // The receiver still runs and accepts an entry.
+  const departure = await receiver.send('trip/departure.json');
+  assert.equal(departure.status, 201, departure.body);
+  const unknownRoute = await receiver.get('/journals');
+  assert.equal(unknownRoute.status, 404, unknownRoute.body);
 });

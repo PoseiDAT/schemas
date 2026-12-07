@@ -1,0 +1,12 @@
+{
+  "accepted": false,
+  "reason": "invalid-entry",
+  "errors": [
+    {
+      "message": "should have required property 'port'",
+      "params": {
+        "missingProperty": "port"
+      }
+    }
+  ]
+}

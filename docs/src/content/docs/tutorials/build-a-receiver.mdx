@@ -1,0 +1,202 @@
+---
+title: Build a small receiver
+description: Build a small HTTP service that validates and stores the entries of the fishing trip, and gives back the current state of the journal.
+sidebar:
+  order: 4
+---
+
+import { Code, Steps } from '@astrojs/starlight/components';
+import entryClasses from '../../../../samples/build-a-receiver/entry-classes.ts?raw';
+import store from '../../../../samples/build-a-receiver/store.ts?raw';
+import server from '../../../../samples/build-a-receiver/server.ts?raw';
+import arrivalWithoutPort from '../../../../samples/build-a-receiver/arrival-without-port.json?raw';
+import startOutput from '../../../../samples/build-a-receiver/output/start.txt?raw';
+import departureOutput from '../../../../samples/build-a-receiver/output/departure.txt?raw';
+import fishingActivityOutput from '../../../../samples/build-a-receiver/output/fishing-activity.txt?raw';
+import endOfFishingOutput from '../../../../samples/build-a-receiver/output/end-of-fishing.txt?raw';
+import arrivalOutput from '../../../../samples/build-a-receiver/output/arrival.txt?raw';
+import arrivalWithoutPortOutput from '../../../../samples/build-a-receiver/output/arrival-without-port.txt?raw';
+import revision2Output from '../../../../samples/build-a-receiver/output/fishing-activity-revision-2.txt?raw';
+import revision2AgainOutput from '../../../../samples/build-a-receiver/output/fishing-activity-revision-2-again.txt?raw';
+import departureRevision2Output from '../../../../samples/build-a-receiver/output/departure-revision-2.txt?raw';
+import journalOutput from '../../../../samples/build-a-receiver/output/journal.txt?raw';
+
+In this lesson, you build a small receiver. A receiver is a service that gets [entries](/reference/core/base-entry/) from a vessel and stores them.
+Your receiver is an HTTP service on the built-in module `node:http`. It accepts the entries of lessons 2 and 3.
+It gives back the current state of the [journal](/reference/core/journal/), and it keeps all data in memory.
+The lesson takes about 30 minutes.
+
+## What you need
+
+- Node.js 24 or later.
+- The folder `poseidat-journal` from [Correct an entry](/tutorials/correct-an-entry/).
+- `curl`, a tool that sends HTTP requests from a terminal.
+- Two terminal windows.
+
+## Steps
+
+<Steps>
+
+1. In the folder `poseidat-journal`, create the file `entry-classes.ts`:
+
+   <Code code={entryClasses} lang="ts" title="entry-classes.ts" />
+
+   The file maps each of the ten entry types to its class. Lesson 2 used four of these types.
+   `entryFor` gives the class with the document in it. For an unknown type, it gives `undefined`.
+
+   The function reads `entry_type` before it creates the class, because the constructor replaces `entry_type`.
+
+2. In the same folder, create the file `store.ts`:
+
+   <Code code={store} lang="ts" title="store.ts" />
+
+   The store keeps each accepted revision in memory. It only adds. It never changes or deletes a stored revision.
+   It also copies a few properties of each entry, such as `entry_id` and `revision`, to fields of their own.
+
+   `add` refuses a revision of an immutable entry.
+   It also refuses a second revision with the same `entry_id` and the same revision time.
+   `latest` gives the revision with the latest time for each entry. It compares revisions as times, as in lesson 3.
+
+   `reject` keeps each refused entry with its errors, so that an operator can process it again.
+
+3. In the same folder, create the file `server.ts`:
+
+   <Code code={server} lang="ts" title="server.ts" />
+
+   At the start, the service loads `journal.json`. It knows only that one journal.
+
+   The route `POST /entries` accepts one entry in each request.
+   It applies the rules of this receiver in this order, and it stops at the first rule that fails:
+
+   | Rule of this receiver | `reason` in the answer | HTTP status |
+   | --- | --- | --- |
+   | 1. The body is a JSON object. | `not-a-json-object` | 400 |
+   | 2. The receiver knows the journal in `journal_id`. | `unknown-journal` | 422 |
+   | 3. `entry_type` is one of the ten entry types. | `unknown-entry-type` | 422 |
+   | 4. The entry is valid for the schema of its type. | `invalid-entry` | 422 |
+   | 5. The latest stored revision of the entry is not immutable. | `immutable` | 409 |
+   | 6. No stored revision of the entry has the same revision time. | `duplicate-revision` | 409 |
+
+   An accepted entry gets the status 201.
+   These are the rules of this receiver. The schemas do not define what a receiver does with a revision.
+
+   The route `GET /entries` gives the latest revision of each entry of one journal.
+
+4. In the first terminal, in the folder `poseidat-journal`, start the service:
+
+   ```bash
+   node server.ts
+   ```
+
+   The service prints one line and then waits for requests:
+
+   <Code code={startOutput} lang="text" />
+
+   Keep the service running. Open a second terminal and go to the folder `poseidat-journal`.
+   Send the [departure](/reference/entry/departure/) entry of lesson 2:
+
+   ```bash
+   curl -s -X POST -H 'Content-Type: application/json' --data @trip/departure.json http://localhost:3000/entries
+   ```
+
+   `curl -s` prints only the body of the answer. The receiver accepts the entry:
+
+   <Code code={departureOutput} lang="json" />
+
+5. In the second terminal, send the other three entries of lesson 2:
+
+   ```bash
+   curl -s -X POST -H 'Content-Type: application/json' --data @trip/fishing-activity.json http://localhost:3000/entries
+   curl -s -X POST -H 'Content-Type: application/json' --data @trip/end-of-fishing.json http://localhost:3000/entries
+   curl -s -X POST -H 'Content-Type: application/json' --data @trip/arrival.json http://localhost:3000/entries
+   ```
+
+   The receiver accepts each entry:
+
+   <Code code={fishingActivityOutput + endOfFishingOutput + arrivalOutput} lang="json" />
+
+6. In the folder `poseidat-journal`, make a folder for entries that the receiver must refuse:
+
+   ```bash
+   mkdir refused
+   ```
+
+   In the folder `refused`, create the file `arrival-without-port.json`:
+
+   <Code code={arrivalWithoutPort} lang="json" title="refused/arrival-without-port.json" />
+
+   This entry has no `port`. The [Arrival](/reference/entry/arrival/) schema requires it. Send the entry:
+
+   ```bash
+   curl -s -X POST -H 'Content-Type: application/json' --data @refused/arrival-without-port.json http://localhost:3000/entries
+   ```
+
+   The entry is not valid, so rule 4 refuses it with the status 422.
+   The answer holds the list of errors. Each error has `message` and `params`, as in lesson 1:
+
+   <Code code={arrivalWithoutPortOutput} lang="json" />
+
+7. Send the second revision of the [fishing activity](/reference/entry/fishing-activity/) entry from lesson 3:
+
+   ```bash
+   curl -s -X POST -H 'Content-Type: application/json' --data @trip/fishing-activity-revision-2.json http://localhost:3000/entries
+   ```
+
+   The receiver accepts the new revision:
+
+   <Code code={revision2Output} lang="json" />
+
+   Send the same file again:
+
+   ```bash
+   curl -s -X POST -H 'Content-Type: application/json' --data @trip/fishing-activity-revision-2.json http://localhost:3000/entries
+   ```
+
+   The receiver already holds a revision of this entry with this revision time.
+   Rule 6 refuses the second request with the status 409:
+
+   <Code code={revision2AgainOutput} lang="json" />
+
+   Then send the later revision of the departure from lesson 3:
+
+   ```bash
+   curl -s -X POST -H 'Content-Type: application/json' --data @trip/departure-revision-2.json http://localhost:3000/entries
+   ```
+
+   The departure entry is immutable. Rule 5 refuses each later revision with the status 409:
+
+   <Code code={departureRevision2Output} lang="json" />
+
+8. Ask for the current state of the journal:
+
+   ```bash
+   curl -s 'http://localhost:3000/entries?journal_id=6f1c2a52-8d3b-4a0e-9c1f-5b7e2d4a9c10'
+   ```
+
+   The journal has four entries, in the order in which the receiver first accepted them.
+   The fishing activity shows the corrected weight `302`. The departure still has the port `NLURK`:
+
+   <Code code={journalOutput} lang="json" />
+
+   To stop the service, go to the first terminal and press Ctrl+C.
+   The service keeps all data in memory. When it stops, it loses the stored entries.
+
+</Steps>
+
+## What you learned
+
+- A receiver selects the class from `entry_type` and validates each entry before it stores it.
+- This receiver applies its rules in a fixed order. Each refusal has a reason.
+- The store of this receiver only adds. A new revision does not change a stored revision.
+- The current state of a journal is the latest revision of each entry.
+- This receiver keeps each refused entry with its errors.
+
+## Next steps
+
+This is the last lesson. The how-to guides show how to do one task, such as [Validate an entry](/how-to/validate-an-entry/) and [Create a journal](/how-to/create-a-journal/).
+
+## Related pages
+
+- [Revisions and archiving](/explanation/revisions-and-archiving/) explains `revision` and `immutable`.
+- [The journal and its entries](/explanation/journal-and-entries/) explains how entries make a journal.
+- [Base entry](/reference/core/base-entry/) lists the properties that each entry has.

@@ -1,0 +1,6 @@
+{
+  "accepted": true,
+  "entry_type": "arrival",
+  "entry_id": "4e3f8b5d-0a47-4c9e-8d6b-5f1a8c4d0e04",
+  "revision": "2021-03-12T05:30:00Z"
+}

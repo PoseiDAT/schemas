@@ -1,0 +1,88 @@
+{
+  "journal_id": "6f1c2a52-8d3b-4a0e-9c1f-5b7e2d4a9c10",
+  "entries": [
+    {
+      "journal_id": "6f1c2a52-8d3b-4a0e-9c1f-5b7e2d4a9c10",
+      "entry_id": "1b0c5e2a-7d14-4f6b-9a3e-2c8d5f1a7b01",
+      "entry_type": "departure",
+      "revision": "2021-03-08T04:00:00Z",
+      "immutable": true,
+      "activity_date": "2021-03-08T04:00:00Z",
+      "trip": {
+        "date": "2021-03-08T04:00:00Z",
+        "trip_nr": "2021-011",
+        "record_nr": "1"
+      },
+      "port": {
+        "code": "NLURK"
+      },
+      "anticipated_activity": "FIS"
+    },
+    {
+      "journal_id": "6f1c2a52-8d3b-4a0e-9c1f-5b7e2d4a9c10",
+      "entry_id": "2c1d6f3b-8e25-4a7c-8b4f-3d9e6a2b8c02",
+      "entry_type": "fishing-activity",
+      "revision": "2021-03-08T15:00:00Z",
+      "immutable": false,
+      "trip": {
+        "date": "2021-03-08T11:30:00Z",
+        "trip_nr": "2021-011",
+        "record_nr": "2"
+      },
+      "tow": {
+        "activity_date_start": "2021-03-08T08:00:00Z",
+        "activity_date_end": "2021-03-08T10:30:00Z",
+        "zone": {
+          "economical_zone": "NLD",
+          "fao_area": "27",
+          "fao_subarea": "4",
+          "fao_division": "c",
+          "ices_rectangle": "33F2"
+        },
+        "fishing_gear": {
+          "code": "TBB"
+        },
+        "catches": [
+          {
+            "code": "PLE",
+            "weight": 302
+          },
+          {
+            "code": "SOL",
+            "weight": 45
+          }
+        ]
+      }
+    },
+    {
+      "journal_id": "6f1c2a52-8d3b-4a0e-9c1f-5b7e2d4a9c10",
+      "entry_id": "3d2e7a4c-9f36-4b8d-9c5a-4e0f7b3c9d03",
+      "entry_type": "end-of-fishing",
+      "revision": "2021-03-11T16:00:00Z",
+      "immutable": false,
+      "activity_date": "2021-03-11T16:00:00Z",
+      "trip": {
+        "date": "2021-03-11T16:00:00Z",
+        "trip_nr": "2021-011",
+        "record_nr": "3"
+      }
+    },
+    {
+      "journal_id": "6f1c2a52-8d3b-4a0e-9c1f-5b7e2d4a9c10",
+      "entry_id": "4e3f8b5d-0a47-4c9e-8d6b-5f1a8c4d0e04",
+      "entry_type": "arrival",
+      "revision": "2021-03-12T05:30:00Z",
+      "immutable": false,
+      "activity_date": "2021-03-12T05:30:00Z",
+      "trip": {
+        "date": "2021-03-12T05:30:00Z",
+        "trip_nr": "2021-011",
+        "record_nr": "4"
+      },
+      "port": {
+        "code": "NLURK"
+      },
+      "reason_arrival": "LAN"
+    }
+  ]
+}
