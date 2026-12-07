@@ -40,10 +40,11 @@ It differs from the [Vessel](/reference/core/vessel/) schema in five ways. The n
 2. Remove each property that has no value.
    The schema does not accept `null` for any property. It does not accept a property that it does not define.
    For this reason, the mapping skips `callSign` and does not copy `costCentre`.
-   The sample also skips an empty text.
+   The sample also skips an empty text and a text of spaces.
 
 3. Convert the types.
-   `gross_tonnage`, `net_tonnage`, and `full_length` are numbers, so the text `"402"` becomes the number `402`.
+   `gross_tonnage` and `full_length` are numbers, so the text `"402"` becomes the number `402`.
+   A value that cannot convert stays as it is, and the validation of step 5 reports it.
    `registration_date` is a date without a time, so `2012-05-14T00:00:00Z` becomes `2012-05-14`.
 
 4. Keep one journal identifier for each vessel, and store it with the vessel record.

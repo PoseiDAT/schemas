@@ -20,12 +20,13 @@ export function toJournal(record: Record<string, unknown>, journalId: string): I
   const vessel: Record<string, unknown> = {};
   for (const { from, to, type } of mapping) {
     const value = record[from];
-    // The schema accepts no null and no empty text, so the property is left out.
-    if (value === null || value === undefined || value === '') continue;
+    // The schema accepts no null, no empty text, and no text of spaces, so the property is left out.
+    if (value === null || value === undefined || (typeof value === 'string' && value.trim() === '')) continue;
     if (type === 'number') {
-      // A number in text, such as "402", becomes a number. A text that is not a number is left out.
-      const number = Number(value);
-      if (Number.isFinite(number)) vessel[to] = number;
+      // A number in text, such as "402", becomes a number.
+      // A text that is not a number stays as it is, so that the validation reports it.
+      const number = typeof value === 'string' ? Number(value) : value;
+      vessel[to] = typeof number === 'number' && Number.isFinite(number) ? number : value;
     } else if (type === 'date') {
       // The schema wants a date without a time: take the first ten characters of a date-time.
       vessel[to] = String(value).slice(0, 10);

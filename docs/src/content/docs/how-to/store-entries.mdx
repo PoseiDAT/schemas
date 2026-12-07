@@ -11,7 +11,7 @@ import store from '../../../../samples/build-a-receiver/store.ts?raw';
 How do you keep [entries](/reference/core/base-entry/) so that you lose nothing and a reader gets the current state?
 This guide answers with the store of the lesson [Build a small receiver](/tutorials/build-a-receiver/). The lesson and this guide show the same file.
 
-Create this file. It keeps all data in memory. A real service has the same rules with a database:
+Create this file. It keeps all data in memory. A real service can apply the same rules with a database:
 
 <Code code={store} lang="ts" title="store.ts" />
 
@@ -27,6 +27,7 @@ The schemas do not define what a receiver does with a revision. The rules below 
 3. Use `entry_id` together with `revision` as the unique key.
    This store refuses a revision that has the same revision time as a revision it holds for that `entry_id`.
    The refusal has the reason `duplicate-revision`.
+   A database key must compare the revision as a time and not as text, because two texts with different offsets can name the same instant.
 
 4. Add only. Do not update a stored revision and do not delete one.
    This store keeps an older revision when a newer revision comes in.

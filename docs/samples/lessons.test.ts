@@ -702,12 +702,12 @@ test('how-to: an unknown field of the record is not in the journal', (t) => {
   assert.deepEqual(Object.keys(journal.vessel).sort(), ['flag_state', 'full_length', 'gross_tonnage', 'hull_number', 'name', 'registration_date']);
 });
 
-test('how-to: toJournal leaves out a number that is not a number and an empty text', (t) => {
+test('how-to: toJournal leaves out an empty text and a text with only spaces', (t) => {
   const folder = mapVesselFolder();
   t.after(() => folder.dispose());
   folder.write('probe.ts', [
     "import { toJournal } from './to-journal.ts';",
-    "const journal = toJournal({ vesselName: 'A', flag: 'NLD', hullNo: 'Q-1', callSign: '', grossTonnage: 'many' }, 'id');",
+    "const journal = toJournal({ vesselName: 'A', flag: 'NLD', hullNo: 'Q-1', callSign: '', grossTonnage: '  ', lengthOverAll: ' ' }, 'id');",
     'console.log(JSON.stringify(journal));',
     '',
   ].join('\n'));
@@ -720,4 +720,37 @@ test('how-to: toJournal leaves out a number that is not a number and an empty te
     journal_id: 'id',
     vessel: { name: 'A', flag_state: 'NLD', hull_number: 'Q-1' },
   });
+});
+
+test('how-to: a text that is not a number stays in the journal and the validation reports it', (t) => {
+  const folder = mapVesselFolder();
+  t.after(() => folder.dispose());
+  const record = JSON.parse(readFileSync(resolve(import.meta.dirname, 'map-vessel-data/vessel-record.json'), 'utf8')) as Record<string, unknown>;
+  record.grossTonnage = '4O2';
+  folder.write('vessel-record.json', JSON.stringify(record));
+
+  const result = folder.run('to-journal.ts');
+
+  assert.equal(result.status, 0, result.stderr);
+  const { journal, last } = mappedJournal(result.stdout);
+  assert.equal(journal.vessel.gross_tonnage, '4O2');
+  assert.ok(!result.stdout.includes('The journal is valid.'), result.stdout);
+  assert.ok(last.includes('number'), last);
+  assert.equal(last.split('\n').length, 1, last);
+});
+
+test('how-to: a record without a required property gives an error that names it', (t) => {
+  const folder = mapVesselFolder();
+  t.after(() => folder.dispose());
+  const record = JSON.parse(readFileSync(resolve(import.meta.dirname, 'map-vessel-data/vessel-record.json'), 'utf8')) as Record<string, unknown>;
+  record.vesselName = null;
+  folder.write('vessel-record.json', JSON.stringify(record));
+
+  const result = folder.run('to-journal.ts');
+
+  assert.equal(result.status, 0, result.stderr);
+  const { journal, last } = mappedJournal(result.stdout);
+  assert.ok(!('name' in journal.vessel));
+  assert.ok(!result.stdout.includes('The journal is valid.'), result.stdout);
+  assert.ok(last.includes('name'), last);
 });
