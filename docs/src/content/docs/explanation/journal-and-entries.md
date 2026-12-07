@@ -120,3 +120,7 @@ The npm package has a schema for each of these ten entry types:
 - [Vessel registration](/reference/entry/vessel-registration/)
 - [ZoneEnter](/reference/entry/zone-enter/)
 - [ZoneExit](/reference/entry/zone-exit/)
+
+## Related pages
+
+- [Tutorials](/tutorials/) are lessons that build a journal and a receiver step by step.

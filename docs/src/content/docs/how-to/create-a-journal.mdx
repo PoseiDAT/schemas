@@ -44,12 +44,12 @@ A journal is the record of one vessel.
    ```
 
    The journal identifier is a UUID version 4. The example uses a fixed value.
-   In your code, make a new identifier for each journal, for example with the [uuid package](https://www.npmjs.com/package/uuid):
+   In your code, make a new identifier for each journal, for example with `randomUUID` from `node:crypto`. This is a Node.js module, so you install nothing:
 
    ```ts
-   import { v4 as uuidv4 } from 'uuid';
+   import { randomUUID } from 'node:crypto';
 
-   const journalId = uuidv4();
+   const journalId = randomUUID();
    ```
 
 3. Call `validate()`. It validates the data against the Journal schema.
@@ -78,3 +78,5 @@ A journal is the record of one vessel.
 
 - [Validate an entry](/how-to/validate-an-entry/) shows the same steps for an entry.
 - [The journal and its entries](/explanation/journal-and-entries/) explains what a journal holds.
+- [Your first journal](/tutorials/first-journal/) is a lesson that creates and validates a journal step by step.
+- [Map your own vessel data to a journal](/how-to/map-vessel-data/) turns a vessel record with your own field names into a journal.

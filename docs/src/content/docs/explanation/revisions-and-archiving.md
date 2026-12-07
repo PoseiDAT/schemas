@@ -40,3 +40,8 @@ Archiving does not change the data of the original entry, because journal entrie
 
 An export to an external system can skip the archived entries.
 But for the integrity of the journal and for audits, we recommend that you do not delete any information.
+
+## Related pages
+
+- [Correct an entry](/tutorials/correct-an-entry/) is a lesson that writes a new revision of an entry.
+- [Store entries and read the latest revision](/how-to/store-entries/) shows how to keep revisions in a store.
