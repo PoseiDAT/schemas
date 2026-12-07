@@ -69,6 +69,10 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
 
+      # The sample tests and the typecheck need the built package in lib/.
+      # `npm ci` in the root runs the `prepare` script, which builds it.
+      - run: npm ci
+
       # Installs exactly what docs/package-lock.json records.
       - run: npm ci
         working-directory: docs
