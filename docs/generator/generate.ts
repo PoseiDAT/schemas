@@ -15,8 +15,29 @@ export interface GenerateOptions {
   publicDir: string;
 }
 
-/** pages counts the index page. codesWithoutMeaning counts the codes of enum pages only. */
-export function generate(options: GenerateOptions): { pages: number; codesWithoutMeaning: number } {
+/**
+ * pages counts the index page. codesWithoutMeaning counts the codes of enum pages only.
+ * requiredWithoutProperty lists the pages that require a name that no property has.
+ */
+export interface GenerateResult {
+  pages: number;
+  codesWithoutMeaning: number;
+  requiredWithoutProperty: { slug: string; names: string[] }[];
+}
+
+/** The lines that the CLI prints after a run. */
+export function summaryLines(result: GenerateResult): string[] {
+  const lines = [`Generated ${result.pages} pages. Enum codes without a meaning: ${result.codesWithoutMeaning}.`];
+  const missing = result.requiredWithoutProperty;
+  const count = missing.reduce((sum, page) => sum + page.names.length, 0);
+  if (count > 0) {
+    const list = missing.map(page => `${page.slug}: ${page.names.join(', ')}`).join('; ');
+    lines.push(`Required names without a property: ${count} (${list})`);
+  }
+  return lines;
+}
+
+export function generate(options: GenerateOptions): GenerateResult {
   // Everything that can fail runs before the first delete.
   const files = loadSchemas(options.schemaDir);
   for (const file of files) assertKnownKeywords(file);
@@ -41,5 +62,8 @@ export function generate(options: GenerateOptions): { pages: number; codesWithou
   const codesWithoutMeaning = models
     .filter(model => model.kind === 'enum')
     .reduce((sum, model) => sum + model.codes.filter(c => c.meaning === '').length, 0);
-  return { pages: pages.length, codesWithoutMeaning };
+  const requiredWithoutProperty = models
+    .filter(model => model.requiredWithoutProperty.length > 0)
+    .map(model => ({ slug: model.slug, names: model.requiredWithoutProperty }));
+  return { pages: pages.length, codesWithoutMeaning, requiredWithoutProperty };
 }

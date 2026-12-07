@@ -42,7 +42,7 @@ test('renderPage of an enum schema', () => {
   const md = renderPage(color);
   assert.match(md, /\| Code \| Meaning \|/);
   assert.match(md, /\| `RED` \| Red \|/);
-  assert.match(md, /\| `GRN` \|  \|/);
+  assert.match(md, /\| `GRN` \| {2}\|/);
   assert.match(md, /## Used by\n\n- \[Thing\]\(\/reference\/entry\/thing\/\)/);
   assert.doesNotMatch(md, /Additional properties/);
 });
@@ -55,6 +55,29 @@ test('renderPage leaves out empty sections and the description line', () => {
   assert.doesNotMatch(md, /Exactly one of/);
   const bare: PageModel = { ...base, description: '' };
   assert.doesNotMatch(renderPage(bare), /\ndescription:/);
+});
+
+test('renderPage shows the description as one paragraph before the Schema line', () => {
+  const md = renderPage(thing);
+  assert.ok(md.includes('editUrl: false\n---\n\nA thing that has a kind, a color and tags.\n\nSchema: ['));
+  const bare = renderPage({ ...base, description: '' });
+  assert.ok(bare.includes('editUrl: false\n---\n\nSchema: ['));
+});
+
+test('renderPage escapes the description paragraph and keeps it one block', () => {
+  const md = renderPage({ ...base, description: 'Use <b> or `<c>` | d\n\n# not a heading\r\nend' });
+  assert.ok(md.includes('---\n\nUse &lt;b&gt; or `<c>` | d # not a heading end\n\nSchema: ['));
+});
+
+test('renderPage names required names without a property after the properties table', () => {
+  const one = renderPage({ ...thing, requiredWithoutProperty: ['data'] });
+  const sentence = 'Also required: `data`. The schema defines no property with this name.';
+  assert.ok(one.includes('\n\n' + sentence + '\n\n'));
+  assert.ok(one.indexOf('## Properties') < one.indexOf(sentence));
+  assert.ok(one.indexOf(sentence) < one.indexOf('## Inherited from Base'));
+  const two = renderPage({ ...thing, requiredWithoutProperty: ['data', 'zz'] });
+  assert.ok(two.includes('Also required: `data`, `zz`. The schema defines no property with these names.'));
+  assert.doesNotMatch(renderPage(thing), /Also required/);
 });
 
 test('renderPage joins the properties of an alternative with "and"', () => {
@@ -73,6 +96,10 @@ test('renderIndex lists every schema under Entries, Core and Enums', () => {
   assert.match(md, /\n## Entries\n\n- \[Thing\]\(\/reference\/entry\/thing\/\)/);
   assert.match(md, /\n## Core\n\n- \[Base\]\(\/reference\/core\/base\/\)/);
   assert.match(md, /\n## Enums\n\n- \[Color\]\(\/reference\/enum\/color\/\)/);
+});
+
+test('renderIndex fails for a schema outside entry, core and enum and names the file', () => {
+  assert.throws(() => renderIndex([...models, { ...base, slug: 'extra/x' }]), /extra\/x\.json.*"extra"/);
 });
 
 test('escapeCell keeps code spans free of entities but still escapes the pipe', () => {

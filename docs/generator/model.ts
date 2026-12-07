@@ -66,23 +66,32 @@ export function buildPageModels(files: SchemaFile[], notes: Map<string, Notes>, 
     return text;
   };
 
-  const rows = (file: SchemaFile): PropertyRow[] => {
+  const requiredOf = (file: SchemaFile): string[] =>
+    Array.isArray(file.schema.required) ? file.schema.required.map(String) : [];
+
+  /** alsoRequired holds the names that a child schema requires of this one. */
+  const rows = (file: SchemaFile, alsoRequired: string[] = []): PropertyRow[] => {
     const props = file.schema.properties;
     if (props === undefined) return [];
     if (!isObject(props)) throw new Error(`${file.relPath}: properties is not an object`);
-    const required = Array.isArray(file.schema.required) ? file.schema.required : [];
+    const required = [...requiredOf(file), ...alsoRequired];
     return Object.entries(props).map(([name, value]) => {
       if (!isObject(value)) throw new Error(`${file.relPath}: property "${name}" is not an object`);
       if ('properties' in value) {
         throw new Error(`${file.relPath}: property "${name}" has its own properties (an inline object), which the generator does not support`);
       }
+      // The property description, else the property title, else the description of the $ref target.
       let description = typeof value.description === 'string' ? value.description : '';
+      if (!description && typeof value.title === 'string') description = value.title;
       if (!description && '$ref' in value) {
         const ref = target(file, value.$ref, `property "${name}"`);
         if (typeof ref.schema.description === 'string') description = ref.schema.description;
       }
       if ('default' in value) {
-        description = (description ? description + ' ' : '') + `Default: ${code(value.default)}.`;
+        // "Default:" starts a new sentence, so the description before it ends with one.
+        const text = description.trimEnd();
+        const lead = text === '' ? '' : /[.!?]$/.test(text) ? text + ' ' : text + '. ';
+        description = lead + `Default: ${code(value.default)}.`;
       }
       return {
         name,
@@ -149,6 +158,16 @@ export function buildPageModels(files: SchemaFile[], notes: Map<string, Notes>, 
       throw new Error(`${file.slug}.codes.json: ${file.relPath} is not an enum, so it has no codes`);
     }
 
+    const required = requiredOf(file);
+    const properties = rows(file);
+    // An own property replaces an inherited one of the same name, so the page shows it once.
+    const own = new Set(properties.map(r => r.name));
+    const inherited = parents.map(parent => ({
+      from: link(parent),
+      properties: rows(parent, required).filter(r => !own.has(r.name)),
+    }));
+    const shown = new Set([...properties, ...inherited.flatMap(i => i.properties)].map(r => r.name));
+
     return {
       slug: file.slug,
       title: title(file),
@@ -156,8 +175,9 @@ export function buildPageModels(files: SchemaFile[], notes: Map<string, Notes>, 
       id: file.id,
       kind,
       extends: parents.map(link),
-      properties: rows(file),
-      inherited: parents.map(parent => ({ from: link(parent), properties: rows(parent) })),
+      properties,
+      inherited,
+      requiredWithoutProperty: required.filter(name => !shown.has(name)),
       alternatives: Array.isArray(schema.oneOf)
         ? schema.oneOf.map(element => ((element as JsonObject).required as string[]) ?? [])
         : [],

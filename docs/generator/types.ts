@@ -31,6 +31,8 @@ export interface PageModel {
   extends: SchemaLink[];
   properties: PropertyRow[];
   inherited: { from: SchemaLink; properties: PropertyRow[] }[];
+  /** Names in `required` that are neither an own nor an inherited property. */
+  requiredWithoutProperty: string[];
   /** From oneOf: each element is a list of required property names. */
   alternatives: string[][];
   /** Absent in the schema means true. */

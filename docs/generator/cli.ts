@@ -1,5 +1,5 @@
 import { resolve } from 'node:path';
-import { generate } from './generate.ts';
+import { generate, summaryLines } from './generate.ts';
 
 // The paths come from the location of this file, never from the current directory.
 const docsDir = resolve(import.meta.dirname, '..');
@@ -23,7 +23,7 @@ try {
     outDir: resolve(docsDir, 'src/content/docs/reference'),
     publicDir: resolve(docsDir, 'public/schema'),
   });
-  console.log(`Generated ${result.pages} pages. Enum codes without a meaning: ${result.codesWithoutMeaning}.`);
+  for (const line of summaryLines(result)) console.log(line);
 } catch (error) {
   console.error((error as Error).message);
   process.exit(1);

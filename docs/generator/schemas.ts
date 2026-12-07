@@ -6,7 +6,11 @@ export const ID_PREFIX = 'https://poseidat.org/schema/';
 
 type Location = 'root' | 'property' | 'items' | 'allOfElement' | 'oneOfElement' | 'patternValue';
 
-/** The keywords the generator knows, by location. A schema version update changes this table only. */
+/**
+ * The keywords the generator knows, by location. A new keyword, for example
+ * after a schema version update, needs two changes: an entry in this table and
+ * a rule in model.ts that shows it on the page.
+ */
 const ALLOWED_KEYWORDS: Record<Location, readonly string[]> = {
   root: [
     '$schema', '$id', 'title', 'description', 'type', 'properties', 'required',

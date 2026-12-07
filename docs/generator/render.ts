@@ -6,14 +6,27 @@ function escapeLine(text: string): string {
 }
 
 /**
- * Makes a text safe for one cell of a Markdown table. Text inside code spans
- * keeps its < and >, because a code span does not decode entities.
+ * Escapes < and > outside code spans, so they cannot become markup. Text inside
+ * code spans keeps its < and >, because a code span does not decode entities.
  */
-export function escapeCell(text: string): string {
-  return escapeLine(text)
+function escapeAngles(text: string): string {
+  return text
     .split(/(`[^`]*`)/)
     .map((part, i) => (i % 2 === 1 ? part : part.replace(/</g, '&lt;').replace(/>/g, '&gt;')))
     .join('');
+}
+
+/** Makes a text safe for one cell of a Markdown table. */
+export function escapeCell(text: string): string {
+  return escapeAngles(escapeLine(text));
+}
+
+/**
+ * Makes a text safe for one paragraph. Line breaks become spaces, so no line
+ * can start a new block. A pipe needs no escape outside a table.
+ */
+function escapeParagraph(text: string): string {
+  return escapeAngles(text.replace(/\s*\r?\n\s*/g, ' ').trim());
 }
 
 const linkTo = (link: SchemaLink) => `[${link.title}](/reference/${link.slug}/)`;
@@ -33,6 +46,8 @@ export function renderPage(model: PageModel): string {
   frontmatter.push('editUrl: false', '---');
 
   const blocks: string[] = [frontmatter.join('\n')];
+  // The frontmatter description feeds only the meta tag, so the body repeats it.
+  if (model.description) blocks.push(escapeParagraph(model.description));
   blocks.push(`Schema: [${model.id}](/schema/${model.slug}.json)`);
   if (model.extends.length > 0) blocks.push(`Extends: ${model.extends.map(linkTo).join(', ')}`);
 
@@ -41,6 +56,12 @@ export function renderPage(model: PageModel): string {
       ...model.codes.map(c => `| \`${escapeLine(c.code)}\` | ${escapeCell(c.meaning)} |`)].join('\n'));
   } else if (model.properties.length > 0) {
     blocks.push(['## Properties', '', ...propertyTable(model.properties)].join('\n'));
+  }
+  const missing = model.requiredWithoutProperty;
+  if (missing.length > 0) {
+    const names = missing.map(n => `\`${n}\``).join(', ');
+    const what = missing.length === 1 ? 'this name' : 'these names';
+    blocks.push(`Also required: ${names}. The schema defines no property with ${what}.`);
   }
 
   for (const inherited of model.inherited) {
@@ -67,8 +88,20 @@ export function renderPage(model: PageModel): string {
   return blocks.join('\n\n') + '\n';
 }
 
+/**
+ * Lists the schemas in three groups. The sidebar in astro.config.mjs has the
+ * same three folders. A schema in another folder fails, because neither the
+ * index nor the sidebar has a place for it.
+ */
 export function renderIndex(models: PageModel[]): string {
   const groups: [string, string][] = [['Entries', 'entry/'], ['Core', 'core/'], ['Enums', 'enum/']];
+  for (const model of models) {
+    if (!groups.some(([, prefix]) => model.slug.startsWith(prefix))) {
+      const folder = model.slug.split('/')[0];
+      throw new Error(`${model.slug}.json: the folder "${folder}" is not entry, core or enum. `
+        + 'The reference index and the sidebar have no group for it.');
+    }
+  }
   const blocks = [
     ['---', 'title: "Reference"', 'description: "The reference of every PoseiDAT schema."', 'editUrl: false', '---'].join('\n'),
     'Every PoseiDAT schema has a page here. Each page lists its properties, or its codes, and the schemas that use it.',

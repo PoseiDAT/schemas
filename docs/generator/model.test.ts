@@ -75,6 +75,24 @@ test('type strings follow the table', () => {
   assert.equal(row('list').type, 'array of integer');
 });
 
+test('the Default sentence follows a full stop', () => {
+  const [model] = buildPageModels([schemaFile('core/t', {
+    properties: {
+      bare: { type: 'string', default: 'a', description: 'The type identifier' },
+      stop: { type: 'string', default: 'a', description: 'The type.' },
+      ask: { type: 'string', default: 'a', description: 'Is it?' },
+      shout: { type: 'string', default: 'a', description: 'Is it!' },
+      empty: { type: 'boolean', default: false },
+    },
+  })], NO_NOTES, NO_EXAMPLES);
+  const description = (n: string) => model.properties.find(p => p.name === n)?.description;
+  assert.equal(description('bare'), 'The type identifier. Default: `"a"`.');
+  assert.equal(description('stop'), 'The type. Default: `"a"`.');
+  assert.equal(description('ask'), 'Is it? Default: `"a"`.');
+  assert.equal(description('shout'), 'Is it! Default: `"a"`.');
+  assert.equal(description('empty'), 'Default: `false`.');
+});
+
 test('a property without description takes the description of its $ref target', () => {
   const thing = buildPageModels(files, notes, examples)[1];
   const extra = buildPageModels([
@@ -85,6 +103,23 @@ test('a property without description takes the description of its $ref target', 
   assert.equal(thing.properties.find(p => p.name === 'color')!.description, 'The color of the thing');
 });
 
+test('a row describes a property by its description, else its title, else its $ref target', () => {
+  const color = ID_PREFIX + 'enum/color.json';
+  const model = buildPageModels([...files, schemaFile('entry/other', {
+    properties: {
+      both: { $ref: color, title: 'The title', description: 'The description' },
+      titled: { $ref: color, title: 'The title only' },
+      plain: { type: 'string', title: 'A plain title' },
+      bare: { $ref: color },
+    },
+  })], NO_NOTES, NO_EXAMPLES)[3];
+  const description = (n: string) => model.properties.find(p => p.name === n)?.description;
+  assert.equal(description('both'), 'The description');
+  assert.equal(description('titled'), 'The title only');
+  assert.equal(description('plain'), 'A plain title');
+  assert.equal(description('bare'), 'The color of a thing.');
+});
+
 test('items $ref gives an array of a link and counts as used by', () => {
   const models = buildPageModels([
     ...files,
@@ -92,6 +127,32 @@ test('items $ref gives an array of a link and counts as used by', () => {
   ], NO_NOTES, NO_EXAMPLES);
   assert.equal(models[3].properties[0].type, 'array of [Color](/reference/enum/color/)');
   assert.deepEqual(models[2].usedBy.map(l => l.slug), ['entry/list', 'entry/thing']);
+});
+
+test('a required name marks an own row, an inherited row, or is kept without a property', () => {
+  const [, child] = buildPageModels([files[0], schemaFile('entry/x', {
+    allOf: [{ $ref: ID_PREFIX + 'core/base.json' }],
+    properties: { a: { type: 'string' }, b: { type: 'string' } },
+    required: ['a', 'note', 'data', 'zz'],
+  })], NO_NOTES, NO_EXAMPLES);
+  assert.deepEqual(child.properties.map(p => [p.name, p.required]), [['a', true], ['b', false]]);
+  assert.deepEqual(child.inherited[0].properties.map(p => [p.name, p.required]), [['id', true], ['note', true]]);
+  assert.deepEqual(child.requiredWithoutProperty, ['data', 'zz']);
+  const [base] = buildPageModels(files, notes, examples);
+  assert.deepEqual(base.inherited, []);
+  assert.deepEqual(base.requiredWithoutProperty, []);
+  assert.equal(base.properties.find(p => p.name === 'note')?.required, false);
+});
+
+test('the inherited rows leave out a property that the schema redefines', () => {
+  const [, child] = buildPageModels([files[0], schemaFile('entry/x', {
+    allOf: [{ $ref: ID_PREFIX + 'core/base.json' }],
+    properties: { id: { type: 'string', enum: ['x'] } },
+    required: ['id'],
+  })], NO_NOTES, NO_EXAMPLES);
+  assert.deepEqual(child.properties.map(p => [p.name, p.required]), [['id', true]]);
+  assert.deepEqual(child.inherited[0].properties.map(p => p.name), ['note']);
+  assert.deepEqual(child.requiredWithoutProperty, []);
 });
 
 test('a notes file for a slug that is not a schema fails and names the slug', () => {
