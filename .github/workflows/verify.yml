@@ -47,12 +47,14 @@ jobs:
 
       - run: npm test
 
-  # Protects the documentation site: its tests, its types and a full build with
-  # the link check, so a change that breaks the site is found before merge. The
-  # site is a separate npm project in docs/ with its own lockfile. The job key
-  # is the status-check name a ruleset must require: `docs`. The deployment
-  # workflow docs.yml has no pull request trigger, so it adds no second check
-  # of that name.
+  # Protects the documentation site: its tests, its types and the same site
+  # assembly that the deployment in docs.yml runs. The assembly builds `/` from
+  # the pull request head in a git worktree, with the link check. Then it builds
+  # `/next/` from the checkout and puts the `/next/` prefix on its links. So the
+  # deployment path runs before a change reaches master. The site is a separate
+  # npm project in docs/ with its own lockfile. The job key is the status-check
+  # name a ruleset must require: `docs`. The deployment workflow docs.yml has no
+  # pull request trigger, so it adds no second check of that name.
   docs:
     # Never run on a pull request from a fork. Same guard and reason as the
     # verify job: the install and build would execute a stranger's code.
@@ -77,5 +79,10 @@ jobs:
       - run: npm run typecheck
         working-directory: docs
 
-      - run: npm run build
+      # On a pull request, the checkout is a shallow clone of the merge commit,
+      # with a detached HEAD. `--release-ref HEAD` names that commit. The script
+      # uses only local git commands, so it needs no other history, no tags and
+      # no remote.
+      - name: Assemble the site as the deployment does
+        run: node scripts/build-site.ts --release-ref HEAD
         working-directory: docs

@@ -80,6 +80,11 @@ function probe(args: string[]): boolean {
   return spawnSync('git', args, { cwd: repoDir, stdio: 'ignore' }).status === 0;
 }
 
+/**
+ * Builds `/` from the docs project of the release ref, with the scripts of that
+ * ref, not of this one. The contract: in `docs/` of the ref, `npm ci && npm run
+ * build` must write `docs/dist/` for the base path `/`.
+ */
 function buildReleaseFromWorktree(ref: string): void {
   const worktreeDir = join(mkdtempSync(join(tmpdir(), 'poseidat-release-')), 'tree');
   try {

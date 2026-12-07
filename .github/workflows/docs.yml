@@ -6,12 +6,14 @@
 # docs/scripts/build-site.ts builds both and assembles them into docs/site.
 #
 # A merge of the release pull request causes two runs: the push to master, then
-# the published release. The first run still reads the previous release for `/`.
-# The second run reads the new one. Both build the current master.
+# the published release. The first run may still read the previous release for
+# `/`. The second run reads the new one. Both build the current master.
 #
-# Runs never cancel each other. A cancelled run could stop between the upload
-# and the deployment, and a newer run does not always hold what an older one
-# did. They wait in line instead.
+# A running deployment is never cancelled, because a cancelled run could stop
+# between the upload and the deployment. The concurrency group holds one running
+# and one queued run. A newer queued run can replace an older queued one,
+# whatever `cancel-in-progress` says. That is safe: each run reads the current
+# master and the current latest release when it starts.
 #
 # The `github-pages` environment must allow deployments from the branch master
 # and from tags that match v*. The run for a published release has a tag as its
@@ -45,11 +47,14 @@ jobs:
       # tag, and `/next/` must show master. fetch-depth 0 fetches all history
       # and all tags (fetch-tags is only needed with a shallow fetch). The site
       # assembly builds the release variant from the tag, and fails when the
-      # checkout does not have it.
+      # checkout does not have it. persist-credentials is off: the job runs the
+      # install scripts of dependencies, and the assembly script uses only local
+      # git commands, so no step needs the token in the git config.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: master
           fetch-depth: 0
+          persist-credentials: false
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
