@@ -8,7 +8,7 @@ sidebar:
 import { Code, Steps } from '@astrojs/starlight/components';
 import arrival from '../../../../examples/entry/arrival/minimal.json?raw';
 
-This guide shows how to create an entry with the npm package and validate it.
+This guide shows how to create an [entry](/reference/core/base-entry/) with the npm package and validate it.
 The example is an [Arrival](/reference/entry/arrival/) entry, which records a return to port.
 
 <Steps>
@@ -23,7 +23,7 @@ The example is an [Arrival](/reference/entry/arrival/) entry, which records a re
 
    <Code code={arrival} lang="json" title="arrival.json" />
 
-   The `journal_id` property holds the identifier of the journal that the entry belongs to.
+   The `journal_id` property holds the identifier of the [journal](/reference/core/journal/) that the entry belongs to.
    The [Arrival](/reference/entry/arrival/) reference page lists all the properties.
 
    Each entry type has its own class and its own TypeScript interface.

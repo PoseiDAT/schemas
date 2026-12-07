@@ -5,8 +5,8 @@ sidebar:
   order: 3
 ---
 
-A PoseiDAT journal is _append only_: you can add to it, but you cannot change what is already in it.
-This page explains how you correct an entry and how you mark an entry as obsolete.
+A PoseiDAT [journal](/reference/core/journal/) is _append only_: you can add to it, but you cannot change what is already in it.
+This page explains how you correct an [entry](/reference/core/base-entry/) and how you mark an entry as obsolete.
 
 ## Revisions
 
@@ -39,4 +39,4 @@ It is a characteristic of the storage system (the database) that holds the entri
 Archiving does not change the data of the original entry, because journal entries are append only.
 
 An export to an external system can skip the archived entries.
-But for the integrity of the journal and for audits, do not delete any information.
+But for the integrity of the journal and for audits, we recommend that you do not delete any information.

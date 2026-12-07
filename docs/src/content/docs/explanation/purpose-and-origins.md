@@ -29,10 +29,10 @@ A relational marker is a value that connects one record to other data.
 
 ## The vessel journal
 
-PoseiDAT introduces the _vessel journal_.
+PoseiDAT introduces the _[vessel journal](/reference/core/journal/)_.
 The journal is the superset of all the data from the lifetime of a vessel, or from one ownership period.
 
-A journal consists of _entries_. An entry is a time-based log record. It can contain one or more _events_.
+A journal consists of _[entries](/reference/core/base-entry/)_. An entry is a time-based log record. It can contain one or more _events_.
 Systems can send and collect the entries one at a time.
 Entries can come from the vessel itself. They can also come from a central location on land, run by the company that operates the vessel.
 

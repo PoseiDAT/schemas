@@ -5,17 +5,17 @@ sidebar:
   order: 2
 ---
 
-A _journal_ is the record of one vessel. It brings together the data of the vessel over its lifetime, or over one ownership period.
+A _[journal](/reference/core/journal/)_ is the record of one vessel. It brings together the data of the vessel over its lifetime, or over one ownership period.
 A journal holds this information:
 
 - the journal identifier
-- information about the vessel
-- the equipment installed on the vessel
+- information about the [vessel](/reference/core/vessel/)
+- the [equipment](/reference/core/equipment/equipment/) installed on the vessel
 - the service history of the vessel (one or more records)
 - events (one or more)
 
 In the schemas, the [Journal](/reference/core/journal/) object holds only the journal identifier (`journal_id`) and the [Vessel](/reference/core/vessel/) details.
-The other information is in entries.
+The other information is in [entries](/reference/core/base-entry/).
 Each entry names its journal in its own `journal_id` property.
 
 ## The journal as a paper book
@@ -31,7 +31,7 @@ The entry itself is a collection of events at that moment in time.
 ## Entries
 
 An entry is a time-based log record in the journal.
-Give each entry at least:
+We recommend that each entry has at least:
 
 - a unique identifier
 - a revision identifier
@@ -55,15 +55,15 @@ PoseiDAT has these entry types:
 
 ### Equipment inventory
 
-Use only one `EquipmentInventory` entry in a journal.
+We recommend only one `EquipmentInventory` entry in a journal.
 When equipment is installed, replaced, or decommissioned, a new revision of the entry gives the update.
 Event entries can refer to equipment, for example for sensor data.
-For that reason, never remove equipment from the inventory.
+For that reason, we recommend that you never remove equipment from the inventory.
 Mark it with a status instead, for example installed or replaced.
 
 ### Vessel registration
 
-Use only one `VesselRegistration` entry in a journal.
+We recommend only one `VesselRegistration` entry in a journal.
 When the registration details of the vessel change, a new revision of the entry gives the update.
 
 ### Service history
@@ -72,7 +72,7 @@ When the registration details of the vessel change, a new revision of the entry 
 Not implemented yet.
 :::
 
-Each time somebody does maintenance on the vessel or on its equipment, a `ServiceHistory` entry goes into the journal.
+Each time somebody does maintenance on the vessel or on its equipment, we recommend that you add a `ServiceHistory` entry to the journal.
 The entry refers to the equipment and devices that were part of the work, and to who did the work.
 If there is a next maintenance interval, the entry can also give it.
 
@@ -84,7 +84,7 @@ Not implemented yet.
 
 The personal roster lists the people who are involved with the vessel now, in any role.
 A role can be anything from captain to passenger.
-Use only one `PersonalRoster` entry in a journal.
+We recommend only one `PersonalRoster` entry in a journal.
 When the involvement of a person changes, a new revision of the entry gives the update.
 
 ### Events
@@ -94,11 +94,11 @@ The event schemas are structured and well defined, so other systems can read and
 The list of event types will grow as the project continues.
 Here are examples of events that a journal entry can contain:
 
-- DeviceMeasurement
+- [DeviceMeasurement](/reference/entry/device-measurement/)
 - DeviceNotification (warning, error, failure)
 - Navigational
-- Departure
-- Arrival
+- [Departure](/reference/entry/departure/)
+- [Arrival](/reference/entry/arrival/)
 - Landing
 - ZoneCrossing
 - TowStart
