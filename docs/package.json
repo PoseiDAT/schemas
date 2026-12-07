@@ -5,7 +5,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "generate": "node -e \"\"",
+    "generate": "node generator/cli.ts",
     "dev": "npm run generate && astro dev",
     "build": "npm run generate && astro build",
     "site": "node scripts/build-site.ts",

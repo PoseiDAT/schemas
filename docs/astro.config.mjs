@@ -23,7 +23,18 @@ export default defineConfig({
       head: isNext ? [{ tag: 'meta', attrs: { name: 'robots', content: 'noindex' } }] : [],
       routeMiddleware: isNext ? './src/next-banner.ts' : undefined,
       plugins: isNext ? [] : [starlightLinksValidator()],
-      sidebar: [{ label: 'Tutorials', items: [{ autogenerate: { directory: 'tutorials' } }] }],
+      sidebar: [
+        { label: 'Tutorials', items: [{ autogenerate: { directory: 'tutorials' } }] },
+        {
+          label: 'Reference',
+          items: [
+            { label: 'Overview', slug: 'reference' },
+            { label: 'Entries', items: [{ autogenerate: { directory: 'reference/entry' } }] },
+            { label: 'Core', collapsed: true, items: [{ autogenerate: { directory: 'reference/core' } }] },
+            { label: 'Enums', collapsed: true, items: [{ autogenerate: { directory: 'reference/enum' } }] },
+          ],
+        },
+      ],
     }),
   ],
 });
