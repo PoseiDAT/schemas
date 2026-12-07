@@ -1,0 +1,96 @@
+---
+title: Correct an entry
+description: Correct a catch weight with a new revision, and see that a revision of an immutable entry has no effect.
+sidebar:
+  order: 3
+---
+
+import { Code, Steps } from '@astrojs/starlight/components';
+import revision2 from '../../../../examples/entry/fishing-activity/fishing-trip-revision-2.json?raw';
+import journalView from '../../../../samples/correct-an-entry/journal-view.ts?raw';
+import departureRevision2 from '../../../../samples/correct-an-entry/departure-revision-2.json?raw';
+import afterCorrectionOutput from '../../../../samples/correct-an-entry/output/after-correction.txt?raw';
+import afterRefusedOutput from '../../../../samples/correct-an-entry/output/after-refused-revision.txt?raw';
+
+In this lesson, you correct a catch weight of the fishing trip with a second revision of the fishing activity entry.
+You also write a file that prints the current state of the journal.
+The lesson takes about 15 minutes.
+
+## What you need
+
+- Node.js 24 or later.
+- The folder `poseidat-journal` from [Record a fishing trip](/tutorials/record-a-fishing-trip/).
+
+## Steps
+
+<Steps>
+
+1. A journal never changes a stored entry. A correction is a new revision of the entry.
+   In the folder `trip`, create the file `fishing-activity-revision-2.json`:
+
+   <Code code={revision2} lang="json" title="trip/fishing-activity-revision-2.json" />
+
+   The file has the same `entry_id` as `trip/fishing-activity.json`. This ties it to the same entry.
+   The `revision` is later, and the weight of `PLE` is `302` and no longer `320`.
+   You change no file of lesson 2.
+
+2. In the folder `poseidat-journal`, create the file `journal-view.ts`:
+
+   <Code code={journalView} lang="ts" title="journal-view.ts" />
+
+   The file reads each `.json` file in the folder `trip`. It groups the files by `entry_id`.
+   Each group holds the revisions of one entry.
+
+   The file compares revisions as times and not as text.
+   Two texts with different time offsets, such as `Z` and `+02:00`, do not sort correctly as text.
+
+   The latest revision of an entry is the current revision.
+   This file counts no revision after an immutable revision.
+
+3. Run the file:
+
+   ```bash
+   node journal-view.ts
+   ```
+
+   The file prints one line for each entry, in the order of the first revision of the entry.
+   The journal has four entries. The fishing activity has two revisions and the corrected weight:
+
+   <Code code={afterCorrectionOutput} lang="text" />
+
+4. The departure entry has `immutable` set to `true` since lesson 2.
+   In the folder `trip`, create the file `departure-revision-2.json`:
+
+   <Code code={departureRevision2} lang="json" title="trip/departure-revision-2.json" />
+
+   The file has the same `entry_id` as `trip/departure.json`. It has a later `revision` and a different port, `NLHAR`.
+   The file is valid for the [Departure](/reference/entry/departure/) schema.
+
+5. Run the file again:
+
+   ```bash
+   node journal-view.ts
+   ```
+
+   The departure still shows one revision. This file ignores the new revision and prints a line about it:
+
+   <Code code={afterRefusedOutput} lang="text" />
+
+   This line shows what this file does with a revision of an immutable entry.
+   One real receiver does the same. The schemas do not define what a receiver does with such a revision.
+   The page [Revisions and archiving](/explanation/revisions-and-archiving/) explains `revision` and `immutable`.
+
+</Steps>
+
+## What you learned
+
+- Nothing in a journal changes. A correction is a new file with the same `entry_id`.
+- A newer revision replaces the entry.
+- Revisions compare as times and not as text.
+- A revision of an immutable entry does not replace the entry in this file.
+
+## Related pages
+
+- [Revisions and archiving](/explanation/revisions-and-archiving/) explains `revision` and `immutable`.
+- [The journal and its entries](/explanation/journal-and-entries/) explains how entries make a journal.
+- [Base entry](/reference/core/base-entry/), [Departure](/reference/entry/departure/), and [Fishing activity](/reference/entry/fishing-activity/) list all the properties.

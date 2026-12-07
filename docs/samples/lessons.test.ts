@@ -119,3 +119,83 @@ test('lesson 2: all entries share journal_id and trip_nr', () => {
     assert.equal(entry.trip.trip_nr, '2021-011');
   }
 });
+
+/** The reader's folder after lesson 3, step 3: the trip, the correction and the view. */
+function correctedTripFolder(): ReaderFolder {
+  const folder = recordTripFolder();
+  folder.put('trip/fishing-activity-revision-2.json', 'examples/entry/fishing-activity/fishing-trip-revision-2.json');
+  folder.put('journal-view.ts', 'samples/correct-an-entry/journal-view.ts');
+  return folder;
+}
+
+test('lesson 3: the view shows the corrected weight', (t) => {
+  const folder = correctedTripFolder();
+  t.after(() => folder.dispose());
+
+  const result = folder.run('journal-view.ts');
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(result.stdout.includes('302'), result.stdout);
+  assert.ok(!result.stdout.includes('320'), result.stdout);
+  assert.equal(result.stdout.trimEnd().split('\n').length, 4, result.stdout);
+  matchOutput(result.stdout, 'samples/correct-an-entry/output/after-correction.txt');
+});
+
+test('lesson 3: a revision of the immutable departure is ignored', (t) => {
+  const folder = correctedTripFolder();
+  t.after(() => folder.dispose());
+  folder.put('trip/departure-revision-2.json', 'samples/correct-an-entry/departure-revision-2.json');
+
+  const result = folder.run('journal-view.ts');
+
+  assert.equal(result.status, 0, result.stderr);
+  const lines = result.stdout.trimEnd().split('\n');
+  const departureLine = lines.find((line) => line.startsWith('departure:'));
+  assert.ok(departureLine !== undefined && departureLine.includes('2021-03-08T04:00:00Z') && departureLine.includes('1 revision'), result.stdout);
+  assert.ok(!departureLine.includes('NLHAR'), result.stdout);
+  const ignored = lines.filter((line) => line.includes('immutable'));
+  assert.equal(ignored.length, 1, result.stdout);
+  assert.ok(ignored[0]?.includes('departure-revision-2.json'), result.stdout);
+  matchOutput(result.stdout, 'samples/correct-an-entry/output/after-refused-revision.txt');
+});
+
+test('lesson 3: revisions compare as times', (t) => {
+  const folder = correctedTripFolder();
+  t.after(() => folder.dispose());
+  const revision2 = JSON.parse(readFileSync(resolve(import.meta.dirname, '..', 'examples/entry/fishing-activity/fishing-trip-revision-2.json'), 'utf8'));
+  // 16:00+02:00 is 14:00Z. It is earlier than 15:00Z, but it sorts later as text.
+  revision2.revision = '2021-03-08T16:00:00+02:00';
+  revision2.tow.catches[0].weight = 999;
+  folder.write('trip/fishing-activity-revision-3.json', JSON.stringify(revision2, null, 2));
+
+  const result = folder.run('journal-view.ts');
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(result.stdout.includes('302'), result.stdout);
+  assert.ok(!result.stdout.includes('999'), result.stdout);
+  assert.ok(result.stdout.includes('3 revisions'), result.stdout);
+});
+
+test('lesson 3: a file that is not JSON in trip/ is skipped', (t) => {
+  const folder = correctedTripFolder();
+  t.after(() => folder.dispose());
+  const clean = folder.run('journal-view.ts');
+  folder.write('trip/.DS_Store', '\u0000\u0000\u0000\u0001Bud1\u0000\u0000');
+
+  const result = folder.run('journal-view.ts');
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, clean.stdout);
+});
+
+test('lesson 3: the refused revision is valid for the Departure schema', (t) => {
+  const folder = correctedTripFolder();
+  t.after(() => folder.dispose());
+  folder.put('trip/departure-revision-2.json', 'samples/correct-an-entry/departure-revision-2.json');
+
+  const result = folder.run('validate-trip.ts');
+
+  assert.equal(result.status, 0, result.stderr);
+  const line = result.stdout.split('\n').find((candidate) => candidate.startsWith('departure-revision-2.json'));
+  assert.ok(line !== undefined && line.endsWith(': valid'), result.stdout);
+});
