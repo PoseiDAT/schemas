@@ -10,6 +10,7 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'PoseiDAT',
+      disable404Route: true,
       description:
         'An open data format to exchange scientific, technical and economic activity data of fishing vessels.',
       logo: { src: './src/assets/logo.svg' },
