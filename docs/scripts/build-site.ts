@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -35,13 +35,24 @@ export function prefixBase(html: string, base: string): string {
 export function parseArgs(argv: string[]): { releaseRef: string | null } {
   let releaseRef: string | null = null;
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === '--release-ref' && argv[i + 1] !== undefined) {
-      releaseRef = argv[++i]!;
+    if (argv[i] === '--release-ref') {
+      const value = argv[++i];
+      if (value === undefined || value === '') throw new Error('--release-ref needs a value, for example --release-ref v0.2.0');
+      releaseRef = value;
     } else {
       throw new Error(`Unknown argument: ${argv[i]}. Usage: node scripts/build-site.ts [--release-ref <ref>]`);
     }
   }
   return { releaseRef };
+}
+
+export type ReleasePath = 'no-ref' | 'missing' | 'no-docs' | 'worktree';
+
+/** Decides how to build `/`, from the ref and the results of the two git probes. */
+export function chooseReleasePath(ref: string | null, exists: boolean, hasDocs: boolean): ReleasePath {
+  if (ref === null) return 'no-ref';
+  if (!exists) return 'missing';
+  return hasDocs ? 'worktree' : 'no-docs';
 }
 
 // ---- main flow ----
@@ -65,13 +76,8 @@ function envWithout(name: string): NodeJS.ProcessEnv {
   return env;
 }
 
-function hasDocsProject(ref: string): boolean {
-  try {
-    run('git', ['cat-file', '-e', `${ref}:docs/astro.config.mjs`], repoDir);
-    return true;
-  } catch {
-    return false;
-  }
+function probe(args: string[]): boolean {
+  return spawnSync('git', args, { cwd: repoDir, stdio: 'ignore' }).status === 0;
 }
 
 function buildReleaseFromWorktree(ref: string): void {
@@ -94,8 +100,8 @@ function buildReleaseFromWorktree(ref: string): void {
   }
 }
 
-function buildReleaseFromWorkingTree(ref: string | null): void {
-  console.log(`Release ref ${ref} has no docs project. Building / from the working tree.`);
+function buildReleaseFromWorkingTree(message: string): void {
+  console.log(message);
   rmSync(distDir, { recursive: true, force: true });
   runVisible('npm', ['run', 'build'], docsDir, envWithout('DOCS_VARIANT'));
   renameSync(distDir, siteDir);
@@ -131,11 +137,18 @@ function main(): void {
     throw new Error(`Invalid release ref: ${releaseRef}`);
   }
 
+  const exists = releaseRef !== null && probe(['rev-parse', '--verify', '--quiet', `${releaseRef}^{commit}`]);
+  const hasDocs = exists && probe(['cat-file', '-e', `${releaseRef}:docs/astro.config.mjs`]);
+  const path = chooseReleasePath(releaseRef, exists, hasDocs);
+  if (path === 'missing') throw new Error(`Release ref ${releaseRef} does not exist in this repository.`);
+
   rmSync(siteDir, { recursive: true, force: true });
-  if (releaseRef !== null && hasDocsProject(releaseRef)) {
-    buildReleaseFromWorktree(releaseRef);
+  if (path === 'worktree') {
+    buildReleaseFromWorktree(releaseRef!);
+  } else if (path === 'no-docs') {
+    buildReleaseFromWorkingTree(`Release ref ${releaseRef} has no docs project. Building / from the working tree.`);
   } else {
-    buildReleaseFromWorkingTree(releaseRef);
+    buildReleaseFromWorkingTree('No release tag found. Building / from the working tree.');
   }
   buildNext();
   prefixNextLinks();

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseArgs, pickReleaseRef, prefixBase } from './build-site.ts';
+import { chooseReleasePath, parseArgs, pickReleaseRef, prefixBase } from './build-site.ts';
 
 test('pickReleaseRef takes the highest version tag', () => {
   assert.equal(pickReleaseRef(['v0.0.15', 'v0.1.0', 'v0.0.9', 'nightly']), 'v0.1.0');
@@ -33,4 +33,16 @@ test('prefixBase leaves other links alone', () => {
 test('parseArgs reads --release-ref', () => {
   assert.deepEqual(parseArgs(['--release-ref', 'v0.2.0']), { releaseRef: 'v0.2.0' });
   assert.deepEqual(parseArgs([]), { releaseRef: null });
+});
+
+test('parseArgs rejects an empty or missing --release-ref value', () => {
+  assert.throws(() => parseArgs(['--release-ref', '']), /--release-ref needs a value/);
+  assert.throws(() => parseArgs(['--release-ref']), /--release-ref needs a value/);
+});
+
+test('chooseReleasePath decides from the ref and the two probes', () => {
+  assert.equal(chooseReleasePath(null, false, false), 'no-ref');
+  assert.equal(chooseReleasePath('v9.9.9', false, false), 'missing');
+  assert.equal(chooseReleasePath('v0.1.0', true, false), 'no-docs');
+  assert.equal(chooseReleasePath('v0.2.0', true, true), 'worktree');
 });
