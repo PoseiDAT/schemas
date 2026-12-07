@@ -11,6 +11,7 @@ import fishingActivity from '../../../../examples/entry/fishing-activity/fishing
 import endOfFishing from '../../../../examples/entry/end-of-fishing/fishing-trip.json?raw';
 import arrival from '../../../../examples/entry/arrival/fishing-trip.json?raw';
 import validateTrip from '../../../../samples/record-a-fishing-trip/validate-trip.ts?raw';
+import departureOnlyOutput from '../../../../samples/record-a-fishing-trip/output/departure-only.txt?raw';
 import validOutput from '../../../../samples/record-a-fishing-trip/output/valid.txt?raw';
 import unknownTypeOutput from '../../../../samples/record-a-fishing-trip/output/unknown-type.txt?raw';
 
@@ -37,7 +38,7 @@ The lesson takes about 20 minutes.
 
    <Code code={departure} lang="json" title="trip/departure.json" />
 
-   Each entry has five base properties: `journal_id`, `entry_id`, `entry_type`, `revision`, and `immutable`.
+   Each entry has five required base properties: `journal_id`, `entry_id`, `entry_type`, `revision`, and `immutable`.
    The [base entry](/reference/core/base-entry/) page describes them.
    `journal_id` is the identifier of the journal from lesson 1. It ties the entry to that journal.
 
@@ -56,6 +57,16 @@ The lesson takes about 20 minutes.
    Each entry type has its own class and its own schema.
 
    The file reads `entry_type` before it creates the class. The constructor of a class writes its own type into `data.entry_type`.
+
+   The folder `trip` holds only the departure now. Run the file:
+
+   ```bash
+   node validate-trip.ts
+   ```
+
+   The file prints one line for the departure:
+
+   <Code code={departureOnlyOutput} lang="text" />
 
 3. In the folder `trip`, create the file `fishing-activity.json`:
 
@@ -98,7 +109,15 @@ The lesson takes about 20 minutes.
 
    <Code code={unknownTypeOutput} lang="text" />
 
-   Change the value back to `departure`. The file prints four valid entries again.
+   Change the value back to `departure`. Then run the file again:
+
+   ```bash
+   node validate-trip.ts
+   ```
+
+   The four entries are valid again:
+
+   <Code code={validOutput} lang="text" />
 
 </Steps>
 

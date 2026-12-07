@@ -30,6 +30,7 @@ The lesson takes about 30 minutes.
 
 - Node.js 24 or later.
 - The folder `poseidat-journal` from [Correct an entry](/tutorials/correct-an-entry/).
+- A POSIX shell, such as the terminal of macOS or Linux, or WSL or Git Bash on Windows.
 - `curl`, a tool that sends HTTP requests from a terminal.
 - Two terminal windows.
 
@@ -55,7 +56,7 @@ The lesson takes about 30 minutes.
 
    `add` refuses a revision of an immutable entry.
    It also refuses a second revision with the same `entry_id` and the same revision time.
-   `latest` gives the revision with the latest time for each entry. It compares revisions as times, as in lesson 3.
+   `latest` gives the revision with the latest time for each entry. It compares revisions as times and not as text.
 
    `reject` keeps each refused entry with the reason and the errors, so that an operator can process it again.
 
@@ -97,23 +98,26 @@ The lesson takes about 30 minutes.
    If another program uses port 3000, start the service on another port with `PORT=3001 node server.ts`.
    Then use that port in each `curl` command.
 
+   The service keeps the entries in memory. If you restart it, it loses them, and you must send them again.
+
    Keep the service running. Open a second terminal and go to the folder `poseidat-journal`.
    Send the [departure](/reference/entry/departure/) entry of lesson 2:
 
    ```bash
-   curl -s -X POST -H 'Content-Type: application/json' --data @trip/departure.json http://localhost:3000/entries
+   curl -s -X POST -H "Content-Type: application/json" --data @trip/departure.json http://localhost:3000/entries
    ```
 
-   `curl -s` prints only the body of the answer. The receiver accepts the entry:
+   `curl -s` prints only the body of the answer. To see the status code too, use `curl -i`.
+   The receiver accepts the entry:
 
    <Code code={departureOutput} lang="json" />
 
 5. In the second terminal, send the other three entries of lesson 2:
 
    ```bash
-   curl -s -X POST -H 'Content-Type: application/json' --data @trip/fishing-activity.json http://localhost:3000/entries
-   curl -s -X POST -H 'Content-Type: application/json' --data @trip/end-of-fishing.json http://localhost:3000/entries
-   curl -s -X POST -H 'Content-Type: application/json' --data @trip/arrival.json http://localhost:3000/entries
+   curl -s -X POST -H "Content-Type: application/json" --data @trip/fishing-activity.json http://localhost:3000/entries
+   curl -s -X POST -H "Content-Type: application/json" --data @trip/end-of-fishing.json http://localhost:3000/entries
+   curl -s -X POST -H "Content-Type: application/json" --data @trip/arrival.json http://localhost:3000/entries
    ```
 
    The receiver accepts each entry:
@@ -133,7 +137,7 @@ The lesson takes about 30 minutes.
    This entry has no `port`. The [Arrival](/reference/entry/arrival/) schema requires it. Send the entry:
 
    ```bash
-   curl -s -X POST -H 'Content-Type: application/json' --data @refused/arrival-without-port.json http://localhost:3000/entries
+   curl -s -X POST -H "Content-Type: application/json" --data @refused/arrival-without-port.json http://localhost:3000/entries
    ```
 
    The entry is not valid, so rule 4 refuses it with the status 422.
@@ -144,7 +148,7 @@ The lesson takes about 30 minutes.
 7. Send the second revision of the [fishing activity](/reference/entry/fishing-activity/) entry from lesson 3:
 
    ```bash
-   curl -s -X POST -H 'Content-Type: application/json' --data @trip/fishing-activity-revision-2.json http://localhost:3000/entries
+   curl -s -X POST -H "Content-Type: application/json" --data @trip/fishing-activity-revision-2.json http://localhost:3000/entries
    ```
 
    The receiver accepts the new revision:
@@ -154,7 +158,7 @@ The lesson takes about 30 minutes.
    Send the same file again:
 
    ```bash
-   curl -s -X POST -H 'Content-Type: application/json' --data @trip/fishing-activity-revision-2.json http://localhost:3000/entries
+   curl -s -X POST -H "Content-Type: application/json" --data @trip/fishing-activity-revision-2.json http://localhost:3000/entries
    ```
 
    The receiver already holds a revision of this entry with this revision time.
@@ -165,7 +169,7 @@ The lesson takes about 30 minutes.
    Then send the later revision of the departure from lesson 3:
 
    ```bash
-   curl -s -X POST -H 'Content-Type: application/json' --data @trip/departure-revision-2.json http://localhost:3000/entries
+   curl -s -X POST -H "Content-Type: application/json" --data @trip/departure-revision-2.json http://localhost:3000/entries
    ```
 
    The departure entry is immutable. Rule 5 refuses each later revision with the status 409:
@@ -175,7 +179,7 @@ The lesson takes about 30 minutes.
 8. Ask for the current state of the journal:
 
    ```bash
-   curl -s 'http://localhost:3000/entries?journal_id=6f1c2a52-8d3b-4a0e-9c1f-5b7e2d4a9c10'
+   curl -s "http://localhost:3000/entries?journal_id=6f1c2a52-8d3b-4a0e-9c1f-5b7e2d4a9c10"
    ```
 
    The journal has four entries, in the order in which the receiver first accepted them.
@@ -198,7 +202,12 @@ The lesson takes about 30 minutes.
 
 ## Next steps
 
-This is the last lesson. The how-to guides show how to do one task, such as [Validate an entry](/how-to/validate-an-entry/), [Create a journal](/how-to/create-a-journal/), [Map your own vessel data to a journal](/how-to/map-vessel-data/), and [Store entries and read the latest revision](/how-to/store-entries/).
+This is the last lesson. Each how-to guide shows how to do one task:
+
+- [Validate an entry](/how-to/validate-an-entry/)
+- [Create a journal](/how-to/create-a-journal/)
+- [Map your own vessel data to a journal](/how-to/map-vessel-data/)
+- [Store entries and read the latest revision](/how-to/store-entries/)
 
 ## Related pages
 

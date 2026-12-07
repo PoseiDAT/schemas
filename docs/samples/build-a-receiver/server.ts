@@ -109,6 +109,7 @@ const server = createServer((request, response) => {
   });
 });
 
-server.listen(port, () => {
+// Listen on this computer only. Other computers on the network cannot reach the receiver.
+server.listen(port, 'localhost', () => {
   console.log(`Listening on http://localhost:${port}`);
 });

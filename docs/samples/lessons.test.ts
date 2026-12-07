@@ -1,20 +1,21 @@
 import { test } from 'node:test';
 import type { TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
-import { createServer } from 'node:net';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { makeReaderFolder, matchOutput, normalize, recordMode } from './harness.ts';
+import { connect, createServer } from 'node:net';
+import { networkInterfaces, tmpdir } from 'node:os';
+import { join, resolve, sep } from 'node:path';
+import { makeReaderFolder, matchedOutputs, matchOutput, normalize, recordMode } from './harness.ts';
 import type { ReaderFolder } from './harness.ts';
+import { codeBlocks, rawImports, readPage, readPages, tsBlocks } from './pages.ts';
+import { lessonFiles, putReaderFiles, vesselGuideFiles } from './reader-files.ts';
 import { EntryStore } from './build-a-receiver/store.ts';
 
 /** The reader's folder after lesson 1. */
 function firstJournalFolder(): ReaderFolder {
   const folder = makeReaderFolder();
-  folder.put('journal.json', 'examples/core/journal/minimal.json');
-  folder.put('validate-journal.ts', 'samples/first-journal/validate-journal.ts');
+  putReaderFiles(folder, lessonFiles, ['journal.json', 'validate-journal.ts']);
   return folder;
 }
 
@@ -61,13 +62,27 @@ test('lesson 1: the script finds journal.json from another working directory', (
 /** The reader's folder after lesson 2. */
 function recordTripFolder(): ReaderFolder {
   const folder = firstJournalFolder();
-  folder.put('trip/departure.json', 'examples/entry/departure/fishing-trip.json');
-  folder.put('trip/fishing-activity.json', 'examples/entry/fishing-activity/fishing-trip.json');
-  folder.put('trip/end-of-fishing.json', 'examples/entry/end-of-fishing/fishing-trip.json');
-  folder.put('trip/arrival.json', 'examples/entry/arrival/fishing-trip.json');
-  folder.put('validate-trip.ts', 'samples/record-a-fishing-trip/validate-trip.ts');
+  putReaderFiles(folder, lessonFiles, [
+    'trip/departure.json',
+    'trip/fishing-activity.json',
+    'trip/end-of-fishing.json',
+    'trip/arrival.json',
+    'validate-trip.ts',
+  ]);
   return folder;
 }
+
+test('lesson 2: validate-trip.ts with only the departure in trip/', (t) => {
+  const folder = firstJournalFolder();
+  t.after(() => folder.dispose());
+  putReaderFiles(folder, lessonFiles, ['trip/departure.json', 'validate-trip.ts']);
+
+  const result = folder.run('validate-trip.ts');
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, 'departure.json: valid\n');
+  matchOutput(result.stdout, 'samples/record-a-fishing-trip/output/departure-only.txt');
+});
 
 test('lesson 2: four valid entries', (t) => {
   const folder = recordTripFolder();
@@ -127,8 +142,7 @@ test('lesson 2: all entries share journal_id and trip_nr', () => {
 /** The reader's folder after lesson 3, step 3: the trip, the correction and the view. */
 function correctedTripFolder(): ReaderFolder {
   const folder = recordTripFolder();
-  folder.put('trip/fishing-activity-revision-2.json', 'examples/entry/fishing-activity/fishing-trip-revision-2.json');
-  folder.put('journal-view.ts', 'samples/correct-an-entry/journal-view.ts');
+  putReaderFiles(folder, lessonFiles, ['trip/fishing-activity-revision-2.json', 'journal-view.ts']);
   return folder;
 }
 
@@ -148,7 +162,7 @@ test('lesson 3: the view shows the corrected weight', (t) => {
 test('lesson 3: a revision of the immutable departure is ignored', (t) => {
   const folder = correctedTripFolder();
   t.after(() => folder.dispose());
-  folder.put('trip/departure-revision-2.json', 'samples/correct-an-entry/departure-revision-2.json');
+  putReaderFiles(folder, lessonFiles, ['trip/departure-revision-2.json']);
 
   const result = folder.run('journal-view.ts');
 
@@ -195,7 +209,7 @@ test('lesson 3: a file that is not JSON in trip/ is skipped', (t) => {
 test('lesson 3: the refused revision is valid for the Departure schema', (t) => {
   const folder = correctedTripFolder();
   t.after(() => folder.dispose());
-  folder.put('trip/departure-revision-2.json', 'samples/correct-an-entry/departure-revision-2.json');
+  putReaderFiles(folder, lessonFiles, ['trip/departure-revision-2.json']);
 
   const result = folder.run('validate-trip.ts');
 
@@ -321,7 +335,7 @@ const entryTypes = [
 test('entryFor: knows the ten entry types and no other', (t) => {
   const folder = makeReaderFolder();
   t.after(() => folder.dispose());
-  folder.put('entry-classes.ts', 'samples/build-a-receiver/entry-classes.ts');
+  putReaderFiles(folder, lessonFiles, ['entry-classes.ts']);
   const unknownTypes = ['depart', 'base-entry', 'constructor', 'toString', '__proto__', 'hasOwnProperty', ''];
   folder.write('probe.ts', [
     "import { entryFor } from './entry-classes.ts';",
@@ -354,11 +368,13 @@ test('entryFor: knows the ten entry types and no other', (t) => {
 /** The reader's folder after lesson 4: lesson 3 complete, and the receiver. */
 function receiverFolder(): ReaderFolder {
   const folder = correctedTripFolder();
-  folder.put('trip/departure-revision-2.json', 'samples/correct-an-entry/departure-revision-2.json');
-  folder.put('entry-classes.ts', 'samples/build-a-receiver/entry-classes.ts');
-  folder.put('store.ts', 'samples/build-a-receiver/store.ts');
-  folder.put('server.ts', 'samples/build-a-receiver/server.ts');
-  folder.put('refused/arrival-without-port.json', 'samples/build-a-receiver/arrival-without-port.json');
+  putReaderFiles(folder, lessonFiles, [
+    'trip/departure-revision-2.json',
+    'entry-classes.ts',
+    'store.ts',
+    'server.ts',
+    'refused/arrival-without-port.json',
+  ]);
   return folder;
 }
 
@@ -366,7 +382,8 @@ function receiverFolder(): ReaderFolder {
 async function receiverPort(): Promise<number> {
   if (recordMode) return 3000;
   const probe = createServer();
-  await new Promise<void>((resolveListen) => probe.listen(0, '127.0.0.1', resolveListen));
+  // The same host as the receiver, so that the port is free for the same address.
+  await new Promise<void>((resolveListen) => probe.listen(0, 'localhost', resolveListen));
   const address = probe.address();
   await new Promise<void>((resolveClose) => probe.close(() => resolveClose()));
   if (address === null || typeof address === 'string') throw new Error('No free port.');
@@ -503,18 +520,21 @@ test('lesson 4: refuses the same revision twice and the immutable departure revi
 
 test('lesson 4: lists the latest revision of each entry', async (t) => {
   const receiver = await startReceiver(t);
-  // The posts of the lesson, in the order of the page.
-  const files = [
-    'trip/departure.json',
-    'trip/fishing-activity.json',
-    'trip/end-of-fishing.json',
-    'trip/arrival.json',
-    'refused/arrival-without-port.json',
-    'trip/fishing-activity-revision-2.json',
-    'trip/fishing-activity-revision-2.json',
-    'trip/departure-revision-2.json',
+  // The posts of the lesson, in the order of the page, and the output file of each answer.
+  const posts = [
+    ['trip/departure.json', 'departure.txt'],
+    ['trip/fishing-activity.json', 'fishing-activity.txt'],
+    ['trip/end-of-fishing.json', 'end-of-fishing.txt'],
+    ['trip/arrival.json', 'arrival.txt'],
+    ['refused/arrival-without-port.json', 'arrival-without-port.txt'],
+    ['trip/fishing-activity-revision-2.json', 'fishing-activity-revision-2.txt'],
+    ['trip/fishing-activity-revision-2.json', 'fishing-activity-revision-2-again.txt'],
+    ['trip/departure-revision-2.json', 'departure-revision-2.txt'],
   ];
-  for (const file of files) await receiver.send(file);
+  for (const [file, output] of posts) {
+    const posted = await receiver.send(file ?? '');
+    matchOutput(posted.body, `samples/build-a-receiver/output/${output}`);
+  }
 
   const answer = await receiver.get(`/entries?journal_id=${journalId}`);
 
@@ -549,6 +569,40 @@ test('lesson 4: a body that is not JSON, an array, and an empty body get a clien
   assert.equal(departure.status, 201, departure.body);
   const unknownRoute = await receiver.get('/journals');
   assert.equal(unknownRoute.status, 404, unknownRoute.body);
+});
+
+/** The first IPv4 address of this machine that is not a loopback address. */
+function networkAddress(): string | undefined {
+  const addresses = Object.values(networkInterfaces()).flatMap((list) => list ?? []);
+  return addresses.find((address) => address.family === 'IPv4' && !address.internal)?.address;
+}
+
+/** True if a TCP connection to the host and the port opens within two seconds. */
+function connects(host: string, port: number): Promise<boolean> {
+  return new Promise((resolveConnect) => {
+    const socket = connect({ host, port });
+    const finish = (opened: boolean): void => {
+      clearTimeout(timer);
+      socket.destroy();
+      resolveConnect(opened);
+    };
+    const timer = setTimeout(() => finish(false), 2000);
+    socket.once('connect', () => finish(true));
+    socket.once('error', () => finish(false));
+  });
+}
+
+test('lesson 4: the receiver listens on localhost only', async (t) => {
+  const address = networkAddress();
+  if (address === undefined) {
+    t.skip('This machine has no network address other than loopback.');
+    return;
+  }
+  const receiver = await startReceiver(t);
+  const port = Number(new URL(receiver.url).port);
+
+  assert.equal(await connects(address, port), false, `The receiver answers on ${address}:${port}.`);
+  assert.equal((await receiver.send('trip/departure.json')).status, 201);
 });
 
 /** Sends a request with a raw request target, which fetch does not allow. */
@@ -652,8 +706,7 @@ test('lesson 4: the store of the receiver keeps each refusal with its reason', a
 /** The reader's folder for the guide about vessel data. */
 function mapVesselFolder(): ReaderFolder {
   const folder = makeReaderFolder();
-  folder.put('to-journal.ts', 'samples/map-vessel-data/to-journal.ts');
-  folder.put('vessel-record.json', 'samples/map-vessel-data/vessel-record.json');
+  putReaderFiles(folder, vesselGuideFiles, ['to-journal.ts', 'vessel-record.json']);
   return folder;
 }
 
@@ -753,4 +806,70 @@ test('how-to: a record without a required property gives an error that names it'
   assert.ok(!('name' in journal.vessel));
   assert.ok(!result.stdout.includes('The journal is valid.'), result.stdout);
   assert.ok(last.includes('name'), last);
+});
+
+// The guides with code blocks in the page: the code blocks, joined in page order, make one file.
+for (const [page, success] of [
+  ['how-to/create-a-journal.mdx', 'The journal is valid.\n'],
+  ['how-to/validate-an-entry.mdx', 'The entry is valid.\n'],
+]) {
+  test(`how-to: the ts code blocks of ${page} run as one file`, (t) => {
+    const folder = makeReaderFolder();
+    t.after(() => folder.dispose());
+    const blocks = tsBlocks(readPage(page ?? ''));
+    assert.ok(blocks.length > 1, `${page} has ${blocks.length} ts code blocks.`);
+    folder.write('guide.ts', blocks.join('\n'));
+
+    const result = folder.run('guide.ts');
+
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, success);
+  });
+}
+
+// The pages and the tests: these tests read the pages as text.
+
+test('pages: each titled code block of a lesson is a file of the reader folder', () => {
+  const pages = [
+    ...readPages('tutorials').map((page) => ({ page, table: lessonFiles })),
+    { page: readPage('how-to/map-vessel-data.mdx'), table: vesselGuideFiles },
+  ];
+  let titled = 0;
+  for (const { page, table } of pages) {
+    for (const block of codeBlocks(page)) {
+      if (block.title === undefined) continue;
+      titled += 1;
+      assert.equal(block.repoPaths.length, 1, `${page.path}: the block "${block.title}" joins several files.`);
+      assert.equal(block.repoPaths[0], table[block.title], `${page.path}: the block "${block.title}" shows ${block.repoPaths[0]}.`);
+    }
+  }
+  assert.equal(titled, Object.keys(lessonFiles).length + Object.keys(vesselGuideFiles).length);
+});
+
+test('pages: each output file is on a page, and each output on a page is compared', () => {
+  const outputDir = /^samples\/.+\/output\/[^/]+\.txt$/;
+  const onPages = new Set(readPages().flatMap((page) => [...rawImports(page).values()]).filter((path) => outputDir.test(path)));
+  const onDisk = readdirSync(import.meta.dirname, { recursive: true, encoding: 'utf8' })
+    .map((name) => `samples/${name.split(sep).join('/')}`)
+    .filter((path) => outputDir.test(path));
+
+  assert.deepEqual([...onPages].sort(), onDisk.sort());
+  // This test comes last in this file. The tests before it called matchOutput.
+  const compared = new Set(matchedOutputs());
+  for (const path of onPages) assert.ok(compared.has(path), `No test compares ${path}.`);
+});
+
+test('pages: the output files hold the Ajv messages of the peer range of ajv', (t) => {
+  const rootPackage = JSON.parse(readFileSync(resolve(import.meta.dirname, '..', '..', 'package.json'), 'utf8')) as { peerDependencies: { ajv: string } };
+  const range = rootPackage.peerDependencies.ajv;
+  if (!range.startsWith('^7')) {
+    t.skip(`The peer range of ajv is ${range}. This test knows only the messages of Ajv 7.`);
+    return;
+  }
+  // A reader gets Ajv 7, which says "should". Ajv 8 of this repository says "must".
+  for (const path of ['samples/first-journal/output/missing-hull-number.txt', 'samples/build-a-receiver/output/arrival-without-port.txt']) {
+    const text = readFileSync(resolve(import.meta.dirname, '..', path), 'utf8');
+    assert.match(text, /\bshould\b/, path);
+    assert.doesNotMatch(text, /\bmust\b/, path);
+  }
 });

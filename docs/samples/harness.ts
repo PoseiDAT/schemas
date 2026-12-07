@@ -40,8 +40,11 @@ export function normalize(text: string): string {
     .replace(/localhost:\d+/g, 'localhost:3000');
 }
 
+const matched = new Set<string>();
+
 /** In record mode, writes `actual` to the output file. Otherwise compares it with the file. */
 export function matchOutput(actual: string, outputPath: string): void {
+  matched.add(outputPath);
   const path = resolve(docsDir, outputPath);
   if (recordMode) {
     mkdirSync(dirname(path), { recursive: true });
@@ -49,6 +52,19 @@ export function matchOutput(actual: string, outputPath: string): void {
     return;
   }
   assert.equal(normalize(actual), normalize(readFileSync(path, 'utf8')));
+}
+
+/** The output paths that matchOutput got in this process, in the form below docs/. */
+export function matchedOutputs(): string[] {
+  return [...matched];
+}
+
+/** True if src/ in `dir` differs from the release `ref`. */
+export function sourceDiffers(ref: string, dir: string = repoDir): boolean {
+  const diff = spawnSync('git', ['diff', '--quiet', ref, '--', 'src'], { cwd: dir, encoding: 'utf8' });
+  if (diff.status === 0) return false;
+  if (diff.status === 1) return true;
+  throw new Error(`git diff stopped with status ${diff.status}.\n${diff.stderr}`);
 }
 
 let recordBaseDir: string | null = null;
@@ -59,8 +75,7 @@ function recordBase(): string {
   const tags = git(['tag', '--list', 'v*']).split('\n').filter((tag) => tag !== '');
   const release = pickReleaseRef(tags);
   if (release === null) throw new Error('No release tag found. Record mode needs the released package.');
-  const diff = spawnSync('git', ['diff', '--quiet', release, 'HEAD', '--', 'src'], { cwd: repoDir });
-  if (diff.status !== 0) throw new Error('src/ differs from the latest release. Record mode needs the released package.');
+  if (sourceDiffers(release)) throw new Error('src/ differs from the latest release. Record mode needs the released package.');
 
   const base = mkdtempSync(join(tmpdir(), 'poseidat-lesson-base-'));
   process.on('exit', () => rmSync(base, { recursive: true, force: true }));
