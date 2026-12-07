@@ -9,3 +9,41 @@ export interface SchemaFile {
   id: string;
   schema: JsonObject;
 }
+
+export interface SchemaLink {
+  title: string;
+  slug: string;
+}
+
+export interface PropertyRow {
+  name: string;
+  type: string;
+  required: boolean;
+  description: string;
+}
+
+export interface PageModel {
+  slug: string;
+  title: string;
+  description: string;
+  id: string;
+  kind: 'object' | 'enum';
+  extends: SchemaLink[];
+  properties: PropertyRow[];
+  inherited: { from: SchemaLink; properties: PropertyRow[] }[];
+  /** From oneOf: each element is a list of required property names. */
+  alternatives: string[][];
+  /** Absent in the schema means true. */
+  additionalProperties: boolean;
+  /** The meaning is '' if there is none. */
+  codes: { code: string; meaning: string }[];
+  /** Sorted by slug. */
+  usedBy: SchemaLink[];
+  examples: { name: string; json: string }[];
+  notes: string | null;
+}
+
+export interface Notes {
+  markdown: string | null;
+  codes: Record<string, string> | null;
+}

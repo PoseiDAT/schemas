@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { test } from 'node:test';
+import type { TestContext } from 'node:test';
+import { loadExamples, loadNotes } from './inputs.ts';
+
+const NOTES = fileURLToPath(new URL('./fixtures/notes', import.meta.url));
+const EXAMPLES = fileURLToPath(new URL('./fixtures/examples', import.meta.url));
+
+function tmpDir(t: TestContext, files: Record<string, string>): string {
+  const dir = mkdtempSync(join(tmpdir(), 'inputs-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  for (const [rel, content] of Object.entries(files)) {
+    const path = join(dir, rel);
+    mkdirSync(join(path, '..'), { recursive: true });
+    writeFileSync(path, content);
+  }
+  return dir;
+}
+
+test('loadNotes returns the notes by slug with the right parts filled', () => {
+  const notes = loadNotes(NOTES);
+  assert.deepEqual([...notes.keys()].sort(), ['entry/thing', 'enum/color']);
+  assert.deepEqual(notes.get('enum/color'), { markdown: null, codes: { RED: 'Red' } });
+  assert.match(notes.get('entry/thing')!.markdown!, /\w/);
+  assert.equal(notes.get('entry/thing')!.codes, null);
+});
+
+test('loadExamples returns the example with its name and the text on disk', () => {
+  const examples = loadExamples(EXAMPLES);
+  assert.deepEqual([...examples.keys()], ['entry/thing']);
+  assert.equal(examples.get('entry/thing')!.length, 1);
+  assert.equal(examples.get('entry/thing')![0].name, 'minimal');
+  assert.equal(JSON.parse(examples.get('entry/thing')![0].json).kind, 'thing');
+});
+
+test('a directory that does not exist gives an empty map', () => {
+  assert.equal(loadNotes('/no/such/dir').size, 0);
+  assert.equal(loadExamples('/no/such/dir').size, 0);
+});
+
+test('an unknown file in the notes folder fails and is named', t => {
+  const dir = tmpDir(t, { 'entry/thing.txt': 'x' });
+  assert.throws(() => loadNotes(dir), /entry\/thing\.txt/);
+});
+
+test('an unknown file in the examples folder fails and is named', t => {
+  const dir = tmpDir(t, { 'entry/stray.json': '{}' });
+  assert.throws(() => loadExamples(dir), /entry\/stray\.json/);
+});
+
+test('.DS_Store is ignored', t => {
+  const dir = tmpDir(t, { '.DS_Store': 'x', 'entry/.DS_Store': 'x' });
+  assert.equal(loadNotes(dir).size, 0);
+  assert.equal(loadExamples(dir).size, 0);
+});
+
+test('a codes file that is not valid JSON fails and is named', t => {
+  const dir = tmpDir(t, { 'enum/color.codes.json': '{nope' });
+  assert.throws(() => loadNotes(dir), /enum\/color\.codes\.json/);
+});
+
+test('an example that is not valid JSON fails and is named', t => {
+  const dir = tmpDir(t, { 'entry/thing/bad.json': '{nope' });
+  assert.throws(() => loadExamples(dir), /entry\/thing\/bad\.json/);
+});
