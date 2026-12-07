@@ -13,6 +13,11 @@
 # and the deployment, and a newer run does not always hold what an older one
 # did. They wait in line instead.
 #
+# The `github-pages` environment must allow deployments from the branch master
+# and from tags that match v*. The run for a published release has a tag as its
+# ref, so a policy for master alone makes exactly that run fail, and `/` would
+# not update. The repository owner sets this policy in the repository settings.
+#
 # The workflow has no pull request trigger, so it reports no status check on a
 # pull request. The check named `docs` there comes from verify.yml.
 
@@ -52,10 +57,16 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
 
-      # The tag of the latest release. With no release this fails, and so does
-      # the run: there is nothing to show on `/`.
+      # The tag of the latest release. With no release, or when the API call
+      # fails, this step fails, and so does the run: there is nothing to show on
+      # `/`. The plain assignment lets `bash -e` stop on a failure (a failed
+      # command substitution inside the echo argument would not stop it), and
+      # `test -n` stops an empty answer.
       - id: release
-        run: echo "tag=$(gh release view --json tagName --jq .tagName)" >> "$GITHUB_OUTPUT"
+        run: |
+          tag="$(gh release view --json tagName --jq .tagName)"
+          test -n "$tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
         env:
           GH_TOKEN: ${{ github.token }}
 
