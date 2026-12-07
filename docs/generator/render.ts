@@ -1,12 +1,19 @@
 import type { PageModel, PropertyRow, SchemaLink } from './types.ts';
 
-/** Makes a text safe for one cell of a Markdown table. */
+/** Keeps a cell on one line and its pipes from ending the cell. */
+function escapeLine(text: string): string {
+  return text.replace(/\r?\n/g, ' ').replace(/\|/g, '\\|');
+}
+
+/**
+ * Makes a text safe for one cell of a Markdown table. Text inside code spans
+ * keeps its < and >, because a code span does not decode entities.
+ */
 export function escapeCell(text: string): string {
-  return text
-    .replace(/\r?\n/g, ' ')
-    .replace(/\|/g, '\\|')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
+  return escapeLine(text)
+    .split(/(`[^`]*`)/)
+    .map((part, i) => (i % 2 === 1 ? part : part.replace(/</g, '&lt;').replace(/>/g, '&gt;')))
+    .join('');
 }
 
 const linkTo = (link: SchemaLink) => `[${link.title}](/reference/${link.slug}/)`;
@@ -16,7 +23,7 @@ function propertyTable(rows: PropertyRow[]): string[] {
     '| Name | Type | Required | Description |',
     '| --- | --- | --- | --- |',
     ...rows.map(r =>
-      `| \`${escapeCell(r.name)}\` | ${escapeCell(r.type)} | ${r.required ? 'yes' : 'no'} | ${escapeCell(r.description)} |`),
+      `| \`${escapeLine(r.name)}\` | ${escapeCell(r.type)} | ${r.required ? 'yes' : 'no'} | ${escapeCell(r.description)} |`),
   ];
 }
 
@@ -31,7 +38,7 @@ export function renderPage(model: PageModel): string {
 
   if (model.kind === 'enum') {
     blocks.push(['## Codes', '', '| Code | Meaning |', '| --- | --- |',
-      ...model.codes.map(c => `| \`${escapeCell(c.code)}\` | ${escapeCell(c.meaning)} |`)].join('\n'));
+      ...model.codes.map(c => `| \`${escapeLine(c.code)}\` | ${escapeCell(c.meaning)} |`)].join('\n'));
   } else if (model.properties.length > 0) {
     blocks.push(['## Properties', '', ...propertyTable(model.properties)].join('\n'));
   }

@@ -74,3 +74,18 @@ test('renderIndex lists every schema under Entries, Core and Enums', () => {
   assert.match(md, /\n## Core\n\n- \[Base\]\(\/reference\/core\/base\/\)/);
   assert.match(md, /\n## Enums\n\n- \[Color\]\(\/reference\/enum\/color\/\)/);
 });
+
+test('escapeCell keeps code spans free of entities but still escapes the pipe', () => {
+  assert.equal(escapeCell('`"<a|b>"` and <b>'), '`"<a\\|b>"` and &lt;b&gt;');
+  assert.equal(escapeCell('pattern `^(?<x>.)$`, a > b'), 'pattern `^(?<x>.)$`, a &gt; b');
+});
+
+test('renderPage keeps code spans in type, name and code cells intact', () => {
+  const md = renderPage({
+    ...base,
+    properties: [{ name: 'a<b', type: '`"<a|b>"`', required: true, description: 'Default: `"x>y"`. See <z>.' }],
+  });
+  assert.ok(md.includes('| `a<b` | `"<a\\|b>"` | yes | Default: `"x>y"`. See &lt;z&gt;. |'));
+  const e = renderPage({ ...color, codes: [{ code: '<A|B>', meaning: 'm <x>' }] });
+  assert.ok(e.includes('| `<A\\|B>` | m &lt;x&gt; |'));
+});
