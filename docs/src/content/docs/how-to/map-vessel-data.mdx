@@ -1,0 +1,84 @@
+---
+title: Map your own vessel data to a journal
+description: Turn a vessel record with your own field names into a valid PoseiDAT journal.
+sidebar:
+  order: 3
+---
+
+import { Code, Steps } from '@astrojs/starlight/components';
+import toJournal from '../../../../samples/map-vessel-data/to-journal.ts?raw';
+import vesselRecord from '../../../../samples/map-vessel-data/vessel-record.json?raw';
+import journalOutput from '../../../../samples/map-vessel-data/output/journal.txt?raw';
+
+Your system has a vessel record with its own field names. This guide shows how to make a valid [journal](/reference/core/journal/) from it.
+It assumes that you know how to [create a journal](/how-to/create-a-journal/).
+
+The example record is an invented record of an invented system:
+
+<Code code={vesselRecord} lang="json" title="vessel-record.json" />
+
+It differs from the [Vessel](/reference/core/vessel/) schema in five ways. The names differ, `grossTonnage` is a text, and `registeredOn` has a time.
+`callSign` is `null`, and `costCentre` has no property in the schema.
+
+<Steps>
+
+1. Make a mapping from your field names to the properties of the Vessel schema.
+
+   | Field of the record | Property of the Vessel schema | Type |
+   |---|---|---|
+   | `vesselName` | `name` | text |
+   | `flag` | `flag_state` | text |
+   | `hullNo` | `hull_number` | text |
+   | `callSign` | `call_sign` | text |
+   | `grossTonnage` | `gross_tonnage` | number |
+   | `lengthOverAll` | `full_length` | number |
+   | `registeredOn` | `registration_date` | date |
+   | `costCentre` | none | not used |
+
+   The schema requires `name`, `hull_number`, and `flag_state`. Your record must have a value for each of them.
+
+2. Remove each property that has no value.
+   The schema does not accept `null` for any property. It does not accept a property that it does not define.
+   For this reason, the mapping skips `callSign` and does not copy `costCentre`.
+   The sample also skips an empty text.
+
+3. Convert the types.
+   `gross_tonnage`, `net_tonnage`, and `full_length` are numbers, so the text `"402"` becomes the number `402`.
+   `registration_date` is a date without a time, so `2012-05-14T00:00:00Z` becomes `2012-05-14`.
+
+4. Keep one journal identifier for each vessel, and store it with the vessel record.
+   Make the identifier once, with `randomUUID` from `node:crypto`:
+
+   ```ts
+   import { randomUUID } from 'node:crypto';
+
+   const journalId = randomUUID();
+   ```
+
+   Do not make a new identifier each time you send the journal. A new identifier makes a new journal.
+   The sample uses the fixed identifier of the other guides, so that its output stays the same.
+
+5. Validate the journal before you send it.
+   Create this file next to `vessel-record.json`. It holds the mapping, the function `toJournal`, and the validation:
+
+   <Code code={toJournal} lang="ts" title="to-journal.ts" />
+
+   Run it:
+
+   ```bash
+   node to-journal.ts
+   ```
+
+   <Code code={journalOutput} lang="text" />
+
+</Steps>
+
+If `validate()` returns errors, fix the mapping or the data and run it again.
+Send a journal only when the list of errors is empty.
+
+## Related pages
+
+- [Create a journal](/how-to/create-a-journal/) shows the journal with fixed values.
+- [Validate an entry](/how-to/validate-an-entry/) shows how to read the errors of `validate()`.
+- [Vessel](/reference/core/vessel/) lists all the properties of a vessel.
+- [Journal](/reference/core/journal/) lists the properties of a journal.

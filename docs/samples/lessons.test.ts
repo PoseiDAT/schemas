@@ -648,3 +648,76 @@ test('lesson 4: the store of the receiver keeps each refusal with its reason', a
   assert.equal(rejected[1]?.entry.entry_type, 'departure');
   assert.deepEqual(rejected[1]?.errors, []);
 });
+
+/** The reader's folder for the guide about vessel data. */
+function mapVesselFolder(): ReaderFolder {
+  const folder = makeReaderFolder();
+  folder.put('to-journal.ts', 'samples/map-vessel-data/to-journal.ts');
+  folder.put('vessel-record.json', 'samples/map-vessel-data/vessel-record.json');
+  return folder;
+}
+
+/** Splits the output of the mapping sample into the journal and the last line. */
+function mappedJournal(stdout: string): { journal: { vessel: Record<string, unknown> }; last: string } {
+  const end = stdout.lastIndexOf('\n}') + 2;
+  return {
+    journal: JSON.parse(stdout.slice(0, end)) as { vessel: Record<string, unknown> },
+    last: stdout.slice(end).trim(),
+  };
+}
+
+test('how-to: the mapped journal is valid and has no null', (t) => {
+  const folder = mapVesselFolder();
+  t.after(() => folder.dispose());
+
+  const result = folder.run('to-journal.ts');
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(!result.stdout.includes('null'), result.stdout);
+  assert.equal(mappedJournal(result.stdout).last, 'The journal is valid.');
+  matchOutput(result.stdout, 'samples/map-vessel-data/output/journal.txt');
+});
+
+test('how-to: a number in text becomes a number, a date-time becomes a date', (t) => {
+  const folder = mapVesselFolder();
+  t.after(() => folder.dispose());
+
+  const { journal } = mappedJournal(folder.run('to-journal.ts').stdout);
+
+  assert.equal(journal.vessel.gross_tonnage, 402);
+  assert.equal(journal.vessel.full_length, 31.5);
+  assert.match(String(journal.vessel.registration_date), /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(journal.vessel.registration_date, '2012-05-14');
+});
+
+test('how-to: an unknown field of the record is not in the journal', (t) => {
+  const folder = mapVesselFolder();
+  t.after(() => folder.dispose());
+
+  const result = folder.run('to-journal.ts');
+  const { journal } = mappedJournal(result.stdout);
+
+  assert.ok(!('costCentre' in journal.vessel));
+  assert.ok(!('call_sign' in journal.vessel));
+  assert.deepEqual(Object.keys(journal.vessel).sort(), ['flag_state', 'full_length', 'gross_tonnage', 'hull_number', 'name', 'registration_date']);
+});
+
+test('how-to: toJournal leaves out a number that is not a number and an empty text', (t) => {
+  const folder = mapVesselFolder();
+  t.after(() => folder.dispose());
+  folder.write('probe.ts', [
+    "import { toJournal } from './to-journal.ts';",
+    "const journal = toJournal({ vesselName: 'A', flag: 'NLD', hullNo: 'Q-1', callSign: '', grossTonnage: 'many' }, 'id');",
+    'console.log(JSON.stringify(journal));',
+    '',
+  ].join('\n'));
+
+  const run = folder.run('probe.ts');
+
+  assert.equal(run.status, 0, run.stderr);
+  const lines = run.stdout.trimEnd().split('\n');
+  assert.deepEqual(JSON.parse(lines[lines.length - 1] ?? ''), {
+    journal_id: 'id',
+    vessel: { name: 'A', flag_state: 'NLD', hull_number: 'Q-1' },
+  });
+});

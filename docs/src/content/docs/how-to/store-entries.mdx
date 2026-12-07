@@ -1,0 +1,53 @@
+---
+title: Store entries and read the latest revision
+description: Keep entries so that you lose nothing and a reader gets the current state of a journal.
+sidebar:
+  order: 4
+---
+
+import { Code } from '@astrojs/starlight/components';
+import store from '../../../../samples/build-a-receiver/store.ts?raw';
+
+How do you keep [entries](/reference/core/base-entry/) so that you lose nothing and a reader gets the current state?
+This guide answers with the store of the lesson [Build a small receiver](/tutorials/build-a-receiver/). The lesson and this guide show the same file.
+
+Create this file. It keeps all data in memory. A real service has the same rules with a database:
+
+<Code code={store} lang="ts" title="store.ts" />
+
+The schemas do not define what a receiver does with a revision. The rules below are the rules of this store.
+
+1. Store the complete entry as one JSON document, without a change.
+   In the file, the field `entry` of each `StoredEntry` holds the entry as it came in. In a database, this is one JSON column.
+
+2. Copy a few properties to fields of their own, so that you can search on them.
+   These are `journal_id`, `entry_id`, `entry_type`, `entry_datetime`, `revision`, and `immutable`.
+   In a database table, each of them is a column next to the JSON column. `entry_datetime` has no value for an entry that has no such property.
+
+3. Use `entry_id` together with `revision` as the unique key.
+   This store refuses a revision that has the same revision time as a revision it holds for that `entry_id`.
+   The refusal has the reason `duplicate-revision`.
+
+4. Add only. Do not update a stored revision and do not delete one.
+   This store keeps an older revision when a newer revision comes in.
+   This store refuses each new revision of an entry that is immutable, with the reason `immutable`.
+   It refuses a revision time that `Date.parse` cannot read, with the reason `unreadable-revision`.
+
+5. To read the current state, take the revision with the latest time for each `entry_id`.
+   The method `latest` does this. Times compare as times and not as text, because two texts with different time offsets do not sort correctly as text.
+   The method also accepts a filter on the entry type.
+
+6. Keep refused entries and their errors in a separate place.
+   The method `reject` keeps the entry, a reason, and the list of errors. An operator can then process the entry again.
+   The list is empty when the refusal has no validation errors, for example `immutable`.
+
+7. An `archived` flag belongs to the storage and not to the entry.
+   Add the flag to your table or your storage records if you need it. Do not add it to the entry document.
+   [Revisions and archiving](/explanation/revisions-and-archiving/) explains why.
+
+## Related pages
+
+- [Build a small receiver](/tutorials/build-a-receiver/) uses this store in a working service.
+- [Revisions and archiving](/explanation/revisions-and-archiving/) explains `revision`, `immutable`, and `archived`.
+- [Base entry](/reference/core/base-entry/) lists the properties that each entry has.
+- [Validate an entry](/how-to/validate-an-entry/) shows how to validate an entry before you store it.
