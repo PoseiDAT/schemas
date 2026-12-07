@@ -67,3 +67,21 @@ test('an example that is not valid JSON fails and is named', t => {
   const dir = tmpDir(t, { 'entry/thing/bad.json': '{nope' });
   assert.throws(() => loadExamples(dir), /entry\/thing\/bad\.json/);
 });
+
+test('loadNotes accepts a three-segment slug', t => {
+  const dir = tmpDir(t, {
+    'core/measurement/position.md': 'Text.\n',
+    'core/measurement/scale.codes.json': '{"A": "a"}',
+  });
+  const notes = loadNotes(dir);
+  assert.deepEqual([...notes.keys()].sort(), ['core/measurement/position', 'core/measurement/scale']);
+  assert.equal(notes.get('core/measurement/position')!.markdown, 'Text.');
+  assert.deepEqual(notes.get('core/measurement/scale')!.codes, { A: 'a' });
+});
+
+test('loadExamples accepts a three-segment slug', t => {
+  const dir = tmpDir(t, { 'core/measurement/position/basic.json': '{"a": 1}' });
+  const examples = loadExamples(dir);
+  assert.deepEqual([...examples.keys()], ['core/measurement/position']);
+  assert.equal(examples.get('core/measurement/position')![0].name, 'basic');
+});

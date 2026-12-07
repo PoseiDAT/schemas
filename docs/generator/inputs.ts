@@ -35,10 +35,10 @@ export function loadNotes(notesDir: string): Map<string, Notes> {
   for (const segments of walk(notesDir)) {
     const rel = segments.join('/');
     const path = join(notesDir, ...segments);
-    const group = segments.length === 2 ? segments[0] : '';
+    const group = segments.length >= 2;
     const name = segments[segments.length - 1];
     if (group && name.endsWith('.codes.json') && name.length > '.codes.json'.length) {
-      const slug = `${group}/${name.slice(0, -'.codes.json'.length)}`;
+      const slug = rel.slice(0, -'.codes.json'.length);
       const value = parseJson(rel, readFileSync(path, 'utf8'));
       if (typeof value !== 'object' || value === null || Array.isArray(value)
         || !Object.values(value).every(v => typeof v === 'string')) {
@@ -46,9 +46,9 @@ export function loadNotes(notesDir: string): Map<string, Notes> {
       }
       entry(slug).codes = value as Record<string, string>;
     } else if (group && name.endsWith('.md') && name.length > '.md'.length) {
-      entry(`${group}/${name.slice(0, -'.md'.length)}`).markdown = readFileSync(path, 'utf8').trimEnd();
+      entry(rel.slice(0, -'.md'.length)).markdown = readFileSync(path, 'utf8').trimEnd();
     } else {
-      throw new Error(`Unknown file in the notes folder: ${rel} (expected <group>/<slug>.md or <group>/<slug>.codes.json)`);
+      throw new Error(`Unknown file in the notes folder: ${rel} (expected <slug>.md or <slug>.codes.json)`);
     }
   }
   return result;
@@ -61,13 +61,13 @@ export function loadExamples(examplesDir: string): Map<string, { name: string; j
   for (const segments of walk(examplesDir).sort((a, b) => (a.join('/') < b.join('/') ? -1 : 1))) {
     const rel = segments.join('/');
     const last = segments[segments.length - 1];
-    if (segments.length !== 3 || !last.endsWith('.json') || last === '.json') {
-      throw new Error(`Unknown file in the examples folder: ${rel} (expected <group>/<slug>/<name>.json)`);
+    if (segments.length < 3 || !last.endsWith('.json') || last === '.json') {
+      throw new Error(`Unknown file in the examples folder: ${rel} (expected <slug>/<name>.json)`);
     }
     const path = join(examplesDir, ...segments);
     const json = readFileSync(path, 'utf8').trimEnd();
     parseJson(rel, json);
-    const slug = `${segments[0]}/${segments[1]}`;
+    const slug = segments.slice(0, -1).join('/');
     const list = result.get(slug) ?? [];
     list.push({ name: last.slice(0, -'.json'.length), json });
     result.set(slug, list);
