@@ -13,7 +13,7 @@ export default defineConfig({
       disable404Route: true,
       description:
         'An open data format to exchange scientific, technical and economic activity data of fishing vessels.',
-      logo: { src: './src/assets/logo.svg' },
+      logo: { src: './src/assets/logo.svg', replacesTitle: true },
       favicon: '/favicon.svg',
       social: [
         { icon: 'github', label: 'GitHub', href: 'https://github.com/PoseiDAT/schemas' },
