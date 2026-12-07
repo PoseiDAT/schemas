@@ -52,9 +52,11 @@ jobs:
   # the pull request head in a git worktree, with the link check. Then it builds
   # `/next/` from the checkout and puts the `/next/` prefix on its links. So the
   # deployment path runs before a change reaches master. The site is a separate
-  # npm project in docs/ with its own lockfile. The job key is the status-check
-  # name a ruleset must require: `docs`. The deployment workflow docs.yml has no
-  # pull request trigger, so it adds no second check of that name.
+  # npm project in docs/ with its own lockfile. The job also installs and builds
+  # the root package first, because the sample tests run the samples with the
+  # built package in lib/ and the typecheck reads its types. The job key is the
+  # status-check name a ruleset must require: `docs`. The deployment workflow
+  # docs.yml has no pull request trigger, so it adds no second check of that name.
   docs:
     # Never run on a pull request from a fork. Same guard and reason as the
     # verify job: the install and build would execute a stranger's code.
