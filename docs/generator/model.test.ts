@@ -64,7 +64,6 @@ test('type strings follow the table', () => {
       min: { type: 'string', minLength: 2 },
       max: { type: 'string', maxLength: 5 },
       list: { type: 'array', items: { type: 'integer' } },
-      bare: {},
     },
   })], NO_NOTES, NO_EXAMPLES);
   const row = (n: string) => model.properties.find(p => p.name === n)!;
@@ -74,7 +73,6 @@ test('type strings follow the table', () => {
   assert.equal(row('min').type, 'string, at least 2 characters');
   assert.equal(row('max').type, 'string, at most 5 characters');
   assert.equal(row('list').type, 'array of integer');
-  assert.equal(row('bare').type, '');
 });
 
 test('a property without description takes the description of its $ref target', () => {
@@ -132,4 +130,14 @@ test('a patternProperties key that names no inherited property fails and names t
 test('a patternProperties key of another form fails and names the file', () => {
   const bad = schemaFile('entry/x', { patternProperties: { '^x-': {} } });
   assert.throws(() => buildPageModels([bad], NO_NOTES, NO_EXAMPLES), /entry\/x\.json.*\^x-/);
+});
+
+test('a property without type, $ref and enum fails and names the file and the property', () => {
+  const bad = schemaFile('entry/x', { properties: { bare: { description: 'No type' } } });
+  assert.throws(() => buildPageModels([bad], NO_NOTES, NO_EXAMPLES), /entry\/x\.json.*"bare"/);
+});
+
+test('items without type and $ref fail and name the file and the property', () => {
+  const bad = schemaFile('entry/x', { properties: { list: { type: 'array', items: {} } } });
+  assert.throws(() => buildPageModels([bad], NO_NOTES, NO_EXAMPLES), /entry\/x\.json.*"list" items/);
 });

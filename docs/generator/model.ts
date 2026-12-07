@@ -53,8 +53,10 @@ export function buildPageModels(files: SchemaFile[], notes: Map<string, Notes>, 
       if (prop.minItems !== undefined) text += `, at least ${prop.minItems}`;
       return text;
     }
-    let text = typeof prop.type === 'string' ? prop.type : '';
-    if (!text) return text;
+    if (typeof prop.type !== 'string') {
+      throw new Error(`${from.relPath}: ${where} has no type, no $ref and no enum`);
+    }
+    let text = prop.type;
     if (prop.format !== undefined) text += `, ${prop.format}`;
     const { minLength: min, maxLength: max } = prop;
     if (min !== undefined && max !== undefined) text += `, ${min} to ${max} characters`;
