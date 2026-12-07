@@ -39,7 +39,16 @@ The documentation site is in `docs/`. It is a separate npm project.
 npm run docs:install   # install the dependencies of the site
 npm run docs:dev       # run the site on your machine
 npm run docs:build     # build the site into docs/dist/
+npm run docs:site      # build the site as the deployment does, into docs/site/
 ```
+
+At start, `npm run docs:dev` generates the reference pages once.
+After you change a schema, stop it and start it again.
+
+`npm run docs:site` builds two variants of the site into `docs/site/`.
+The latest release tag gives `/`, and the current branch gives `/next/`.
+On the published site, only a new release changes `/`.
+`/next/` follows `master`.
 
 The build generates the reference pages from the schemas in `src/schema`.
 The generated pages are not committed.
@@ -47,7 +56,7 @@ The notes for a schema are in `docs/schema-notes/`.
 The example documents are in `docs/examples/`.
 The hand-written pages are in `docs/src/content/docs/`.
 
-For maintainers: `npm ci && npm run build` inside `docs/` must always produce `docs/dist/` for the base path `/`, because the deployment builds old release tags that way.
+For maintainers: `npm ci && npm run build` inside `docs/` must always produce `docs/dist/` for the base path `/`, because the deployment builds the latest release tag that way.
 
 ### Branch strategy
 
