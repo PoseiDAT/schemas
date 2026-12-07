@@ -19,7 +19,8 @@ export function pickReleaseRef(tags: string[]): string | null {
 
 function compareParts(a: number[], b: number[]): number {
   for (let i = 0; i < a.length; i++) {
-    if (a[i] !== b[i]) return a[i]! - b[i]!;
+    const difference = (a[i] ?? 0) - (b[i] ?? 0);
+    if (difference !== 0) return difference;
   }
   return 0;
 }
@@ -149,7 +150,8 @@ function main(): void {
 
   rmSync(siteDir, { recursive: true, force: true });
   if (path === 'worktree') {
-    buildReleaseFromWorktree(releaseRef!);
+    if (releaseRef === null) throw new Error('build-site.ts: the worktree path was chosen but there is no release ref.');
+    buildReleaseFromWorktree(releaseRef);
   } else if (path === 'no-docs') {
     buildReleaseFromWorkingTree(`Release ref ${releaseRef} has no docs project. Building / from the working tree.`);
   } else {

@@ -122,8 +122,9 @@ export function buildPageModels(files: SchemaFile[], notes: Map<string, Notes>, 
     for (const ref of refs) {
       if (ref === undefined) continue;
       const used = target(file, ref, 'a reference');
-      if (!usedBy.has(used.slug)) usedBy.set(used.slug, new Set());
-      usedBy.get(used.slug)!.add(file.slug);
+      const users = usedBy.get(used.slug) ?? new Set<string>();
+      users.add(file.slug);
+      usedBy.set(used.slug, users);
     }
   }
 
@@ -183,7 +184,11 @@ export function buildPageModels(files: SchemaFile[], notes: Map<string, Notes>, 
         : [],
       additionalProperties: schema.additionalProperties !== false,
       codes,
-      usedBy: [...(usedBy.get(file.slug) ?? [])].sort().map(slug => link(bySlug.get(slug)!)),
+      usedBy: [...(usedBy.get(file.slug) ?? [])].sort().map(slug => {
+        const user = bySlug.get(slug);
+        if (user === undefined) throw new Error(`model.ts: the schema "${slug}" is used by "${file.slug}" but is absent from the schema list`);
+        return link(user);
+      }),
       examples: examples.get(file.slug) ?? [],
       notes: fileNotes?.markdown ?? null,
     };

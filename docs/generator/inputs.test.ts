@@ -10,6 +10,11 @@ import { loadExamples, loadNotes } from './inputs.ts';
 const NOTES = fileURLToPath(new URL('./fixtures/notes', import.meta.url));
 const EXAMPLES = fileURLToPath(new URL('./fixtures/examples', import.meta.url));
 
+function present<T>(value: T | undefined | null, what: string): T {
+  if (value === undefined || value === null) assert.fail(`Expected ${what} to be present, but it is absent`);
+  return value;
+}
+
 function tmpDir(t: TestContext, files: Record<string, string>): string {
   const dir = mkdtempSync(join(tmpdir(), 'inputs-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -25,16 +30,19 @@ test('loadNotes returns the notes by slug with the right parts filled', () => {
   const notes = loadNotes(NOTES);
   assert.deepEqual([...notes.keys()].sort(), ['entry/thing', 'enum/color']);
   assert.deepEqual(notes.get('enum/color'), { markdown: null, codes: { RED: 'Red' } });
-  assert.match(notes.get('entry/thing')!.markdown!, /\w/);
-  assert.equal(notes.get('entry/thing')!.codes, null);
+  const thing = present(notes.get('entry/thing'), 'the notes of entry/thing');
+  assert.match(present(thing.markdown, 'the markdown of entry/thing'), /\w/);
+  assert.equal(thing.codes, null);
 });
 
 test('loadExamples returns the example with its name and the text on disk', () => {
   const examples = loadExamples(EXAMPLES);
   assert.deepEqual([...examples.keys()], ['entry/thing']);
-  assert.equal(examples.get('entry/thing')!.length, 1);
-  assert.equal(examples.get('entry/thing')![0].name, 'minimal');
-  assert.equal(JSON.parse(examples.get('entry/thing')![0].json).kind, 'thing');
+  const list = present(examples.get('entry/thing'), 'the examples of entry/thing');
+  assert.equal(list.length, 1);
+  const first = present(list[0], 'the first example of entry/thing');
+  assert.equal(first.name, 'minimal');
+  assert.equal(JSON.parse(first.json).kind, 'thing');
 });
 
 test('a directory that does not exist gives an empty map', () => {
@@ -75,13 +83,14 @@ test('loadNotes accepts a three-segment slug', t => {
   });
   const notes = loadNotes(dir);
   assert.deepEqual([...notes.keys()].sort(), ['core/measurement/position', 'core/measurement/scale']);
-  assert.equal(notes.get('core/measurement/position')!.markdown, 'Text.');
-  assert.deepEqual(notes.get('core/measurement/scale')!.codes, { A: 'a' });
+  assert.equal(present(notes.get('core/measurement/position'), 'the position notes').markdown, 'Text.');
+  assert.deepEqual(present(notes.get('core/measurement/scale'), 'the scale notes').codes, { A: 'a' });
 });
 
 test('loadExamples accepts a three-segment slug', t => {
   const dir = tmpDir(t, { 'core/measurement/position/basic.json': '{"a": 1}' });
   const examples = loadExamples(dir);
   assert.deepEqual([...examples.keys()], ['core/measurement/position']);
-  assert.equal(examples.get('core/measurement/position')![0].name, 'basic');
+  const list = present(examples.get('core/measurement/position'), 'the position examples');
+  assert.equal(present(list[0], 'the first position example').name, 'basic');
 });

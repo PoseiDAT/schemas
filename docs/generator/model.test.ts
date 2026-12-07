@@ -11,6 +11,11 @@ const files = loadSchemas(dir('schemas'));
 const notes = loadNotes(dir('notes'));
 const examples = loadExamples(dir('examples'));
 
+function present<T>(value: T | undefined | null, what: string): T {
+  if (value === undefined || value === null) assert.fail(`Expected ${what} to be present, but it is absent`);
+  return value;
+}
+
 function schemaFile(slug: string, schema: JsonObject): SchemaFile {
   return { slug, relPath: `${slug}.json`, id: `${ID_PREFIX}${slug}.json`, schema: { title: slug, ...schema } };
 }
@@ -34,13 +39,14 @@ test('buildPageModels builds the models of the fixtures', () => {
   assert.equal(base.additionalProperties, true);
   assert.deepEqual(thing.alternatives, [['color'], ['tags']]);
 
-  const type = (n: string) => thing.properties.find(p => p.name === n)!.type;
+  const prop = (n: string) => present(thing.properties.find(p => p.name === n), `the property ${n} of thing`);
+  const type = (n: string) => prop(n).type;
   assert.equal(type('kind'), '`"thing"`');
   assert.equal(type('color'), '[Color](/reference/enum/color/)');
   assert.equal(type('tags'), 'array of string, unique, at least 1');
   assert.equal(base.properties[0].type, 'string, uuid');
-  assert.equal(thing.properties.find(p => p.name === 'kind')!.required, true);
-  assert.equal(thing.properties.find(p => p.name === 'color')!.required, false);
+  assert.equal(prop('kind').required, true);
+  assert.equal(prop('color').required, false);
 
   assert.equal(thing.properties.some(p => p.name.startsWith('^')), false);
   assert.deepEqual(thing.properties.map(p => p.name), ['kind', 'color', 'tags']);
@@ -51,7 +57,7 @@ test('buildPageModels builds the models of the fixtures', () => {
   assert.deepEqual(base.usedBy, [{ title: 'Thing', slug: 'entry/thing' }]);
   assert.deepEqual(thing.usedBy, []);
   assert.equal(thing.examples[0].name, 'minimal');
-  assert.match(thing.notes!, /\w/);
+  assert.match(present(thing.notes, 'the notes of thing'), /\w/);
   assert.equal(base.notes, null);
 });
 
@@ -66,7 +72,7 @@ test('type strings follow the table', () => {
       list: { type: 'array', items: { type: 'integer' } },
     },
   })], NO_NOTES, NO_EXAMPLES);
-  const row = (n: string) => model.properties.find(p => p.name === n)!;
+  const row = (n: string) => present(model.properties.find(p => p.name === n), `the property ${n}`);
   assert.equal(row('many').type, 'one of `"A"`, `"B"`');
   assert.equal(row('many').description, 'Pick. Default: `"A"`.');
   assert.equal(row('text').type, 'string, 2 to 5 characters, pattern `^a`');
@@ -100,7 +106,7 @@ test('a property without description takes the description of its $ref target', 
     schemaFile('entry/other', { properties: { c: { $ref: ID_PREFIX + 'enum/color.json' } } }),
   ], NO_NOTES, NO_EXAMPLES)[3];
   assert.equal(extra.properties[0].description, 'The color of a thing.');
-  assert.equal(thing.properties.find(p => p.name === 'color')!.description, 'The color of the thing');
+  assert.equal(present(thing.properties.find(p => p.name === 'color'), 'the property color of thing').description, 'The color of the thing');
 });
 
 test('a row describes a property by its description, else its title, else its $ref target', () => {
