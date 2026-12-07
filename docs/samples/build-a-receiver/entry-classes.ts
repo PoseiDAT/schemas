@@ -39,7 +39,8 @@ export function entryFor(document: Record<string, unknown>): { validate(): Valid
   if (typeof entryType !== 'string' || !Object.hasOwn(entryClasses, entryType)) return undefined;
   const EntryClass = entryClasses[entryType as keyof typeof entryClasses];
 
-  // Each class expects the data type of its own entry type. This data is not validated yet,
+  // Each class expects the data type of its own entry type. Together, the ten classes accept
+  // no single data type, so TypeScript sees the type never here. This data is not validated yet,
   // so "as never" tells TypeScript to accept it. validate() finds each problem in it.
   return new EntryClass(document as never);
 }

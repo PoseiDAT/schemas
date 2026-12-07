@@ -2,7 +2,7 @@
 // It only adds. It never changes or deletes a stored revision.
 
 // The reason why this store refuses a revision.
-export type Refusal = 'immutable' | 'duplicate-revision';
+export type Refusal = 'unreadable-revision' | 'immutable' | 'duplicate-revision';
 
 // One stored revision: the complete entry, and a copy of the properties to search on.
 export interface StoredEntry {
@@ -25,8 +25,8 @@ export class EntryStore {
   // Each accepted revision, in the order of acceptance.
   private readonly stored: StoredEntry[] = [];
 
-  // Each refused entry, with its errors or the reason of the refusal.
-  private readonly refused: { entry: unknown; errors: unknown[] }[] = [];
+  // Each refused entry, with the reason of the refusal and its errors, if any.
+  private readonly refused: { entry: unknown; reason: string; errors: unknown[] }[] = [];
 
   // Adds one revision of an entry. The entry must be valid for its schema.
   add(entry: Record<string, unknown>): { stored: true } | { stored: false; reason: Refusal } {
@@ -39,6 +39,11 @@ export class EntryStore {
       entry,
     };
     if (typeof entry.entry_datetime === 'string') item.entry_datetime = entry.entry_datetime;
+
+    // Rule of this store: the revision time must be readable.
+    // The date-time format of the schema accepts texts such as 2021-03-08T17:00:00+02,
+    // but Date.parse cannot read them. Then the store cannot order or compare the revision.
+    if (Number.isNaN(time(item))) return { stored: false, reason: 'unreadable-revision' };
 
     const revisions = this.revisions(item.entry_id);
 
@@ -54,9 +59,9 @@ export class EntryStore {
     return { stored: true };
   }
 
-  // Keeps a refused entry, so that an operator can process it again.
-  reject(entry: unknown, errors: unknown[]): void {
-    this.refused.push({ entry, errors });
+  // Keeps a refused entry with the reason and the errors, so that an operator can process it again.
+  reject(entry: unknown, reason: string, errors: unknown[] = []): void {
+    this.refused.push({ entry, reason, errors });
   }
 
   // The latest revision of each entry of a journal, in the order of first acceptance.
@@ -79,8 +84,8 @@ export class EntryStore {
       .sort((a, b) => time(a) - time(b));
   }
 
-  // Each refused entry, with its errors or the reason of the refusal.
-  rejected(): { entry: unknown; errors: unknown[] }[] {
+  // Each refused entry, with the reason of the refusal and its errors, if any.
+  rejected(): { entry: unknown; reason: string; errors: unknown[] }[] {
     return [...this.refused];
   }
 }

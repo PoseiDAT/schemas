@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import type { TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { request as httpRequest } from 'node:http';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -272,20 +273,36 @@ test('store: refuses the same revision time twice, also with another offset', ()
   assert.equal(store.revisions('a').length, 1);
 });
 
-test('store: keeps a rejected entry with its errors', () => {
+test('store: keeps a rejected entry with its reason and its errors', () => {
   const store = new EntryStore();
   const entry = { entry_type: 'arrival' };
   const errors = [{ message: "must have required property 'port'", params: { missingProperty: 'port' } }];
 
   assert.deepEqual(store.rejected(), []);
-  store.reject(entry, errors);
-  store.reject('not json', ['not-a-json-object']);
+  store.reject(entry, 'invalid-entry', errors);
+  store.reject('not json', 'not-a-json-object');
 
   assert.deepEqual(store.rejected(), [
-    { entry, errors },
-    { entry: 'not json', errors: ['not-a-json-object'] },
+    { entry, reason: 'invalid-entry', errors },
+    { entry: 'not json', reason: 'not-a-json-object', errors: [] },
   ]);
   assert.deepEqual(store.latest(journalId), []);
+});
+
+test('store: refuses a revision time that it cannot read', () => {
+  const store = new EntryStore();
+  // The date-time format of the schema accepts this text. Date.parse cannot read it.
+  const unreadable = '2021-03-08T17:00:00+02';
+  assert.ok(Number.isNaN(Date.parse(unreadable)));
+
+  assert.deepEqual(store.add(storeEntry('a', unreadable, false)), { stored: false, reason: 'unreadable-revision' });
+  assert.deepEqual(store.add(storeEntry('a', unreadable, false)), { stored: false, reason: 'unreadable-revision' });
+  assert.deepEqual(store.revisions('a'), []);
+
+  // Also after a readable revision, and before the immutable rule.
+  assert.deepEqual(store.add(storeEntry('a', '2021-03-08T15:00:00Z', true)), { stored: true });
+  assert.deepEqual(store.add(storeEntry('a', unreadable, false)), { stored: false, reason: 'unreadable-revision' });
+  assert.equal(store.latest(journalId)[0]?.revision, '2021-03-08T15:00:00Z');
 });
 
 const entryTypes = [
@@ -532,4 +549,102 @@ test('lesson 4: a body that is not JSON, an array, and an empty body get a clien
   assert.equal(departure.status, 201, departure.body);
   const unknownRoute = await receiver.get('/journals');
   assert.equal(unknownRoute.status, 404, unknownRoute.body);
+});
+
+/** Sends a request with a raw request target, which fetch does not allow. */
+function rawRequest(url: string, method: string, path: string): Promise<{ status: number; body: string }> {
+  return new Promise((resolveRequest, rejectRequest) => {
+    const request = httpRequest(url, { method, path }, (response) => {
+      let body = '';
+      response.setEncoding('utf8');
+      response.on('data', (chunk: string) => {
+        body += chunk;
+      });
+      response.on('end', () => resolveRequest({ status: response.statusCode ?? -1, body }));
+    });
+    request.on('error', rejectRequest);
+    request.end();
+  });
+}
+
+test('lesson 4: refuses a revision time that the store cannot read', async (t) => {
+  const receiver = await startReceiver(t);
+  const activity = JSON.parse(readFileSync(join(receiver.folder.dir, 'trip/fishing-activity.json'), 'utf8'));
+  const body = JSON.stringify({ ...activity, revision: '2021-03-08T17:00:00+02' });
+
+  for (const answer of [await receiver.post(body), await receiver.post(body)]) {
+    assert.equal(answer.status, 409, answer.body);
+    assert.deepEqual(JSON.parse(answer.body), { accepted: false, reason: 'unreadable-revision' });
+  }
+  const journal = JSON.parse((await receiver.get(`/entries?journal_id=${journalId}`)).body);
+  assert.deepEqual(journal.entries, []);
+});
+
+test('lesson 4: answers a client error for a wrong route, a wrong method, and a malformed target', async (t) => {
+  const receiver = await startReceiver(t);
+
+  const noJournal = await receiver.get('/entries');
+  assert.equal(noJournal.status, 404, noJournal.body);
+  assert.deepEqual(JSON.parse(noJournal.body), { reason: 'unknown-journal' });
+
+  const wrongMethod = await rawRequest(receiver.url, 'PUT', '/entries');
+  assert.equal(wrongMethod.status, 404, wrongMethod.body);
+  assert.deepEqual(JSON.parse(wrongMethod.body), { reason: 'unknown-route' });
+
+  const malformed = await rawRequest(receiver.url, 'GET', '//[');
+  assert.equal(malformed.status, 400, malformed.body);
+  assert.deepEqual(JSON.parse(malformed.body), { reason: 'malformed-request-target' });
+
+  // The receiver still runs.
+  assert.equal((await receiver.send('trip/departure.json')).status, 201);
+});
+
+test('lesson 4: the store of the receiver keeps each refusal with its reason', async (t) => {
+  const folder = receiverFolder();
+  t.after(() => folder.dispose());
+  const port = await receiverPort();
+  // The probe records the store of the server through EntryStore.prototype.reject.
+  // It sends a rule 4 refusal and a store refusal, then prints rejected().
+  folder.write('probe.ts', [
+    `process.env.PORT = '${port}';`,
+    "const { EntryStore } = await import('./store.ts');",
+    'let serverStore;',
+    'const reject = EntryStore.prototype.reject;',
+    'EntryStore.prototype.reject = function (...args) {',
+    '  serverStore = this;',
+    '  return reject.apply(this, args);',
+    '};',
+    "await import('./server.ts');",
+    "const { readFileSync } = await import('node:fs');",
+    'const send = async (file) => {',
+    '  for (let attempt = 0; ; attempt += 1) {',
+    '    try {',
+    `      return await fetch('http://localhost:${port}/entries', { method: 'POST', body: readFileSync(file, 'utf8') });`,
+    '    } catch (error) {',
+    '      if (attempt > 50) throw error;',
+    '      await new Promise((resolveWait) => setTimeout(resolveWait, 20));',
+    '    }',
+    '  }',
+    '};',
+    "await send('refused/arrival-without-port.json');",
+    "await send('trip/departure.json');",
+    "await send('trip/departure-revision-2.json');",
+    'console.log(JSON.stringify(serverStore.rejected()));',
+    'process.exit(0);',
+    '',
+  ].join('\n'));
+
+  const run = folder.run('probe.ts');
+
+  assert.equal(run.status, 0, run.stderr);
+  const lines = run.stdout.trimEnd().split('\n');
+  const rejected = JSON.parse(lines[lines.length - 1] ?? '') as { entry: { entry_type: string }; reason: string; errors: unknown[] }[];
+  assert.equal(rejected.length, 2, run.stdout);
+  assert.equal(rejected[0]?.reason, 'invalid-entry');
+  assert.equal(rejected[0]?.entry.entry_type, 'arrival');
+  assert.equal(rejected[0]?.errors.length, 1);
+  assert.deepEqual(Object.keys(rejected[0]?.errors[0] as object), ['message', 'params']);
+  assert.equal(rejected[1]?.reason, 'immutable');
+  assert.equal(rejected[1]?.entry.entry_type, 'departure');
+  assert.deepEqual(rejected[1]?.errors, []);
 });

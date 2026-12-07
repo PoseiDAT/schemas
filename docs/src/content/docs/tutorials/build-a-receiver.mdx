@@ -57,7 +57,7 @@ The lesson takes about 30 minutes.
    It also refuses a second revision with the same `entry_id` and the same revision time.
    `latest` gives the revision with the latest time for each entry. It compares revisions as times, as in lesson 3.
 
-   `reject` keeps each refused entry with its errors, so that an operator can process it again.
+   `reject` keeps each refused entry with the reason and the errors, so that an operator can process it again.
 
 3. In the same folder, create the file `server.ts`:
 
@@ -77,6 +77,8 @@ The lesson takes about 30 minutes.
    | 5. The latest stored revision of the entry is not immutable. | `immutable` | 409 |
    | 6. No stored revision of the entry has the same revision time. | `duplicate-revision` | 409 |
 
+   The store also refuses a revision time that it cannot read, with the reason `unreadable-revision` and the status 409.
+
    An accepted entry gets the status 201.
    These are the rules of this receiver. The schemas do not define what a receiver does with a revision.
 
@@ -91,6 +93,9 @@ The lesson takes about 30 minutes.
    The service prints one line and then waits for requests:
 
    <Code code={startOutput} lang="text" />
+
+   If another program uses port 3000, start the service on another port with `PORT=3001 node server.ts`.
+   Then use that port in each `curl` command.
 
    Keep the service running. Open a second terminal and go to the folder `poseidat-journal`.
    Send the [departure](/reference/entry/departure/) entry of lesson 2:

@@ -39,9 +39,9 @@ function parseObject(body: string): Record<string, unknown> | undefined {
   return undefined;
 }
 
-// Answers with a refusal. The store keeps the refused entry with its errors or its reason.
+// Answers with a refusal. The store keeps the refused entry with the reason and the errors.
 function refuse(response: ServerResponse, status: number, entry: unknown, reason: string, errors: ValidationError[] = []): void {
-  store.reject(entry, errors.length > 0 ? errors : [reason]);
+  store.reject(entry, reason, errors);
   send(response, status, errors.length > 0 ? { accepted: false, reason, errors } : { accepted: false, reason });
 }
 
@@ -68,6 +68,7 @@ async function receiveEntry(request: IncomingMessage, response: ServerResponse):
 
   // Rules 5 and 6: the store refuses a revision of an immutable entry,
   // and a revision with the same entry_id and the same revision time as a stored one.
+  // The store also refuses a revision time that it cannot read.
   const result = store.add(entry);
   if (!result.stored) return refuse(response, 409, entry, result.reason);
 
@@ -83,8 +84,18 @@ function listEntries(url: URL, response: ServerResponse): void {
   send(response, 200, { journal_id: journalId, entries });
 }
 
+// Returns the URL of a request. Returns undefined if the request target is malformed, such as //[.
+function requestUrl(request: IncomingMessage): URL | undefined {
+  try {
+    return new URL(request.url ?? '/', `http://localhost:${port}`);
+  } catch {
+    return undefined;
+  }
+}
+
 async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
-  const url = new URL(request.url ?? '/', `http://localhost:${port}`);
+  const url = requestUrl(request);
+  if (url === undefined) return send(response, 400, { reason: 'malformed-request-target' });
   if (url.pathname === '/entries' && request.method === 'POST') return receiveEntry(request, response);
   if (url.pathname === '/entries' && request.method === 'GET') return listEntries(url, response);
   send(response, 404, { reason: 'unknown-route' });
