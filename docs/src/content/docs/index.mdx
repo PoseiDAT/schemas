@@ -9,3 +9,28 @@ hero:
       link: /tutorials/
       icon: right-arrow
 ---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+<CardGrid>
+  <LinkCard
+    title="Tutorials"
+    description="Lessons that take a new reader step by step to a first result."
+    href="/tutorials/"
+  />
+  <LinkCard
+    title="How-to guides"
+    description="Short recipes for one task, for example to validate an entry."
+    href="/how-to/validate-an-entry/"
+  />
+  <LinkCard
+    title="Explanation"
+    description="Background about why PoseiDAT exists and how a journal and its entries work."
+    href="/explanation/purpose-and-origins/"
+  />
+  <LinkCard
+    title="Reference"
+    description="Every PoseiDAT schema, with its properties or its codes."
+    href="/reference/"
+  />
+</CardGrid>

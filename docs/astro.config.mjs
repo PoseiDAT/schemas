@@ -25,6 +25,8 @@ export default defineConfig({
       plugins: isNext ? [] : [starlightLinksValidator()],
       sidebar: [
         { label: 'Tutorials', items: [{ autogenerate: { directory: 'tutorials' } }] },
+        { label: 'How-to guides', items: [{ autogenerate: { directory: 'how-to' } }] },
+        { label: 'Explanation', items: [{ autogenerate: { directory: 'explanation' } }] },
         {
           label: 'Reference',
           items: [
