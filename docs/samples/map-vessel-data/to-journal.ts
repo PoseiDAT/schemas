@@ -20,7 +20,7 @@ export function toJournal(record: Record<string, unknown>, journalId: string): I
   const vessel: Record<string, unknown> = {};
   for (const { from, to, type } of mapping) {
     const value = record[from];
-    // The schema accepts no null, no empty text, and no text of spaces, so the property is left out.
+    // The schema accepts no null. An empty text or a text of spaces has no value either, so this mapping leaves it out.
     if (value === null || value === undefined || (typeof value === 'string' && value.trim() === '')) continue;
     if (type === 'number') {
       // A number in text, such as "402", becomes a number.

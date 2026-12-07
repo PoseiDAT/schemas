@@ -27,15 +27,17 @@ The schemas do not define what a receiver does with a revision. The rules below 
 3. Use `entry_id` together with `revision` as the unique key.
    This store refuses a revision that has the same revision time as a revision it holds for that `entry_id`.
    The refusal has the reason `duplicate-revision`.
-   A database key must compare the revision as a time and not as text, because two texts with different offsets can name the same instant.
+   A database key must compare the revision as a time, because two texts with different offsets can name one instant.
 
 4. Add only. Do not update a stored revision and do not delete one.
    This store keeps an older revision when a newer revision comes in.
-   This store refuses each new revision of an entry that is immutable, with the reason `immutable`.
+   If the latest stored revision of an entry is immutable, this store refuses a new revision of that entry.
+   The refusal has the reason `immutable`.
+   This store decides on each revision when it arrives, so the order of arrival matters.
    It refuses a revision time that `Date.parse` cannot read, with the reason `unreadable-revision`.
 
 5. To read the current state, take the revision with the latest time for each `entry_id`.
-   The method `latest` does this. Times compare as times and not as text, because two texts with different time offsets do not sort correctly as text.
+   The method `latest` does this. It compares times and not texts, because texts with different offsets do not sort correctly.
    The method also accepts a filter on the entry type.
 
 6. Keep refused entries and their errors in a separate place.

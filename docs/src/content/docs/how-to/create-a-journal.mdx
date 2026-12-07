@@ -29,7 +29,8 @@ A journal is the record of one vessel.
    Give the data to the `Journal` class. The `ICoreJournal` interface describes the data in TypeScript.
 
    ```ts
-   import { Journal, ICoreJournal } from '@poseidat/schemas';
+   import { Journal } from '@poseidat/schemas';
+   import type { ICoreJournal } from '@poseidat/schemas';
 
    const data: ICoreJournal = {
      journal_id: '6f1c2a52-8d3b-4a0e-9c1f-5b7e2d4a9c10',
