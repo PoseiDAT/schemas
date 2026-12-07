@@ -1,0 +1,4 @@
+arrival.json: valid
+departure.json: valid
+end-of-fishing.json: valid
+fishing-activity.json: valid
