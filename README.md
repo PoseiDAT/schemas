@@ -58,7 +58,8 @@ The hand-written pages are in `docs/src/content/docs/`.
 
 The samples of the tutorials are in `docs/samples/`.
 The docs tests run each sample with the built package of this repository in `lib/`.
-Before you run `npm test` in `docs/`, run `npm ci` in the root of the repository.
+Before you run `npm test` or `npm run typecheck` in `docs/`, run `npm ci` in the root of the repository.
+The typecheck reads the types of the package in `lib/`.
 
 The output on a tutorial page comes from a file in an `output/` folder in `docs/samples/`.
 Do not change these files by hand. To record them again, run this command in `docs/`:
