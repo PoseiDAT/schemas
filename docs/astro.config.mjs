@@ -21,6 +21,7 @@ export default defineConfig({
       ],
       editLink: { baseUrl: 'https://github.com/PoseiDAT/schemas/edit/master/docs/' },
       customCss: ['./src/styles/custom.css'],
+      components: { ThemeSelect: './src/components/ThemeSelect.astro' },
       head: variant.kind !== 'root' ? [{ tag: 'meta', attrs: { name: 'robots', content: 'noindex' } }] : [],
       routeMiddleware: variant.kind !== 'root' ? './src/banner.ts' : undefined,
       plugins: variant.kind === 'root' ? [starlightLinksValidator()] : [],

@@ -1,0 +1,12 @@
+---
+import DefaultThemeSelect from '@astrojs/starlight/components/ThemeSelect.astro';
+import VersionMenu from './VersionMenu.astro';
+
+/*
+ * Starlight renders `ThemeSelect` in the header and in the footer of the mobile menu.
+ * This override puts the version menu in both places, in front of the theme menu.
+ */
+---
+
+<VersionMenu />
+<DefaultThemeSelect />
