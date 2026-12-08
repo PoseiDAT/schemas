@@ -1,0 +1,21 @@
+{
+  "journal_id": "6f1c2a52-8d3b-4a0e-9c1f-5b7e2d4a9c10",
+  "entry_id": "6a5b0d7f-2c69-4e1a-8f8d-7b3c0e6f2a06",
+  "entry_type": "device-measurement",
+  "entry_datetime": "2021-03-08T09:15:00Z",
+  "revision": "2021-03-08T09:15:00Z",
+  "immutable": true,
+  "device_id": "a2f5d8a3-7c4a-4e96-8d1f-3a8b6c9e2d12",
+  "value": {
+    "type": "POSITION",
+    "position": {
+      "latitude": 52.21,
+      "longitude": 2.64,
+      "course_made_good": 215,
+      "speed_over_ground": 2.3,
+      "fix_quality": "GPS_FIX",
+      "fix_type": "3D_FIX",
+      "number_of_satellites": 10
+    }
+  }
+}

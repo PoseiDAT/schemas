@@ -2,7 +2,7 @@
 title: Build a small receiver
 description: Build a small HTTP service that validates and stores the entries of the fishing trip, and gives back the current state of the journal.
 sidebar:
-  order: 4
+  order: 5
 ---
 
 import { Code, Steps } from '@astrojs/starlight/components';
@@ -22,7 +22,7 @@ import departureRevision2Output from '../../../../samples/build-a-receiver/outpu
 import journalOutput from '../../../../samples/build-a-receiver/output/journal.txt?raw';
 
 In this lesson, you build a small receiver. A receiver is a service that gets [entries](/reference/core/base-entry/) from a vessel and stores them.
-Your receiver is an HTTP service on the built-in module `node:http`. It accepts the entries of lessons 2 and 3.
+Your receiver is an HTTP service on the built-in module `node:http`. It accepts the entries of lessons 3 and 4.
 It gives back the current state of the [journal](/reference/core/journal/), and it keeps all data in memory.
 The lesson takes about 30 minutes.
 
@@ -42,7 +42,7 @@ The lesson takes about 30 minutes.
 
    <Code code={entryClasses} lang="ts" title="entry-classes.ts" />
 
-   The file maps each of the ten entry types to its class. Lesson 2 used four of these types.
+   The file maps each of the ten entry types to its class. Lessons 2 and 3 used six of these types.
    `entryFor` gives the class with the document in it. For an unknown type, it gives `undefined`.
 
    The function reads `entry_type` before it creates the class, because the constructor replaces `entry_type`.
@@ -101,7 +101,7 @@ The lesson takes about 30 minutes.
    The service keeps the entries in memory. If you restart it, it loses them, and you must send them again.
 
    Keep the service running. Open a second terminal and go to the folder `poseidat-journal`.
-   Send the [departure](/reference/entry/departure/) entry of lesson 2:
+   Send the [departure](/reference/entry/departure/) entry of lesson 3:
 
    ```bash
    curl -s -X POST -H "Content-Type: application/json" --data @trip/departure.json http://localhost:3000/entries
@@ -112,7 +112,7 @@ The lesson takes about 30 minutes.
 
    <Code code={departureOutput} lang="json" />
 
-5. In the second terminal, send the other three entries of lesson 2:
+5. In the second terminal, send the other three entries of lesson 3:
 
    ```bash
    curl -s -X POST -H "Content-Type: application/json" --data @trip/fishing-activity.json http://localhost:3000/entries
@@ -145,7 +145,7 @@ The lesson takes about 30 minutes.
 
    <Code code={arrivalWithoutPortOutput} lang="json" />
 
-7. Send the second revision of the [fishing activity](/reference/entry/fishing-activity/) entry from lesson 3:
+7. Send the second revision of the [fishing activity](/reference/entry/fishing-activity/) entry from lesson 4:
 
    ```bash
    curl -s -X POST -H "Content-Type: application/json" --data @trip/fishing-activity-revision-2.json http://localhost:3000/entries
@@ -166,7 +166,7 @@ The lesson takes about 30 minutes.
 
    <Code code={revision2AgainOutput} lang="json" />
 
-   Then send the later revision of the departure from lesson 3:
+   Then send the later revision of the departure from lesson 4:
 
    ```bash
    curl -s -X POST -H "Content-Type: application/json" --data @trip/departure-revision-2.json http://localhost:3000/entries

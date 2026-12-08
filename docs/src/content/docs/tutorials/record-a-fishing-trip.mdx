@@ -2,7 +2,7 @@
 title: Record a fishing trip
 description: Write the four entries of one fishing trip and validate the whole trip with the PoseiDAT npm package.
 sidebar:
-  order: 2
+  order: 3
 ---
 
 import { Code, Steps } from '@astrojs/starlight/components';
@@ -22,7 +22,7 @@ The lesson takes about 20 minutes.
 ## What you need
 
 - Node.js 24 or later.
-- The folder `poseidat-journal` from [Your first journal](/tutorials/first-journal/).
+- The folder `poseidat-journal` from [Record a measurement](/tutorials/record-a-measurement/).
 
 ## Steps
 
@@ -45,7 +45,7 @@ The lesson takes about 20 minutes.
    The `trip` object names the trip. Each entry of this trip has the `trip_nr` `2021-011` and its own `record_nr`.
 
    The departure has `immutable` set to `true`. This means that no later revision can replace the entry.
-   Lesson 3 uses this property. The page [Revisions and archiving](/explanation/revisions-and-archiving/) explains it.
+   Lesson 4 uses this property. The page [Revisions and archiving](/explanation/revisions-and-archiving/) explains it.
 
    The [Departure](/reference/entry/departure/) schema also has `anticipated_activity`. The code `FIS` means fishing.
 
@@ -76,7 +76,7 @@ The lesson takes about 20 minutes.
    The tow has a start time and an end time. It has a zone in the southern North Sea, the gear `TBB` (beam trawl), and two catches.
    Each catch has a species code and a weight in kilograms.
 
-   This entry has `immutable` set to `false`. In lesson 3, you replace it with a new revision.
+   This entry has `immutable` set to `false`. In lesson 4, you replace it with a new revision.
 
 4. In the folder `trip`, create the file `end-of-fishing.json`:
 

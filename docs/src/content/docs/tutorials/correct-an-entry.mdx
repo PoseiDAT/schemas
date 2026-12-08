@@ -2,7 +2,7 @@
 title: Correct an entry
 description: Correct a catch weight with a new revision, and see that the view of this lesson ignores a revision of an immutable entry.
 sidebar:
-  order: 3
+  order: 4
 ---
 
 import { Code, Steps } from '@astrojs/starlight/components';
@@ -32,7 +32,7 @@ The lesson takes about 15 minutes.
 
    The file has the same `entry_id` as `trip/fishing-activity.json`. This ties it to the same entry.
    The `revision` is later, and the weight of `PLE` is `302` and no longer `320`.
-   You change no file of lesson 2.
+   You change no file of lesson 3.
 
 2. In the folder `poseidat-journal`, create the file `journal-view.ts`:
 
@@ -58,7 +58,7 @@ The lesson takes about 15 minutes.
 
    <Code code={afterCorrectionOutput} lang="text" />
 
-4. The departure entry has `immutable` set to `true` since lesson 2.
+4. The departure entry has `immutable` set to `true` since lesson 3.
    In the folder `trip`, create the file `departure-revision-2.json`:
 
    <Code code={departureRevision2} lang="json" title="trip/departure-revision-2.json" />

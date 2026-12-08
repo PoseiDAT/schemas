@@ -5,22 +5,27 @@ import type { ReaderFolder } from './harness.ts';
 // Each value is the file in docs/ that the page imports with ?raw.
 // The folder builders of the tests and the page test both use these tables.
 
-/** The reader's folder of the four lessons, complete after lesson 4. */
+/** The reader's folder of the five lessons, complete after lesson 5. */
 export const lessonFiles: Readonly<Record<string, string>> = {
   // Lesson 1
   'journal.json': 'examples/core/journal/minimal.json',
   'validate-journal.ts': 'samples/first-journal/validate-journal.ts',
   // Lesson 2
+  'measurements/equipment-inventory.json': 'examples/entry/equipment-inventory/gnss-and-engine.json',
+  'measurements/position.json': 'examples/entry/device-measurement/position.json',
+  'measurements/temperature.json': 'examples/entry/device-measurement/temperature.json',
+  'validate-measurements.ts': 'samples/record-a-measurement/validate-measurements.ts',
+  // Lesson 3
   'trip/departure.json': 'examples/entry/departure/fishing-trip.json',
   'trip/fishing-activity.json': 'examples/entry/fishing-activity/fishing-trip.json',
   'trip/end-of-fishing.json': 'examples/entry/end-of-fishing/fishing-trip.json',
   'trip/arrival.json': 'examples/entry/arrival/fishing-trip.json',
   'validate-trip.ts': 'samples/record-a-fishing-trip/validate-trip.ts',
-  // Lesson 3
+  // Lesson 4
   'trip/fishing-activity-revision-2.json': 'examples/entry/fishing-activity/fishing-trip-revision-2.json',
   'journal-view.ts': 'samples/correct-an-entry/journal-view.ts',
   'trip/departure-revision-2.json': 'samples/correct-an-entry/departure-revision-2.json',
-  // Lesson 4
+  // Lesson 5
   'entry-classes.ts': 'samples/build-a-receiver/entry-classes.ts',
   'store.ts': 'samples/build-a-receiver/store.ts',
   'server.ts': 'samples/build-a-receiver/server.ts',

@@ -1,0 +1,44 @@
+{
+  "journal_id": "6f1c2a52-8d3b-4a0e-9c1f-5b7e2d4a9c10",
+  "entry_id": "5f4a9c6e-1b58-4d0f-9e7c-6a2b9d5e1f05",
+  "entry_type": "equipment-inventory",
+  "entry_datetime": "2021-03-08T03:30:00Z",
+  "revision": "2021-03-08T03:30:00Z",
+  "immutable": false,
+  "equipment": [
+    {
+      "equipment_id": "a1e4c7f2-6b39-4d85-9c0e-2f7a5b8d1c11",
+      "name": "Main GNSS",
+      "type": "GNSS",
+      "devices": [
+        {
+          "device_id": "a2f5d8a3-7c4a-4e96-8d1f-3a8b6c9e2d12",
+          "name": "GNSS receiver",
+          "type": "RECEIVER"
+        },
+        {
+          "device_id": "a3a6e9b4-8d5b-4fa7-9e2a-4b9c7d0f3e13",
+          "name": "Bridge chart display",
+          "type": "DISPLAY"
+        }
+      ]
+    },
+    {
+      "equipment_id": "b1c7f0a5-9e6c-4a08-8f3b-5c0d8e1a4f21",
+      "name": "Main engine",
+      "type": "ENGINE",
+      "devices": [
+        {
+          "device_id": "b2d8a1b6-0f7d-4b19-a04c-6d1e9f2b5a22",
+          "name": "Engine coolant temperature sensor",
+          "type": "SENSOR"
+        },
+        {
+          "device_id": "b3e9b2c7-1a8e-4c2a-b15d-7e2f0a3c6b23",
+          "name": "Fuel econometer",
+          "type": "ECONOMETER"
+        }
+      ]
+    }
+  ]
+}

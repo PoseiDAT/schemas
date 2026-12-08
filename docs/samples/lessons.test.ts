@@ -59,7 +59,109 @@ test('lesson 1: the script finds journal.json from another working directory', (
   assert.equal(elsewhere.stdout, inFolder.stdout);
 });
 
-/** The reader's folder after lesson 2. */
+/** The reader's folder after lesson 2, with the files that `readerPaths` names. */
+function recordMeasurementFolder(readerPaths: string[] = [
+  'measurements/equipment-inventory.json',
+  'measurements/position.json',
+  'measurements/temperature.json',
+  'validate-measurements.ts',
+]): ReaderFolder {
+  const folder = firstJournalFolder();
+  putReaderFiles(folder, lessonFiles, readerPaths);
+  return folder;
+}
+
+/** Reads a JSON file of the reader's folder. */
+function readReaderJson(folder: ReaderFolder, readerPath: string): Record<string, unknown> {
+  return JSON.parse(readFileSync(join(folder.dir, readerPath), 'utf8')) as Record<string, unknown>;
+}
+
+test('lesson 2: the inventory and the position are valid', (t) => {
+  const folder = recordMeasurementFolder(['measurements/equipment-inventory.json', 'measurements/position.json', 'validate-measurements.ts']);
+  t.after(() => folder.dispose());
+
+  const result = folder.run('validate-measurements.ts');
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, 'equipment-inventory.json: valid\nposition.json: valid\n');
+  matchOutput(result.stdout, 'samples/record-a-measurement/output/position-only.txt');
+});
+
+test('lesson 2: three valid files', (t) => {
+  const folder = recordMeasurementFolder();
+  t.after(() => folder.dispose());
+
+  const result = folder.run('validate-measurements.ts');
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, 'equipment-inventory.json: valid\nposition.json: valid\ntemperature.json: valid\n');
+  matchOutput(result.stdout, 'samples/record-a-measurement/output/valid.txt');
+});
+
+test('lesson 2: a device_id that is not in the inventory', (t) => {
+  const folder = recordMeasurementFolder();
+  t.after(() => folder.dispose());
+  // The page tells the reader to put the equipment_id of the GNSS in device_id.
+  const inventory = readReaderJson(folder, 'measurements/equipment-inventory.json') as { equipment: { equipment_id: string }[] };
+  const equipmentId = inventory.equipment[0]?.equipment_id ?? '';
+  const position = readReaderJson(folder, 'measurements/position.json');
+  position.device_id = equipmentId;
+  folder.write('measurements/position.json', JSON.stringify(position, null, 2) + '\n');
+
+  const result = folder.run('validate-measurements.ts');
+
+  assert.equal(result.status, 0, result.stderr);
+  const lines = result.stdout.trimEnd().split('\n');
+  // The entry stays valid for the schema. The script adds one line for the unknown device.
+  assert.deepEqual(lines.filter((line) => line.endsWith(': valid')), ['equipment-inventory.json: valid', 'position.json: valid', 'temperature.json: valid']);
+  const problems = lines.filter((line) => !line.endsWith(': valid'));
+  assert.equal(problems.length, 1, result.stdout);
+  assert.ok(problems[0]?.startsWith('position.json: '), result.stdout);
+  assert.ok(problems[0]?.includes(equipmentId), result.stdout);
+  matchOutput(result.stdout, 'samples/record-a-measurement/output/unknown-device.txt');
+});
+
+test('lesson 2: a measurement with immutable false', (t) => {
+  const folder = recordMeasurementFolder();
+  t.after(() => folder.dispose());
+  const temperature = readReaderJson(folder, 'measurements/temperature.json');
+  temperature.immutable = false;
+  folder.write('measurements/temperature.json', JSON.stringify(temperature, null, 2) + '\n');
+
+  const result = folder.run('validate-measurements.ts');
+
+  assert.equal(result.status, 0, result.stderr);
+  const lines = result.stdout.trimEnd().split('\n');
+  // The entry is valid for the schema. The script reports rule E5.
+  assert.ok(lines.includes('temperature.json: valid'), result.stdout);
+  const problems = lines.filter((line) => !line.endsWith(': valid'));
+  assert.equal(problems.length, 1, result.stdout);
+  assert.ok(problems[0]?.startsWith('temperature.json: '), result.stdout);
+  assert.ok(problems[0]?.includes('immutable'), result.stdout);
+  assert.ok(problems[0]?.includes('E5'), result.stdout);
+  matchOutput(result.stdout, 'samples/record-a-measurement/output/mutable.txt');
+});
+
+test('lesson 2: each device_id of a measurement is a device of the inventory', () => {
+  const read = (repoPath: string): Record<string, unknown> =>
+    JSON.parse(readFileSync(resolve(import.meta.dirname, '..', repoPath), 'utf8')) as Record<string, unknown>;
+  const journal = read('examples/core/journal/minimal.json');
+  const inventory = read('examples/entry/equipment-inventory/gnss-and-engine.json') as { journal_id: string; equipment: { devices: { device_id: string }[] }[] };
+  const deviceIds = new Set(inventory.equipment.flatMap((equipment) => equipment.devices.map((device) => device.device_id)));
+  const measurements = [
+    read('examples/entry/device-measurement/position.json'),
+    read('examples/entry/device-measurement/temperature.json'),
+  ];
+
+  assert.equal(inventory.journal_id, journal.journal_id);
+  for (const measurement of measurements) {
+    assert.equal(measurement.journal_id, journal.journal_id);
+    assert.equal(measurement.immutable, true);
+    assert.ok(deviceIds.has(String(measurement.device_id)), String(measurement.device_id));
+  }
+});
+
+/** The reader's folder after lesson 3, without the files of lesson 2. */
 function recordTripFolder(): ReaderFolder {
   const folder = firstJournalFolder();
   putReaderFiles(folder, lessonFiles, [
@@ -72,7 +174,7 @@ function recordTripFolder(): ReaderFolder {
   return folder;
 }
 
-test('lesson 2: validate-trip.ts with only the departure in trip/', (t) => {
+test('lesson 3: validate-trip.ts with only the departure in trip/', (t) => {
   const folder = firstJournalFolder();
   t.after(() => folder.dispose());
   putReaderFiles(folder, lessonFiles, ['trip/departure.json', 'validate-trip.ts']);
@@ -84,7 +186,7 @@ test('lesson 2: validate-trip.ts with only the departure in trip/', (t) => {
   matchOutput(result.stdout, 'samples/record-a-fishing-trip/output/departure-only.txt');
 });
 
-test('lesson 2: four valid entries', (t) => {
+test('lesson 3: four valid entries', (t) => {
   const folder = recordTripFolder();
   t.after(() => folder.dispose());
 
@@ -97,7 +199,7 @@ test('lesson 2: four valid entries', (t) => {
   matchOutput(result.stdout, 'samples/record-a-fishing-trip/output/valid.txt');
 });
 
-test('lesson 2: an unknown entry type', (t) => {
+test('lesson 3: an unknown entry type', (t) => {
   const folder = recordTripFolder();
   t.after(() => folder.dispose());
   folder.put('trip/departure.json', 'samples/record-a-fishing-trip/departure-unknown-type.json');
@@ -110,7 +212,7 @@ test('lesson 2: an unknown entry type', (t) => {
   matchOutput(result.stdout, 'samples/record-a-fishing-trip/output/unknown-type.txt');
 });
 
-test('lesson 2: a file that is not JSON in trip/ is skipped', (t) => {
+test('lesson 3: a file that is not JSON in trip/ is skipped', (t) => {
   const folder = recordTripFolder();
   t.after(() => folder.dispose());
   const clean = folder.run('validate-trip.ts');
@@ -122,7 +224,7 @@ test('lesson 2: a file that is not JSON in trip/ is skipped', (t) => {
   assert.equal(result.stdout, clean.stdout);
 });
 
-test('lesson 2: all entries share journal_id and trip_nr', () => {
+test('lesson 3: all entries share journal_id and trip_nr', () => {
   const read = (repoPath: string): { journal_id: string; trip: { trip_nr: string } } =>
     JSON.parse(readFileSync(resolve(import.meta.dirname, '..', repoPath), 'utf8'));
   const journal = read('examples/core/journal/minimal.json');
@@ -139,14 +241,14 @@ test('lesson 2: all entries share journal_id and trip_nr', () => {
   }
 });
 
-/** The reader's folder after lesson 3, step 3: the trip, the correction and the view. */
+/** The reader's folder after lesson 4, step 3: the trip, the correction and the view. */
 function correctedTripFolder(): ReaderFolder {
   const folder = recordTripFolder();
   putReaderFiles(folder, lessonFiles, ['trip/fishing-activity-revision-2.json', 'journal-view.ts']);
   return folder;
 }
 
-test('lesson 3: the view shows the corrected weight', (t) => {
+test('lesson 4: the view shows the corrected weight', (t) => {
   const folder = correctedTripFolder();
   t.after(() => folder.dispose());
 
@@ -159,7 +261,7 @@ test('lesson 3: the view shows the corrected weight', (t) => {
   matchOutput(result.stdout, 'samples/correct-an-entry/output/after-correction.txt');
 });
 
-test('lesson 3: a revision of the immutable departure is ignored', (t) => {
+test('lesson 4: a revision of the immutable departure is ignored', (t) => {
   const folder = correctedTripFolder();
   t.after(() => folder.dispose());
   putReaderFiles(folder, lessonFiles, ['trip/departure-revision-2.json']);
@@ -177,7 +279,7 @@ test('lesson 3: a revision of the immutable departure is ignored', (t) => {
   matchOutput(result.stdout, 'samples/correct-an-entry/output/after-refused-revision.txt');
 });
 
-test('lesson 3: revisions compare as times', (t) => {
+test('lesson 4: revisions compare as times', (t) => {
   const folder = correctedTripFolder();
   t.after(() => folder.dispose());
   const revision2 = JSON.parse(readFileSync(resolve(import.meta.dirname, '..', 'examples/entry/fishing-activity/fishing-trip-revision-2.json'), 'utf8'));
@@ -194,7 +296,7 @@ test('lesson 3: revisions compare as times', (t) => {
   assert.ok(result.stdout.includes('3 revisions'), result.stdout);
 });
 
-test('lesson 3: a file that is not JSON in trip/ is skipped', (t) => {
+test('lesson 4: a file that is not JSON in trip/ is skipped', (t) => {
   const folder = correctedTripFolder();
   t.after(() => folder.dispose());
   const clean = folder.run('journal-view.ts');
@@ -206,7 +308,7 @@ test('lesson 3: a file that is not JSON in trip/ is skipped', (t) => {
   assert.equal(result.stdout, clean.stdout);
 });
 
-test('lesson 3: the refused revision is valid for the Departure schema', (t) => {
+test('lesson 4: the refused revision is valid for the Departure schema', (t) => {
   const folder = correctedTripFolder();
   t.after(() => folder.dispose());
   putReaderFiles(folder, lessonFiles, ['trip/departure-revision-2.json']);
@@ -218,7 +320,7 @@ test('lesson 3: the refused revision is valid for the Departure schema', (t) => 
   assert.ok(line !== undefined && line.endsWith(': valid'), result.stdout);
 });
 
-// Lesson 4: the store, the entry classes, and the receiver.
+// Lesson 5: the store, the entry classes, and the receiver.
 
 const journalId = '6f1c2a52-8d3b-4a0e-9c1f-5b7e2d4a9c10';
 
@@ -365,7 +467,7 @@ test('entryFor: knows the ten entry types and no other', (t) => {
   for (const type of [...unknownTypes, '(absent)', '(number)']) assert.equal(result.get(type), null, type);
 });
 
-/** The reader's folder after lesson 4: lesson 3 complete, and the receiver. */
+/** The reader's folder after lesson 5: lesson 4 complete, and the receiver. */
 function receiverFolder(): ReaderFolder {
   const folder = correctedTripFolder();
   putReaderFiles(folder, lessonFiles, [
@@ -422,7 +524,7 @@ async function startReceiver(t: TestContext): Promise<Receiver> {
   };
 }
 
-test('lesson 4: accepts the departure', async (t) => {
+test('lesson 5: accepts the departure', async (t) => {
   const receiver = await startReceiver(t);
   matchOutput(receiver.stdout(), 'samples/build-a-receiver/output/start.txt');
 
@@ -446,7 +548,7 @@ test('lesson 4: accepts the departure', async (t) => {
   }
 });
 
-test('lesson 4: refuses an arrival without port with the error list', async (t) => {
+test('lesson 5: refuses an arrival without port with the error list', async (t) => {
   const receiver = await startReceiver(t);
 
   const answer = await receiver.send('refused/arrival-without-port.json');
@@ -468,7 +570,7 @@ test('lesson 4: refuses an arrival without port with the error list', async (t) 
   assert.deepEqual(journal.entries, []);
 });
 
-test('lesson 4: refuses an unknown journal and an unknown entry type', async (t) => {
+test('lesson 5: refuses an unknown journal and an unknown entry type', async (t) => {
   const receiver = await startReceiver(t);
   const departure = JSON.parse(readFileSync(join(receiver.folder.dir, 'trip/departure.json'), 'utf8'));
 
@@ -494,7 +596,7 @@ test('lesson 4: refuses an unknown journal and an unknown entry type', async (t)
   assert.deepEqual(journal.entries, []);
 });
 
-test('lesson 4: refuses the same revision twice and the immutable departure revision', async (t) => {
+test('lesson 5: refuses the same revision twice and the immutable departure revision', async (t) => {
   const receiver = await startReceiver(t);
   for (const name of ['departure', 'fishing-activity']) assert.equal((await receiver.send(`trip/${name}.json`)).status, 201);
 
@@ -518,7 +620,7 @@ test('lesson 4: refuses the same revision twice and the immutable departure revi
   matchOutput(immutable.body, 'samples/build-a-receiver/output/departure-revision-2.txt');
 });
 
-test('lesson 4: lists the latest revision of each entry', async (t) => {
+test('lesson 5: lists the latest revision of each entry', async (t) => {
   const receiver = await startReceiver(t);
   // The posts of the lesson, in the order of the page, and the output file of each answer.
   const posts = [
@@ -555,7 +657,7 @@ test('lesson 4: lists the latest revision of each entry', async (t) => {
   matchOutput(answer.body, 'samples/build-a-receiver/output/journal.txt');
 });
 
-test('lesson 4: a body that is not JSON, an array, and an empty body get a client error', async (t) => {
+test('lesson 5: a body that is not JSON, an array, and an empty body get a client error', async (t) => {
   const receiver = await startReceiver(t);
 
   for (const body of ['not json', '{"journal_id":', '[]', '[{"entry_type":"departure"}]', 'null', '"departure"', '42', 'true', '']) {
@@ -592,7 +694,7 @@ function connects(host: string, port: number): Promise<boolean> {
   });
 }
 
-test('lesson 4: the receiver listens on localhost only', async (t) => {
+test('lesson 5: the receiver listens on localhost only', async (t) => {
   const address = networkAddress();
   if (address === undefined) {
     t.skip('This machine has no network address other than loopback.');
@@ -621,7 +723,7 @@ function rawRequest(url: string, method: string, path: string): Promise<{ status
   });
 }
 
-test('lesson 4: refuses a revision time that the store cannot read', async (t) => {
+test('lesson 5: refuses a revision time that the store cannot read', async (t) => {
   const receiver = await startReceiver(t);
   const activity = JSON.parse(readFileSync(join(receiver.folder.dir, 'trip/fishing-activity.json'), 'utf8'));
   const body = JSON.stringify({ ...activity, revision: '2021-03-08T17:00:00+02' });
@@ -634,7 +736,7 @@ test('lesson 4: refuses a revision time that the store cannot read', async (t) =
   assert.deepEqual(journal.entries, []);
 });
 
-test('lesson 4: answers a client error for a wrong route, a wrong method, and a malformed target', async (t) => {
+test('lesson 5: answers a client error for a wrong route, a wrong method, and a malformed target', async (t) => {
   const receiver = await startReceiver(t);
 
   const noJournal = await receiver.get('/entries');
@@ -653,7 +755,7 @@ test('lesson 4: answers a client error for a wrong route, a wrong method, and a 
   assert.equal((await receiver.send('trip/departure.json')).status, 201);
 });
 
-test('lesson 4: the store of the receiver keeps each refusal with its reason', async (t) => {
+test('lesson 5: the store of the receiver keeps each refusal with its reason', async (t) => {
   const folder = receiverFolder();
   t.after(() => folder.dispose());
   const port = await receiverPort();

@@ -1,0 +1,193 @@
+---
+title: Record a measurement
+description: Write an equipment inventory and two device measurements, and validate them with the PoseiDAT npm package.
+sidebar:
+  order: 2
+---
+
+import { Code, Steps } from '@astrojs/starlight/components';
+import equipmentInventory from '../../../../examples/entry/equipment-inventory/gnss-and-engine.json?raw';
+import position from '../../../../examples/entry/device-measurement/position.json?raw';
+import temperature from '../../../../examples/entry/device-measurement/temperature.json?raw';
+import validateMeasurements from '../../../../samples/record-a-measurement/validate-measurements.ts?raw';
+import positionOnlyOutput from '../../../../samples/record-a-measurement/output/position-only.txt?raw';
+import validOutput from '../../../../samples/record-a-measurement/output/valid.txt?raw';
+import unknownDeviceOutput from '../../../../samples/record-a-measurement/output/unknown-device.txt?raw';
+import mutableOutput from '../../../../samples/record-a-measurement/output/mutable.txt?raw';
+
+In this lesson, you record two measurements on the vessel `SeaDragon`: a position and an engine temperature.
+First you write the equipment inventory. It lists the devices that make the measurements.
+You also write a file that validates the entries and checks the basics of a measurement.
+The lesson takes about 15 minutes.
+
+## What you need
+
+- Node.js 24 or later.
+- The folder `poseidat-journal` from [Your first journal](/tutorials/first-journal/).
+
+## Steps
+
+<Steps>
+
+1. In the folder `poseidat-journal`, make a folder for the entries of this lesson:
+
+   ```bash
+   mkdir measurements
+   ```
+
+   A measurement comes from a device on board. Before you record a measurement, you list the devices in an equipment inventory.
+
+   Equipment is a system that is installed on the vessel, for example the GNSS (satellite navigation) or the main engine.
+   Each piece of equipment is made of devices. A device is one part of the equipment, for example a receiver, a display, or a sensor.
+   The pages [Equipment](/reference/core/equipment/equipment/) and [Device](/reference/core/equipment/device/) list their properties.
+
+   In the folder `measurements`, create the file `equipment-inventory.json`:
+
+   <Code code={equipmentInventory} lang="json" title="measurements/equipment-inventory.json" />
+
+   This file is an entry of the journal. Each entry has five required base properties: `journal_id`, `entry_id`, `entry_type`, `revision`, and `immutable`.
+   The [base entry](/reference/core/base-entry/) page describes them.
+   `journal_id` is the identifier of the journal from lesson 1. It ties the entry to that journal.
+   `entry_datetime` and `revision` are times in UTC. The letter `Z` at the end of a time means UTC.
+
+   The [Equipment inventory](/reference/entry/equipment-inventory/) entry lists two pieces of equipment.
+   The GNSS has a receiver and a chart display. The main engine has a coolant temperature sensor and a fuel econometer.
+   Each piece of equipment has an `equipment_id`, and each device has a `device_id`.
+
+   A journal holds at most one equipment inventory entry ([rule E6](/journal-api/requirements/#e6-singleton-entry-types)).
+   When the equipment changes, a new revision of this entry gives the update. For that reason, the inventory has `immutable` set to `false`.
+
+2. In the folder `measurements`, create the file `position.json`:
+
+   <Code code={position} lang="json" title="measurements/position.json" />
+
+   A [device measurement](/reference/entry/device-measurement/) records one physical observation of one device.
+   This entry records the position of the vessel at 09:15 UTC.
+
+   The `device_id` is the `device_id` of the GNSS receiver in the inventory.
+   By convention, `device_id` names a device of the equipment inventory. Each measurement then stays traceable to its hardware.
+
+   In the folder `poseidat-journal`, create the file `validate-measurements.ts`:
+
+   <Code code={validateMeasurements} lang="ts" title="validate-measurements.ts" />
+
+   The file reads each `.json` file in the folder `measurements`. It selects an entry class from `entry_type`.
+   The class `EquipmentInventoryEntry` validates the inventory. The class `DeviceMeasurementEntry` validates a measurement.
+   The file reads `entry_type` before it creates the class. The constructor of a class writes its own type into `data.entry_type`.
+
+   For a valid device measurement, the file makes two more checks.
+   It checks that `immutable` is `true`. It also checks that `device_id` names a device of the inventory.
+
+   Run the file:
+
+   ```bash
+   node validate-measurements.ts
+   ```
+
+   The file prints one line for each entry, in the order of the file names:
+
+   <Code code={positionOnlyOutput} lang="text" />
+
+3. In the folder `measurements`, create the file `temperature.json`:
+
+   <Code code={temperature} lang="json" title="measurements/temperature.json" />
+
+   This entry records the coolant temperature of the main engine. Its `device_id` names the coolant temperature sensor of the inventory.
+
+   The `value` of each measurement is a [measurement value](/reference/core/measurement/measurement-value/). It has two parts:
+
+   - `type` is a code from the [measurement types](/reference/enum/measurement-type/), for example `POSITION` or `TEMPERATURE`.
+   - Exactly one payload holds the data of the measurement. The payload must match the type.
+
+   The position has the type `POSITION` and the payload `position`. The payload holds the latitude, the longitude, and the data of the GNSS fix.
+   The temperature has the type `TEMPERATURE` and the payload `numeric`. A `numeric` payload holds one number in `value`.
+
+   A measurement value has one of these payloads:
+
+   | Payload | Measurement type |
+   | --- | --- |
+   | [`numeric`](/reference/core/measurement/numeric/) | A numeric type, for example `TEMPERATURE`, `PRESSURE`, `RPM`, `SPEED`, `DEPTH`, `VOLTAGE`, or `ONOFF` |
+   | [`position`](/reference/core/measurement/position/) | `POSITION` |
+   | [`scale`](/reference/core/measurement/scale/) | `SCALE` |
+   | [`trawl_tension`](/reference/core/measurement/trawl-tension/) | `TRAWL_TENSION` |
+   | [`fuel_consumption`](/reference/core/measurement/fuel-consumption/) | `FUEL_CONSUMPTION` |
+   | [`spatial_axes`](/reference/core/measurement/spatial-axes/) | `SPATIAL_AXES` |
+   | [`subsurface`](/reference/core/measurement/subsurface/) | `SUBSURFACE` |
+   | [`speedlog`](/reference/core/measurement/speedlog/) | `SPEEDLOG` |
+   | [`weather`](/reference/core/measurement/weather/) | `WEATHER` |
+
+   Run the file again:
+
+   ```bash
+   node validate-measurements.ts
+   ```
+
+   The three entries are valid:
+
+   <Code code={validOutput} lang="text" />
+
+4. Open `measurements/position.json`. Change the value of `device_id` to the `equipment_id` of the GNSS: `a1e4c7f2-6b39-4d85-9c0e-2f7a5b8d1c11`.
+   Then run the file again:
+
+   ```bash
+   node validate-measurements.ts
+   ```
+
+   The entry is still valid for its schema. The GNSS is equipment and not a device, so the file prints one more line for the position:
+
+   <Code code={unknownDeviceOutput} lang="text" />
+
+   The file makes this check so that your data follows the convention.
+   A `device_id` that names no device breaks the link between the measurement and its hardware.
+
+   Change the value of `device_id` back to the receiver: `a2f5d8a3-7c4a-4e96-8d1f-3a8b6c9e2d12`. Then run the file again:
+
+   ```bash
+   node validate-measurements.ts
+   ```
+
+   The three entries are valid again:
+
+   <Code code={validOutput} lang="text" />
+
+5. Open `measurements/temperature.json`. Change the value of `immutable` from `true` to `false`. Then run the file again:
+
+   ```bash
+   node validate-measurements.ts
+   ```
+
+   The entry is valid for its schema. The file prints one more line for the temperature:
+
+   <Code code={mutableOutput} lang="text" />
+
+   A measurement records a physical observation. Nobody corrects a physical observation afterwards, so a measurement is always immutable.
+   A journal API must reject a device measurement with `immutable` set to `false` ([rule E5](/journal-api/requirements/#e5-immutability)).
+
+   Change the value of `immutable` back to `true`. Then run the file again:
+
+   ```bash
+   node validate-measurements.ts
+   ```
+
+   The three entries are valid again:
+
+   <Code code={validOutput} lang="text" />
+
+</Steps>
+
+## What you learned
+
+- The equipment inventory lists the equipment of the vessel and the devices of each piece of equipment. A journal holds at most one equipment inventory entry.
+- The `value` of a measurement has a `type` and exactly one payload that matches the type.
+- A measurement is always immutable. A journal API must reject a device measurement with `immutable` set to `false`.
+- By convention, `device_id` names a device of the equipment inventory. Each measurement then stays traceable to its hardware.
+
+## Next lesson
+
+[Record a fishing trip](/tutorials/record-a-fishing-trip/) adds the four entries of one fishing trip to this journal.
+
+## Related pages
+
+- [The journal and its entries](/explanation/journal-and-entries/#measurements) explains the basics of a measurement.
+- [Device measurement](/reference/entry/device-measurement/), [Measurement value](/reference/core/measurement/measurement-value/), and [Equipment inventory](/reference/entry/equipment-inventory/) list all the properties.
+- [Rule E5](/journal-api/requirements/#e5-immutability) and [rule E6](/journal-api/requirements/#e6-singleton-entry-types) are rules for a journal API.
