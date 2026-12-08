@@ -1,24 +1,57 @@
-# Builds the documentation site and deploys it to GitHub Pages.
+# Builds the documentation site and publishes it as a commit on the branch
+# gh-pages. GitHub Pages serves that branch.
 #
-# One deployment holds two variants of the site. `/` shows the documentation of
-# the latest release (its tag), so readers see what the published package does.
-# `/next/` shows master, so readers see what the next release will do.
-# docs/scripts/build-site.ts builds both and assembles them into docs/site.
+# The layout of gh-pages:
 #
-# A merge of the release pull request causes two runs: the push to master, then
-# the published release. The first run may still read the previous release for
-# `/`. The second run reads the new one. Both build the current master.
+#   /               the latest release, built for the path /
+#   /0.2/, /0.1/    one folder per release line, with the last release of it
+#   /next/          master
+#   versions.json   the list of versions that the version menu reads
+#   .nojekyll       tells Pages to serve the files unchanged
+#   CNAME           the custom domain, kept if it exists
 #
-# A running deployment is never cancelled, because a cancelled run could stop
-# between the upload and the deployment. The concurrency group holds one running
-# and one queued run. A newer queued run can replace an older queued one,
-# whatever `cancel-in-progress` says. That is safe: each run reads the current
-# master and the current latest release when it starts.
+# What each trigger publishes:
 #
-# The `github-pages` environment must allow deployments from the branch master
-# and from tags that match v*. The run for a published release has a tag as its
-# ref, so a policy for master alone makes exactly that run fail, and `/` would
-# not update. The repository owner sets this policy in the repository settings.
+# - A push to master writes /next/ and versions.json.
+# - A published release with the tag vX.Y.Z writes /X.Y/ and versions.json. If
+#   X.Y is the highest line, it also writes /. So / changes only on a release,
+#   and a patch release of an older line leaves / alone.
+# - A manual run takes the target `next` or a release tag and publishes it
+#   again, as a push or a release does. Use it after a failed run or after a
+#   rollback.
+#
+# If a publication changes no file, the run makes no commit and still succeeds.
+#
+# The scripts always come from master, on every trigger. For a release event,
+# GitHub reads this file from the tag commit, so an old tag brings an old copy
+# of this file. That is why the file stays thin: it fetches master and starts
+# docs/scripts/build-site.ts and docs/scripts/publish-site.ts. One current copy
+# of the publication rules writes the branch, also for a tag of an older line.
+# The tag gives only the site source.
+#
+# Each target has its own concurrency group: docs-next, or docs-<tag>. A group
+# holds one running and one queued run, and a newer queued run replaces an older
+# queued one. With one shared group, a release run can drop out of the queue
+# behind a push to master. A run of docs-next can be cancelled, because a newer
+# master replaces an older one. A cancelled run leaves gh-pages whole, because
+# a push lands completely or not at all. A release run is never cancelled. If
+# two runs push at the same time, the publish script fetches gh-pages again,
+# applies its publication again and pushes again, with up to five tries.
+#
+# The build job runs npm ci and so the install scripts of dependencies. It has
+# only read permission and keeps no token in the git config. The publish job
+# has write permission, so it installs nothing: the publish scripts import only
+# Node built-in modules. The site artifact is data. No step runs a file from it.
+#
+# After a push, the publish job asks GitHub for a Pages build. The GitHub
+# documentation says that a push with the workflow token starts no Pages build.
+# The request makes the deployment independent of that question, and a second
+# build of the same commit does no harm.
+#
+# The branch gh-pages must exist before the first run, because the publish job
+# checks it out. The Pages source is "Deploy from a branch", branch gh-pages,
+# folder / (root). The `github-pages` environment must allow a deployment from
+# gh-pages.
 #
 # The workflow has no pull request trigger, so it reports no status check on a
 # pull request. The check named `docs` there comes from verify.yml.
@@ -31,25 +64,44 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      target:
+        description: "`next`, or a release tag such as `v0.2.1`"
+        required: true
+        default: next
 
 permissions:
   contents: read
 
+# The target is the release tag for a release event, the input for a manual run,
+# and `next` for a push. The steps read it as "$TARGET" from the environment,
+# never as an expression inside a run text. The concurrency block cannot read
+# `env`, so it repeats the same expression.
+env:
+  TARGET: ${{ github.event_name == 'release' && github.event.release.tag_name || github.event_name == 'workflow_dispatch' && inputs.target || 'next' }}
+
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  group: docs-${{ github.event_name == 'release' && github.event.release.tag_name || github.event_name == 'workflow_dispatch' && inputs.target || 'next' }}
+  cancel-in-progress: ${{ (github.event_name == 'release' && github.event.release.tag_name || github.event_name == 'workflow_dispatch' && inputs.target || 'next') == 'next' }}
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      # The version of a release, for example 0.2.1. Empty for `next`.
+      version: ${{ steps.build.outputs.version }}
+      # The source for the commit message on gh-pages: the first seven
+      # characters of the built master commit, or the release tag.
+      source: ${{ steps.build.outputs.source }}
     steps:
       # master on every trigger: a release event would otherwise check out the
-      # tag, and `/next/` must show master. fetch-depth 0 fetches all history
-      # and all tags (fetch-tags is only needed with a shallow fetch). The site
-      # assembly builds the release variant from the tag, and fails when the
-      # checkout does not have it. persist-credentials is off: the job runs the
-      # install scripts of dependencies, and the assembly script uses only local
-      # git commands, so no step needs the token in the git config.
+      # tag, with its old scripts. fetch-depth 0 fetches all history and all
+      # tags, and the release build makes a git worktree of the tag.
+      # persist-credentials is off: the job runs the install scripts of
+      # dependencies, and the build uses only local git commands, so no step
+      # needs the token in the git config.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: master
@@ -62,42 +114,84 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
 
-      # The tag of the latest release. With no release, or when the API call
-      # fails, this step fails, and so does the run: there is nothing to show on
-      # `/`. The plain assignment lets `bash -e` stop on a failure (a failed
-      # command substitution inside the echo argument would not stop it), and
-      # `test -n` stops an empty answer.
-      - id: release
-        run: |
-          tag="$(gh release view --json tagName --jq .tagName)"
-          test -n "$tag"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-        env:
-          GH_TOKEN: ${{ github.token }}
-
       - run: npm ci
         working-directory: docs
 
-      # The script builds the release variant in a git worktree and installs
-      # its dependencies there by itself.
-      - run: node scripts/build-site.ts --release-ref "$TAG"
+      # `next` builds master into site/next/. A release tag builds the tag two
+      # times, into site/root/ and site/line/. The script rejects a target that
+      # is not a release tag such as v0.2.1, and it writes the output `version`.
+      # It also installs the dependencies of the tag in its worktree. The plain
+      # assignment lets `bash -e` stop on a failed git command, which a command
+      # substitution inside the echo argument would not do.
+      - id: build
         working-directory: docs
-        env:
-          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          if [ "$TARGET" = next ]; then
+            node scripts/build-site.ts next --out "$RUNNER_TEMP/site"
+            source="$(git rev-parse --short=7 HEAD)"
+          else
+            node scripts/build-site.ts release --ref "$TARGET" --out "$RUNNER_TEMP/site"
+            source="$TARGET"
+          fi
+          echo "source=$source" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          path: docs/site
+          name: site
+          path: ${{ runner.temp }}/site
+          retention-days: 7
+          include-hidden-files: true
 
-  deploy:
+  publish:
     needs: build
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     permissions:
-      pages: write # publish to GitHub Pages
-      id-token: write # OIDC, so Pages can verify the deployment's source
+      contents: write # push to gh-pages
+      pages: write # request a Pages build
     steps:
-      - id: deployment
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+      # Only the scripts of master, and the files of the repository root, which
+      # include .nvmrc. No step here needs the token in this folder.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: master
+          path: source
+          sparse-checkout: docs/scripts
+          persist-credentials: false
+
+      # The credentials stay in this folder, because the publish script pushes
+      # from it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: gh-pages
+          path: pages
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: source/.nvmrc
+          package-manager-cache: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+          path: ${{ runner.temp }}/site
+
+      # Fetches gh-pages, applies the publication, commits as
+      # github-actions[bot] and pushes, with up to five tries. It writes the
+      # output `result`: `pushed`, or `unchanged` when no file changed.
+      - id: publish
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          SOURCE: ${{ needs.build.outputs.source }}
+        run: |
+          if [ "$TARGET" = next ]; then
+            node source/docs/scripts/publish-site.ts next \
+              --from "$RUNNER_TEMP/site" --pages pages --push --source "$SOURCE"
+          else
+            node source/docs/scripts/publish-site.ts release --version "$VERSION" \
+              --from "$RUNNER_TEMP/site" --pages pages --push --source "$SOURCE"
+          fi
+
+      - if: steps.publish.outputs.result == 'pushed'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
