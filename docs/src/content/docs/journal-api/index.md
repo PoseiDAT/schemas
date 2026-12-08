@@ -53,11 +53,11 @@ This table shows where each part of the package is now.
 | --- | --- |
 | README | This page and [Conformance samples](/journal-api/conformance-samples/) |
 | 1. Domain primer: what PoseiDAT is, and the core concepts | This page, [Purpose and origins](/explanation/purpose-and-origins/), and [The journal and its entries](/explanation/journal-and-entries/) |
-| 1. Domain primer: the standards | The standards behind PoseiDAT |
+| 1. Domain primer: the standards | [The standards behind PoseiDAT](/explanation/standards/) |
 | 2. Data model | [The journal and its entries](/explanation/journal-and-entries/), [Revisions and archiving](/explanation/revisions-and-archiving/), [Design principles](/explanation/design-principles/), and the [Reference](/reference/) |
 | 3. Journal API requirements | [Requirements](/journal-api/requirements/) |
 | 4. Recommended capabilities | [Recommended capabilities](/journal-api/recommended-capabilities/) |
 | 5. Conformance samples | [Conformance samples](/journal-api/conformance-samples/) |
-| 6. Recommendations | Operate a journal API |
-| 7. Glossary | Glossary and standards |
+| 6. Recommendations | [Operate a journal API](/explanation/operate-a-journal-api/) |
+| 7. Glossary | [Glossary and standards](/glossary/) |
 | 8. Wire compatibility | [Recommended HTTP interface](/journal-api/http-interface/) |

@@ -9,6 +9,7 @@ It is also an npm package. Use the package to create and validate PoseiDAT journ
 The documentation is at [poseidat.org](https://poseidat.org/).
 It explains the purpose of PoseiDAT, the journal and its entries, and the design principles.
 It also has how-to guides for the npm package and a reference page for every schema.
+The part [Journal API](https://poseidat.org/journal-api/) gives the rules, the recommended HTTP interface, and the conformance samples for a service that stores PoseiDAT journals.
 
 ## Development
 

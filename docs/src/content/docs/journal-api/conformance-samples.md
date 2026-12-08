@@ -68,7 +68,7 @@ A conforming journal API then accepts each one.
 
 The three device measurements deliberately cover three measurement types: a numeric temperature, a position, and a scale weighing.
 Each `device_id` in them names a device of the equipment inventory of sample 02.
-[The journal and its entries](/explanation/journal-and-entries/) describes this convention.
+[The journal and its entries](/explanation/journal-and-entries/#measurements) describes this convention.
 Measurements are the largest part of the data in real use, so the samples copy this relation.
 
 ## Minimal entries

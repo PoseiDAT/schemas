@@ -22,6 +22,13 @@ The ERS records, reports, processes, stores, and sends fisheries data: catch, la
 The ERS focuses on government use. It does not hold the lower-level operational details.
 New data sets also appear, for example sensor data. Sensor data has no place in an ERS.
 
+European fishing vessels already report their catch events to the authorities through ERS e-logbooks.
+An e-logbook is an electronic logbook. It replaces the paper logbook of a fishing vessel.
+PoseiDAT complements the ERS. It records the operational details around the events of the ERS, in one journal for each vessel.
+Examples are sensor readings, the state of the equipment, planned routes, and the positions of each tow.
+The field mappings of PoseiDAT stay traceable to the ERS dialects that the industry already knows.
+[The standards behind PoseiDAT](/explanation/standards/#ers-dialects) explains these mappings.
+
 At the other end, organizations such as [ICES](http://www.ices.dk) collect surveys for science and data analysis.
 Each survey focuses on one subject.
 Sometimes a survey does not have enough relational markers for commercial business analysis.
@@ -30,7 +37,8 @@ A relational marker is a value that connects one record to other data.
 ## The vessel journal
 
 PoseiDAT introduces the _[vessel journal](/reference/core/journal/)_.
-The journal is the superset of all the data from the lifetime of a vessel, or from one ownership period.
+The journal is the superset of all the data from the lifetime of a vessel.
+A vessel has exactly one journal.
 
 A journal consists of _[entries](/reference/core/base-entry/)_. An entry is a time-based log record. It can contain one or more _events_.
 Systems can send and collect the entries one at a time.

@@ -46,6 +46,7 @@ export default defineConfig({
             { label: 'Entries', items: [{ autogenerate: { directory: 'reference/entry' } }] },
             { label: 'Core', collapsed: true, items: [{ autogenerate: { directory: 'reference/core' } }] },
             { label: 'Enums', collapsed: true, items: [{ autogenerate: { directory: 'reference/enum' } }] },
+            { label: 'Glossary', slug: 'glossary' },
           ],
         },
       ],
