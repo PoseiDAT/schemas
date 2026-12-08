@@ -71,9 +71,9 @@ function runVisible(command: string, args: string[], cwd: string, env: NodeJS.Pr
   execFileSync(command, args, { cwd, env, stdio: 'inherit' });
 }
 
-function envWithout(name: string): NodeJS.ProcessEnv {
+function envWithout(...names: string[]): NodeJS.ProcessEnv {
   const env = { ...process.env };
-  delete env[name];
+  for (const name of names) delete env[name];
   return env;
 }
 
@@ -91,7 +91,7 @@ function buildReleaseFromWorktree(ref: string): void {
   try {
     run('git', ['worktree', 'add', '--detach', worktreeDir, ref], repoDir);
     const worktreeDocs = join(worktreeDir, 'docs');
-    const env = envWithout('DOCS_VARIANT');
+    const env = envWithout('DOCS_BASE', 'DOCS_VERSION');
     runVisible('npm', ['ci'], worktreeDocs, env);
     runVisible('npm', ['run', 'build'], worktreeDocs, env);
     cpSync(join(worktreeDocs, 'dist'), siteDir, { recursive: true });
@@ -109,13 +109,13 @@ function buildReleaseFromWorktree(ref: string): void {
 function buildReleaseFromWorkingTree(message: string): void {
   console.log(message);
   rmSync(distDir, { recursive: true, force: true });
-  runVisible('npm', ['run', 'build'], docsDir, envWithout('DOCS_VARIANT'));
+  runVisible('npm', ['run', 'build'], docsDir, envWithout('DOCS_BASE', 'DOCS_VERSION'));
   renameSync(distDir, siteDir);
 }
 
 function buildNext(): void {
   rmSync(distDir, { recursive: true, force: true });
-  runVisible('npm', ['run', 'build'], docsDir, { ...process.env, DOCS_VARIANT: 'next' });
+  runVisible('npm', ['run', 'build'], docsDir, { ...process.env, DOCS_BASE: '/next/' });
   renameSync(distDir, join(siteDir, 'next'));
 }
 

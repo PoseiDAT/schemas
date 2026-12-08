@@ -1,12 +1,13 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import starlightLinksValidator from 'starlight-links-validator';
+import { siteVariant } from './src/site-variant.ts';
 
-const isNext = process.env.DOCS_VARIANT === 'next';
+const variant = siteVariant(process.env);
 
 export default defineConfig({
   site: 'https://poseidat.org',
-  base: isNext ? '/next/' : '/',
+  base: variant.base,
   integrations: [
     starlight({
       title: 'PoseiDAT',
@@ -20,9 +21,9 @@ export default defineConfig({
       ],
       editLink: { baseUrl: 'https://github.com/PoseiDAT/schemas/edit/master/docs/' },
       customCss: ['./src/styles/custom.css'],
-      head: isNext ? [{ tag: 'meta', attrs: { name: 'robots', content: 'noindex' } }] : [],
-      routeMiddleware: isNext ? './src/next-banner.ts' : undefined,
-      plugins: isNext ? [] : [starlightLinksValidator()],
+      head: variant.kind !== 'root' ? [{ tag: 'meta', attrs: { name: 'robots', content: 'noindex' } }] : [],
+      routeMiddleware: variant.kind !== 'root' ? './src/banner.ts' : undefined,
+      plugins: variant.kind === 'root' ? [starlightLinksValidator()] : [],
       sidebar: [
         { label: 'Tutorials', items: [{ autogenerate: { directory: 'tutorials' } }] },
         { label: 'How-to guides', items: [{ autogenerate: { directory: 'how-to' } }] },

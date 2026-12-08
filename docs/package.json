@@ -9,7 +9,7 @@
     "dev": "npm run generate && astro dev",
     "build": "npm run generate && astro build",
     "site": "node scripts/build-site.ts",
-    "test": "node --test \"generator/**/*.test.ts\" \"scripts/**/*.test.ts\" \"samples/**/*.test.ts\"",
+    "test": "node --test \"src/**/*.test.ts\" \"generator/**/*.test.ts\" \"scripts/**/*.test.ts\" \"samples/**/*.test.ts\"",
     "typecheck": "astro sync && tsc --noEmit"
   },
   "dependencies": {
