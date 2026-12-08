@@ -60,4 +60,6 @@ For the integrity of the journal and for audits, we recommend that a physical de
 
 - [Requirements](/journal-api/requirements/#entry-lifecycle) gives the rules for the lifecycle of an entry.
 - [Correct an entry](/tutorials/correct-an-entry/) is a lesson that writes a new revision of an entry.
+- [Correct an entry](/how-to/correct-an-entry/) is the short recipe for a correction, with the answers of a journal API.
+- [Remove an entry](/how-to/remove-an-entry/) shows how to archive an entry and how to read an archived entry.
 - [Store entries and read the latest revision](/how-to/store-entries/) shows how to keep revisions in a store.

@@ -1,0 +1,7 @@
+{
+  "code": 423,
+  "message": "The entry is immutable. It accepts no further revision.",
+  "error": {
+    "rule": "E5"
+  }
+}

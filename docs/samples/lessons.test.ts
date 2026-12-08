@@ -1205,15 +1205,153 @@ test('how-to: a record without a required property gives an error that names it'
   assert.ok(last.includes('name'), last);
 });
 
+// The guides about the journal API. They use the receiver of lesson 5 and the files of the lessons.
+
+/** The path of an output file of a guide, below docs/. */
+function guideOutput(guide: string, name: string): string {
+  return `samples/${guide}/output/${name}`;
+}
+
+test('how-to: log a GPS position: the requests of the page, in page order', async (t) => {
+  const receiver = await startReceiver(t);
+
+  const stored = await receiver.send('measurements/position.json');
+  assertStored(stored);
+  matchOutput(stored.body, guideOutput('log-a-gps-position', 'stored.txt'));
+
+  // The same file again: the receiver holds this entry_id with this revision (E3).
+  const again = await receiver.send('measurements/position.json');
+  assertRefused(again, 400, 'E3');
+  matchOutput(again.body, guideOutput('log-a-gps-position', 'again.txt'));
+});
+
+test('how-to: log a GPS position: a new measurement needs a new entry_id, and immutable false answers 423 with E5', async (t) => {
+  const receiver = await startReceiver(t);
+  assertStored(await receiver.send('measurements/position.json'));
+
+  // A new measurement with a new entry_id and a new time. The device is not in an inventory: the rules do not check it.
+  const next = { entry_id: '3f8e2a6c-5b1d-4c7e-9a0f-1d2e3c4b5a69', entry_datetime: '2021-03-08T09:20:00Z', revision: '2021-03-08T09:20:00Z' };
+  assertStored(await sendChanged(receiver, 'measurements/position.json', next));
+  // A new time with the same entry_id is a new revision of an immutable entry (E5).
+  assertRefused(await sendChanged(receiver, 'measurements/position.json', { revision: '2021-03-08T09:25:00Z' }), 423, 'E5');
+  // A measurement with immutable false (E5).
+  const mutable = { entry_id: '4a9f3b7d-6c2e-4d8f-8b1a-2e3f4d5c6b7a', immutable: false };
+  assertRefused(await sendChanged(receiver, 'measurements/position.json', mutable), 423, 'E5');
+});
+
+test('how-to: the field table of the position guide agrees with the Position schema', () => {
+  const schemaPath = resolve(import.meta.dirname, '..', '..', 'src', 'schema', 'core', 'measurement', 'position.json');
+  const schema = JSON.parse(readFileSync(schemaPath, 'utf8')) as { properties: Record<string, unknown>; required: string[] };
+  const rows = [...readPage('how-to/log-a-gps-position.mdx').text.matchAll(/^ *\| `(\w+)` \| (yes|no) \|/gm)];
+
+  assert.ok(rows.length > 2, `The guide has ${rows.length} field rows.`);
+  for (const [, name = '', required] of rows) {
+    assert.ok(name in schema.properties, `${name} is not a property of the Position schema.`);
+    assert.equal(required === 'yes', schema.required.includes(name), `The column "Required" of ${name} is wrong.`);
+  }
+  for (const name of schema.required) assert.ok(rows.some((row) => row[1] === name), `The guide does not name the required field ${name}.`);
+});
+
+test('how-to: correct an entry: the requests of the page, in page order', async (t) => {
+  const receiver = await startReceiver(t);
+  // Before the guide: the four entries of lesson 3.
+  for (const name of ['departure', 'fishing-activity', 'end-of-fishing', 'arrival']) assertStored(await receiver.send(`trip/${name}.json`));
+
+  const revision2 = await receiver.send('trip/fishing-activity-revision-2.json');
+  assertStored(revision2);
+  matchOutput(revision2.body, guideOutput('correct-an-entry-guide', 'stored.txt'));
+
+  // The read of one entry gives the latest revision (E2).
+  const latest = await receiver.get(`/journals/entries/${fishingActivityId}`);
+  assert.equal(latest.status, 200, latest.body);
+  assert.deepEqual(JSON.parse(latest.body), readDocsJson('examples/entry/fishing-activity/fishing-trip-revision-2.json'));
+  matchOutput(latest.body, guideOutput('correct-an-entry-guide', 'latest.txt'));
+
+  // The list gives every revision (Q2): the fishing activity is in it two times.
+  const list = await receiver.get(`/journals/entries?journalId=${journalId}`);
+  assert.equal(list.status, 200, list.body);
+  const items = (JSON.parse(list.body) as { items: { entry_id: string; revision: string }[] }).items;
+  assert.deepEqual(items.filter((item) => item.entry_id === fishingActivityId).map((item) => item.revision), ['2021-03-08T11:30:00Z', '2021-03-08T15:00:00Z']);
+
+  // The departure is immutable (E5).
+  const immutable = await receiver.send('trip/departure-revision-2.json');
+  assertRefused(immutable, 423, 'E5');
+  matchOutput(immutable.body, guideOutput('correct-an-entry-guide', 'departure-revision-2.txt'));
+});
+
+test('how-to: correct an entry: the same revision again answers 400 with E3, also with other values, and an older revision answers 400 with E4', async (t) => {
+  const receiver = await startReceiver(t);
+  assertStored(await receiver.send('trip/fishing-activity.json'));
+  assertStored(await receiver.send('trip/fishing-activity-revision-2.json'));
+
+  assertRefused(await receiver.send('trip/fishing-activity-revision-2.json'), 400, 'E3');
+  // Other values with a revision that the receiver holds: still a duplicate (E3).
+  assertRefused(await sendChanged(receiver, 'trip/fishing-activity.json', { remarks: 'corrected' }), 400, 'E3');
+  // A revision before the newest stored revision (E4).
+  assertRefused(await sendChanged(receiver, 'trip/fishing-activity.json', { revision: '2021-03-08T14:00:00Z' }), 400, 'E4');
+
+  const latest = JSON.parse((await receiver.get(`/journals/entries/${fishingActivityId}`)).body);
+  assert.equal(latest.revision, '2021-03-08T15:00:00Z');
+});
+
+test('how-to: remove an entry: the requests of the page, in page order', async (t) => {
+  const receiver = await startReceiver(t);
+  // Before the guide: the position of the guide "Log a GPS position".
+  assertStored(await receiver.send('measurements/position.json'));
+
+  const archive = await receiver.delete(`/journals/entries/${positionId}`);
+  assert.equal(archive.status, 200, archive.body);
+  assert.deepEqual(JSON.parse(archive.body), { code: 200, message: 'The entry is archived.' });
+  matchOutput(archive.body, guideOutput('remove-an-entry', 'archive.txt'));
+
+  // The read of an archived entry differs from the read of an unknown entry (E7).
+  const read = await receiver.get(`/journals/entries/${positionId}`);
+  assertRefused(read, 410, undefined);
+  matchOutput(read.body, guideOutput('remove-an-entry', 'archived.txt'));
+
+  const list = await receiver.get(`/journals/entries?journalId=${journalId}`);
+  assert.equal(list.status, 200, list.body);
+  assert.deepEqual(JSON.parse(list.body), { items: [], limit: 10, skip: 0, total: 0 });
+  matchOutput(list.body, guideOutput('remove-an-entry', 'list.txt'));
+
+  const withArchived = await receiver.get(`/journals/entries?journalId=${journalId}&includeArchived=true`);
+  assert.equal(withArchived.status, 200, withArchived.body);
+  assert.deepEqual(JSON.parse(withArchived.body), { items: [readDocsJson('examples/entry/device-measurement/position.json')], limit: 10, skip: 0, total: 1 });
+  matchOutput(withArchived.body, guideOutput('remove-an-entry', 'list-with-archived.txt'));
+
+  // E7: the archiving of an archived entry is rejected.
+  const again = await receiver.delete(`/journals/entries/${positionId}`);
+  assertRefused(again, 410, 'E7');
+  matchOutput(again.body, guideOutput('remove-an-entry', 'archive-again.txt'));
+});
+
+test('how-to: remove an entry: an unknown entry answers 404, and archiving covers every revision', async (t) => {
+  const receiver = await startReceiver(t);
+  const unknownId = '00000000-0000-4000-8000-000000000000';
+  assertRefused(await receiver.delete(`/journals/entries/${unknownId}`), 404, undefined);
+  assertRefused(await receiver.get(`/journals/entries/${unknownId}`), 404, undefined);
+
+  for (const name of ['departure', 'fishing-activity', 'fishing-activity-revision-2']) assertStored(await receiver.send(`trip/${name}.json`));
+  assert.equal((await receiver.delete(`/journals/entries/${fishingActivityId}`)).status, 200);
+  const list = JSON.parse((await receiver.get(`/journals/entries?journalId=${journalId}`)).body);
+  assert.deepEqual(list.items.map((item: { entry_id: string }) => item.entry_id), [departureId]);
+  const withArchived = JSON.parse((await receiver.get(`/journals/entries?journalId=${journalId}&includeArchived=true`)).body);
+  assert.equal(withArchived.total, 3);
+});
+
 // The guides with code blocks in the page: the code blocks, joined in page order, make one file.
-for (const [page, success] of [
-  ['how-to/create-a-journal.mdx', 'The journal is valid.\n'],
-  ['how-to/validate-an-entry.mdx', 'The entry is valid.\n'],
-]) {
+// The third value names the files of the lessons that the code reads.
+const guidesWithCode: [string, string, string[]][] = [
+  ['how-to/log-a-gps-position.mdx', 'The measurement is valid.\n', ['measurements/position.json']],
+  ['how-to/create-a-journal.mdx', 'The journal is valid.\n', []],
+  ['how-to/validate-an-entry.mdx', 'The entry is valid.\n', []],
+];
+for (const [page, success, readerPaths] of guidesWithCode) {
   test(`how-to: the ts code blocks of ${page} run as one file`, (t) => {
     const folder = makeReaderFolder();
     t.after(() => folder.dispose());
-    const blocks = tsBlocks(readPage(page ?? ''));
+    putReaderFiles(folder, lessonFiles, readerPaths);
+    const blocks = tsBlocks(readPage(page));
     assert.ok(blocks.length > 1, `${page} has ${blocks.length} ts code blocks.`);
     folder.write('guide.ts', blocks.join('\n'));
 
@@ -1227,20 +1365,24 @@ for (const [page, success] of [
 // The pages and the tests: these tests read the pages as text.
 
 test('pages: each titled code block of a lesson is a file of the reader folder', () => {
-  const pages = [
-    ...readPages('tutorials').map((page) => ({ page, table: lessonFiles })),
-    { page: readPage('how-to/map-vessel-data.mdx'), table: vesselGuideFiles },
+  // The guides about the journal API work in the folder of the lessons, so they use its table.
+  const groups = [
+    { pages: [...readPages('tutorials'), readPage('how-to/log-a-gps-position.mdx'), readPage('how-to/correct-an-entry.mdx')], table: lessonFiles },
+    { pages: [readPage('how-to/map-vessel-data.mdx')], table: vesselGuideFiles },
   ];
-  let titled = 0;
-  for (const { page, table } of pages) {
-    for (const block of codeBlocks(page)) {
-      if (block.title === undefined) continue;
-      titled += 1;
-      assert.equal(block.repoPaths.length, 1, `${page.path}: the block "${block.title}" joins several files.`);
-      assert.equal(block.repoPaths[0], table[block.title], `${page.path}: the block "${block.title}" shows ${block.repoPaths[0]}.`);
+  for (const { pages, table } of groups) {
+    const titles = new Set<string>();
+    for (const page of pages) {
+      for (const block of codeBlocks(page)) {
+        if (block.title === undefined) continue;
+        titles.add(block.title);
+        assert.equal(block.repoPaths.length, 1, `${page.path}: the block "${block.title}" joins several files.`);
+        assert.equal(block.repoPaths[0], table[block.title], `${page.path}: the block "${block.title}" shows ${block.repoPaths[0]}.`);
+      }
     }
+    // Each file of the table is on a page.
+    assert.deepEqual([...titles].sort(), Object.keys(table).sort());
   }
-  assert.equal(titled, Object.keys(lessonFiles).length + Object.keys(vesselGuideFiles).length);
 });
 
 test('pages: each output file is on a page, and each output on a page is compared', () => {

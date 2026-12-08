@@ -1,0 +1,103 @@
+---
+title: Remove an entry
+description: Take an entry out of the normal reads of a journal API. A journal deletes nothing. It archives the entry.
+sidebar:
+  order: 4
+---
+
+import { Code, Steps } from '@astrojs/starlight/components';
+import archiveOutput from '../../../../samples/remove-an-entry/output/archive.txt?raw';
+import archivedOutput from '../../../../samples/remove-an-entry/output/archived.txt?raw';
+import listOutput from '../../../../samples/remove-an-entry/output/list.txt?raw';
+import listWithArchivedOutput from '../../../../samples/remove-an-entry/output/list-with-archived.txt?raw';
+import archiveAgainOutput from '../../../../samples/remove-an-entry/output/archive-again.txt?raw';
+
+A journal has no deletion. To remove an entry, you archive it ([rule E7](/journal-api/requirements/#e7-archiving)).
+The delete operation of a journal API marks all revisions of the entry as archived. It removes nothing, and the entry document does not change.
+By default, reads and listings leave out archived entries. A caller can ask for them.
+
+The example archives the position of the guide [Log a GPS position](/how-to/log-a-gps-position/).
+It uses the receiver of the lesson [Build a small receiver](/tutorials/build-a-receiver/), in the folder `poseidat-journal`.
+That receiver follows the [recommended HTTP interface](/journal-api/http-interface/).
+Start the receiver and submit `measurements/position.json` first, as in that guide.
+
+<Steps>
+
+1. Archive the entry with the route `DELETE /journals/entries/{entryId}`:
+
+   ```bash
+   curl -s -X DELETE http://localhost:3000/journals/entries/6a5b0d7f-2c69-4e1a-8f8d-7b3c0e6f2a06
+   ```
+
+   The journal API archives the entry and answers with the status 200:
+
+   <Code code={archiveOutput} lang="json" />
+
+2. Read the entry:
+
+   ```bash
+   curl -s http://localhost:3000/journals/entries/6a5b0d7f-2c69-4e1a-8f8d-7b3c0e6f2a06
+   ```
+
+   The journal API still holds the entry. For an archived entry, the read answers with the status 410:
+
+   <Code code={archivedOutput} lang="json" />
+
+   For an entry that never existed, the read answers with the status 404. A caller can thus tell the two cases apart.
+
+3. List the entries of the journal:
+
+   ```bash
+   curl -s "http://localhost:3000/journals/entries?journalId=6f1c2a52-8d3b-4a0e-9c1f-5b7e2d4a9c10"
+   ```
+
+   The list leaves out the archived position:
+
+   <Code code={listOutput} lang="json" />
+
+   Ask for the archived entries with `includeArchived=true`:
+
+   ```bash
+   curl -s "http://localhost:3000/journals/entries?journalId=6f1c2a52-8d3b-4a0e-9c1f-5b7e2d4a9c10&includeArchived=true"
+   ```
+
+   The list holds the position again, without a change:
+
+   <Code code={listWithArchivedOutput} lang="json" />
+
+</Steps>
+
+## The answers to an archive request
+
+| Status | Cause |
+| --- | --- |
+| 200 | The journal API archives the entry. |
+| 404 | The journal API holds no entry with this `entry_id`. |
+| 410 | The entry is already archived. The journal API must reject a second archive request ([rule E7](/journal-api/requirements/#e7-archiving)). |
+
+Archive the position again:
+
+```bash
+curl -s -X DELETE http://localhost:3000/journals/entries/6a5b0d7f-2c69-4e1a-8f8d-7b3c0e6f2a06
+```
+
+The journal API rejects the request with the status 410:
+
+<Code code={archiveAgainOutput} lang="json" />
+
+The key `error.rule` is a choice of the lesson receiver. The recommended HTTP interface does not define it.
+
+## What archiving does
+
+- Archiving covers every revision of the entry. For an entry with two revisions, the list leaves out both revisions.
+- A device measurement cannot be corrected. To take a wrong measurement out of the normal reads, archive it.
+- The archive mark belongs to the storage and not to the entry document. [Revisions and archiving](/explanation/revisions-and-archiving/#archiving-entries) explains why.
+- The rules define no operation that undoes archiving.
+
+## Related pages
+
+- [Revisions and archiving](/explanation/revisions-and-archiving/) explains archiving.
+- [Rule E7](/journal-api/requirements/#e7-archiving) gives the rule for archiving.
+- [Recommended HTTP interface](/journal-api/http-interface/) gives the routes and the status codes.
+- [Correct an entry](/how-to/correct-an-entry/) writes a new revision of an entry that you can correct.
+- [Log a GPS position](/how-to/log-a-gps-position/) writes and submits a measurement.

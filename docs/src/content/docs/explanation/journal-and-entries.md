@@ -219,6 +219,8 @@ It is a sample of the [conformance samples](/journal-api/conformance-samples/):
 }
 ```
 
+[Log a GPS position](/how-to/log-a-gps-position/) shows how to write such an entry and submit it to a journal API.
+
 ## Entry schemas in the package
 
 The npm package has a schema for each of these ten entry types:

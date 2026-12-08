@@ -1,0 +1,7 @@
+{
+  "code": 410,
+  "message": "The entry is already archived.",
+  "error": {
+    "rule": "E7"
+  }
+}
