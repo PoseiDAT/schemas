@@ -1,7 +1,7 @@
 {
-  "A": "A",
-  "B": "B",
-  "E": "Extra",
+  "A": "Grade A",
+  "B": "Grade B, the lowest admissible grade",
+  "E": "Extra, the highest freshness grade",
   "SO": "Not applicable",
-  "V": "Live"
+  "V": "Live fish"
 }

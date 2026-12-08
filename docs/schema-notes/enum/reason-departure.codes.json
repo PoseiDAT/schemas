@@ -1,8 +1,8 @@
 {
   "FIS": "Fishing",
-  "GUD": "Guardship duty",
+  "GUD": "Guard duty",
   "OTH": "Other",
   "SCR": "Scientific research",
-  "STE": "Steaming",
-  "TST": "Testing engines"
+  "STE": "Steaming (transit, no fishing)",
+  "TST": "Testing gear or equipment"
 }

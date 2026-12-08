@@ -1,8 +1,8 @@
 {
-  "BAI": "Used for live bait",
-  "HSV": "High survivability",
+  "BAI": "Used as (live) bait",
+  "HSV": "High-survivability exemption",
   "OTH": "Other",
-  "PDM": "Predator damaged",
+  "PDM": "Predator damage",
   "PRO": "Prohibited species",
-  "QEX": "Quota exhausted"
+  "QEX": "Quota exceeded"
 }
