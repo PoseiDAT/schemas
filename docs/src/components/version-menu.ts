@@ -64,5 +64,6 @@ export function menuEntries(versions: unknown, base: string): MenuEntry[] {
 export function targetUrl(pathname: string, fromBase: string, toBase: string): string {
   const from = withTrailingSlash(fromBase);
   if (!pathname.startsWith(from)) return toBase;
-  return toBase + pathname.slice(from.length);
+  // Without the leading slashes of the rest, '/' + '/x/' cannot become the address '//x/' of another host.
+  return toBase + pathname.slice(from.length).replace(/^\/+/, '');
 }

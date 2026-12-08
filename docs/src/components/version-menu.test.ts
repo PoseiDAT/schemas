@@ -74,3 +74,8 @@ test('targetUrl puts the same page under another base', () => {
 test('targetUrl gives the new base for a pathname outside the old base', () => {
   assert.equal(targetUrl('/other/', '/0.1/', '/next/'), '/next/');
 });
+
+test('targetUrl stays on the site for a pathname with doubled slashes', () => {
+  assert.equal(targetUrl('/0.0//x/', '/0.0/', '/'), '/x/');
+  assert.equal(targetUrl('//x/', '/', '/next/'), '/next/x/');
+});
