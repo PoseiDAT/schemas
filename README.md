@@ -39,16 +39,23 @@ The documentation site is in `docs/`. It is a separate npm project.
 npm run docs:install   # install the dependencies of the site
 npm run docs:dev       # run the site on your machine
 npm run docs:build     # build the site into docs/dist/
-npm run docs:site      # build the site as the deployment does, into docs/site/
+npm run docs:site      # build a preview of the published tree into docs/site/
 ```
 
 At start, `npm run docs:dev` generates the reference pages once.
 After you change a schema, stop it and start it again.
+`npm run docs:dev` shows no version menu, because the development server has no `versions.json`.
 
-`npm run docs:site` builds two variants of the site into `docs/site/`.
-The latest release tag gives `/`, and the current branch gives `/next/`.
-On the published site, only a new release changes `/`.
-`/next/` follows `master`.
+`npm run docs:site` builds a preview of the published tree in `docs/site/`.
+It uses the same publish script as the workflow.
+The preview has `/`, an invented older version `/0.0/`, the folder of the current release line, and `/next/`.
+The version menu works in the preview.
+To view the preview, run one of these commands and open the address that it prints:
+
+```bash
+npx http-server docs/site
+python3 -m http.server --directory docs/site 4321
+```
 
 The build generates the reference pages from the schemas in `src/schema`.
 The generated pages are not committed.
@@ -74,7 +81,82 @@ If `src/` differs from the latest release tag, record mode stops with an error.
 A reader gets Ajv 7, and this repository uses Ajv 8.
 The tests replace `should` with `must` in both texts before they compare the output.
 
-For maintainers: `npm ci && npm run build` inside `docs/` must always produce `docs/dist/` for the base path `/`, because the deployment builds the latest release tag that way.
+#### How the site is published
+
+The workflow `docs` (`.github/workflows/docs.yml`) publishes the site as commits on the branch `gh-pages`.
+GitHub Pages serves that branch.
+
+```text
+gh-pages
+├── index.html, tutorials/, ...   the latest release
+├── 0.2/                          the last release of line 0.2
+├── 0.1/                          the last release of line 0.1
+├── next/                         master
+├── versions.json                 the list that the version menu reads
+├── .nojekyll                     tells Pages to serve the files unchanged
+└── CNAME                         the custom domain
+```
+
+A merge into `master` writes `/next/` and `versions.json`.
+A release writes the folder of its line and `versions.json`.
+For example, 0.2.1 writes `/0.2/`.
+If the release is in the highest line, it also writes `/`.
+Thus `/` changes only on a release.
+A release line keeps its folder. A new line adds a folder and leaves the older folders in place.
+If a publication changes no file, the workflow makes no commit.
+
+#### Contract for maintainers
+
+The workflow builds a release from its tag, but with the scripts of `master`.
+The tag gives only the site source.
+Thus each release tag must keep this contract:
+
+- In `docs/`, `npm ci && npm run build` writes the site into `docs/dist/`.
+- The variable `DOCS_BASE` gives the base path. The default is `/`.
+- The variable `DOCS_VERSION` gives the version text for the banner of a line folder.
+
+The names `DOCS_BASE` and `DOCS_VERSION` cannot change after a release uses them.
+
+#### Roll back a publication
+
+Each publication is one commit on `gh-pages`.
+To undo the newest commit, revert it and push:
+
+```bash
+git fetch origin
+git switch gh-pages
+git pull
+git revert HEAD
+git push
+```
+
+To undo an older publication, restore its folder from a good commit and commit the result.
+For `/next/`, run:
+
+```bash
+git restore --source=<commit> --staged --worktree -- next
+git commit -m "roll back next to <commit>"
+git push
+```
+
+This command also deletes the pages that did not exist in that commit.
+To roll back a release, restore the folder of its line and `versions.json` with the same command.
+If the release also changed `/`, restore each root entry too.
+`git ls-tree --name-only <commit>` lists the root entries of a commit.
+
+The next merge or the next release overwrites a rollback.
+Thus also correct the cause in `master`.
+
+#### Publish again
+
+To publish a target again, start the workflow `docs` by hand.
+The target is `next` or a release tag such as `v0.2.1`.
+On GitHub, open Actions, select `docs`, and select "Run workflow".
+To start it from the command line, run:
+
+```bash
+gh workflow run docs.yml -f target=v0.2.1
+```
 
 ### Branch strategy
 
