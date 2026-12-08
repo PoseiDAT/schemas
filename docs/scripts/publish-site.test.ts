@@ -1,9 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
-import { isReservedName, parsePublishArgs, parseVersion, publishNext, publishRelease, readVersions } from './publish-site.ts';
+import {
+  isReservedName, parsePublishArgs, parseVersion, publishMessage, publishNext, publishRelease, readVersions,
+} from './publish-site.ts';
 
 function put(dir: string, files: Record<string, string>): void {
   for (const [name, content] of Object.entries(files)) {
@@ -260,6 +262,123 @@ test('a root build with a .git entry throws and changes nothing', () => {
   });
 });
 
+// A pages folder in which a release 0.3.0 replaces the root.
+const startPages = {
+  'index.html': 'old',
+  'next/index.html': 'next 0',
+  '0.1/index.html': 'line 0.1.0',
+  '.git/HEAD': 'ref',
+  'versions.json': JSON.stringify({ latest: '0.1', lines: [{ line: '0.1', version: '0.1.0', path: '/0.1/' }], next: { path: '/next/' } }),
+};
+
+const nextBuild = (fromDir: string, extra: Record<string, string> = {}): void => put(fromDir, { 'next/index.html': 'next 1', ...extra });
+const publishNextOf = (fromDir: string, pagesDir: string): void => publishNext(fromDir, pagesDir);
+const publishRelease030 = (fromDir: string, pagesDir: string): void => {
+  publishRelease(fromDir, pagesDir, '0.3.0');
+};
+
+/** The publication throws a message that matches `message`, and the pages folder stays byte for byte as it was. */
+function assertRefused(
+  build: (fromDir: string) => void,
+  publish: (fromDir: string, pagesDir: string) => void,
+  message: RegExp,
+): void {
+  withDirs((fromDir, pagesDir) => {
+    put(pagesDir, startPages);
+    const before = tree(pagesDir);
+    build(fromDir);
+    assert.throws(() => publish(fromDir, pagesDir), message);
+    assert.deepEqual(tree(pagesDir), before);
+  });
+}
+
+const gitConfig = '[core]\n\tfsmonitor = touch pwned\n';
+
+test('a .git folder at any depth of a build throws and changes nothing', () => {
+  assertRefused((from) => nextBuild(from, { 'next/.git/config': gitConfig }), publishNextOf, /next\/\.git/);
+  assertRefused((from) => nextBuild(from, { 'next/a/b/.git/config': gitConfig }), publishNextOf, /next\/a\/b\/\.git/);
+  assertRefused((from) => release(from, '0.3.0', { 'line/.git/config': gitConfig }), publishRelease030, /line\/\.git/);
+  assertRefused((from) => release(from, '0.3.0', { 'line/a/b/.git/config': gitConfig }), publishRelease030, /line\/a\/b\/\.git/);
+  assertRefused((from) => release(from, '0.3.0', { 'root/a/.git/config': gitConfig }), publishRelease030, /root\/a\/\.git/);
+  assertRefused((from) => release(from, '0.3.0', { 'root/a/b/.git/config': gitConfig }), publishRelease030, /root\/a\/b\/\.git/);
+});
+
+test('a .git file and a .git name in another letter case throw and change nothing', () => {
+  assertRefused((from) => nextBuild(from, { 'next/a/.git': 'gitdir: /elsewhere' }), publishNextOf, /next\/a\/\.git/);
+  assertRefused((from) => nextBuild(from, { 'next/a/.GIT/config': gitConfig }), publishNextOf, /next\/a\/\.GIT/);
+  assertRefused((from) => release(from, '0.3.0', { 'line/.Git/config': gitConfig }), publishRelease030, /line\/\.Git/);
+  assertRefused((from) => release(from, '0.3.0', { 'root/a/.GIT/config': gitConfig }), publishRelease030, /root\/a\/\.GIT/);
+});
+
+test('a symbolic link in a build throws and changes nothing', () => {
+  const linkToFile = (folder: string) => (from: string): void => {
+    symlinkSync(join(from, folder, 'index.html'), join(from, folder, 'link.html'));
+  };
+  const linkToFolder = (folder: string) => (from: string): void => {
+    mkdirSync(join(from, folder, 'a'));
+    symlinkSync(join(from, folder, 'a'), join(from, folder, 'b'));
+  };
+  for (const link of [linkToFile, linkToFolder]) {
+    assertRefused((from) => { nextBuild(from); link('next')(from); }, publishNextOf, /next\/(link\.html|b)/);
+    assertRefused((from) => { release(from, '0.3.0'); link('line')(from); }, publishRelease030, /line\/(link\.html|b)/);
+    assertRefused((from) => { release(from, '0.3.0'); link('root')(from); }, publishRelease030, /root\/(link\.html|b)/);
+  }
+});
+
+test('a build folder that is itself a symbolic link throws and changes nothing', () => {
+  assertRefused((from) => {
+    put(from, { 'real/index.html': 'next 1' });
+    symlinkSync(join(from, 'real'), join(from, 'next'));
+  }, publishNextOf, /symbolic link: next/);
+});
+
+test('a root build with a dot entry other than .nojekyll throws and changes nothing', () => {
+  assertRefused((from) => release(from, '0.3.0', { 'root/.github/workflows/x.yml': 'x' }), publishRelease030, /\.github/);
+  assertRefused((from) => release(from, '0.3.0', { 'root/.hidden': 'x' }), publishRelease030, /\.hidden/);
+});
+
+test('a root build with .nojekyll is published', () => {
+  withDirs((fromDir, pagesDir) => {
+    put(pagesDir, startPages);
+    release(fromDir, '0.3.0', { 'root/.nojekyll': '' });
+    assert.deepEqual(publishRelease(fromDir, pagesDir, '0.3.0'), { root: true });
+    assert.equal(readFileSync(join(pagesDir, 'index.html'), 'utf8'), 'root 0.3.0');
+    assert.equal(readFileSync(join(pagesDir, '.nojekyll'), 'utf8'), '');
+  });
+});
+
+test('a patch on an older line ignores the names in its root build', () => {
+  withDirs((fromDir, pagesDir) => {
+    release(fromDir, '0.1.2');
+    publishRelease(fromDir, pagesDir, '0.1.2');
+    release(fromDir, '0.2.0');
+    publishRelease(fromDir, pagesDir, '0.2.0');
+    release(fromDir, '0.1.3', { 'root/next/index.html': 'clash', 'root/0.5/index.html': 'clash', 'root/.github/x.yml': 'x' });
+    assert.deepEqual(publishRelease(fromDir, pagesDir, '0.1.3'), { root: false });
+    assert.equal(readFileSync(join(pagesDir, '0.1/index.html'), 'utf8'), 'line 0.1.3');
+    assert.equal(readFileSync(join(pagesDir, 'index.html'), 'utf8'), 'root 0.2.0');
+    assert.deepEqual(readdirSync(pagesDir).filter((name) => ['next', '0.5', '.github'].includes(name)), []);
+  });
+});
+
+test('a versions.json with a wrong line entry or a wrong next stops both publications and stays as it is', () => {
+  for (const content of [
+    JSON.stringify({ latest: '0.1', lines: [{ line: '0.1', version: '0.1', path: '/0.1/' }] }),
+    JSON.stringify({ latest: '0.1', lines: [{ line: '0.1', version: '0.1.0' }] }),
+    JSON.stringify({ latest: null, lines: [], next: '/next/' }),
+    JSON.stringify({ latest: null, lines: [], next: { url: '/next/' } }),
+  ]) {
+    withDirs((fromDir, pagesDir) => {
+      put(pagesDir, { 'versions.json': content, 'index.html': 'old' });
+      const before = tree(pagesDir);
+      put(fromDir, { 'next/index.html': 'next', 'line/index.html': 'line', 'root/index.html': 'root' });
+      assert.throws(() => publishNext(fromDir, pagesDir), /versions\.json.*(line entry|"next")/, content);
+      assert.throws(() => publishRelease(fromDir, pagesDir, '0.1.0'), /versions\.json.*(line entry|"next")/, content);
+      assert.deepEqual(tree(pagesDir), before);
+    });
+  }
+});
+
 test('a build without line or root index.html throws and changes nothing', () => {
   withDirs((fromDir, pagesDir) => {
     put(pagesDir, { 'index.html': 'old', '.git/HEAD': 'ref' });
@@ -316,4 +435,15 @@ test('parsePublishArgs rejects wrong input', () => {
   assert.throws(() => parsePublishArgs(['next', '--version', '0.2.1', '--from', 'a', '--pages', 'b']), /only for release/);
   assert.throws(() => parsePublishArgs(['next', '--from', 'a', '--pages', 'b', '--push']), /--source is required/);
   assert.throws(() => parsePublishArgs(['next', '--from', 'a', '--pages', 'b', '--source', 'x']), /only with --push/);
+});
+
+test('publishMessage names the target and the source', () => {
+  assert.equal(
+    publishMessage(parsePublishArgs(['next', '--from', 'a', '--pages', 'b', '--push', '--source', 'abc1234'])),
+    'publish next from abc1234',
+  );
+  assert.equal(
+    publishMessage(parsePublishArgs(['release', '--version', '0.2.1', '--from', 'a', '--pages', 'b', '--push', '--source', 'v0.2.1'])),
+    'publish 0.2.1 from v0.2.1',
+  );
 });

@@ -20,7 +20,21 @@ const BOT_EMAIL = '41898282+github-actions[bot]@users.noreply.github.com';
 
 /** Runs git without a shell. The output is captured, so git's progress text does not reach the console. */
 function git(cwd: string, args: string[]): string {
-  return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  // The list of staged files of a site with many release lines can pass the default limit of 1 MiB.
+  return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 256 * 1024 * 1024 });
+}
+
+/**
+ * Throws for a staged gitlink (mode 160000, a nested git repository) or a staged symbolic link (mode 120000).
+ * A gitlink makes the next `git add` run git inside the nested repository, with the configuration of that repository.
+ */
+function refuseGitlinksAndLinks(pagesDir: string): void {
+  for (const entry of git(pagesDir, ['ls-files', '--stage', '-z']).split('\0')) {
+    const mode = entry.slice(0, entry.indexOf(' '));
+    const path = entry.slice(entry.indexOf('\t') + 1);
+    if (mode === '160000') throw new Error(`The publication holds a nested git repository: ${path}`);
+    if (mode === '120000') throw new Error(`The publication holds a symbolic link: ${path}`);
+  }
 }
 
 function gitFailure(error: unknown): string {
@@ -44,6 +58,7 @@ export function commitAndPush(options: PushOptions): PushResult {
     git(pagesDir, ['clean', '-fdx']);
     apply();
     git(pagesDir, ['add', '-A']);
+    refuseGitlinksAndLinks(pagesDir);
     try {
       git(pagesDir, ['diff', '--cached', '--quiet']);
       return 'unchanged';

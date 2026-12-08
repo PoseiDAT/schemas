@@ -1,5 +1,7 @@
-import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import {
+  appendFileSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync,
+} from 'node:fs';
+import { basename, join, resolve } from 'node:path';
 import { commitAndPush } from './publish-git.ts';
 
 export interface LineEntry { line: string; version: string; path: string }
@@ -63,6 +65,22 @@ function requireFile(path: string, what: string): void {
   if (!existsSync(path)) throw new Error(`The build is missing ${what}: ${path}`);
 }
 
+/**
+ * Throws for an entry named .git in any letter case and for a symbolic link, at any depth of <fromDir>/<folder>.
+ * A git folder in the build can make git run a command in the publish job. The walk never follows a link.
+ */
+function refuseGitAndLinks(fromDir: string, folder: string): void {
+  const visit = (path: string): void => {
+    if (basename(path).toLowerCase() === '.git') throw new Error(`The build holds a git entry: ${path}`);
+    const stats = lstatSync(join(fromDir, path));
+    if (stats.isSymbolicLink()) throw new Error(`The build holds a symbolic link: ${path}`);
+    if (stats.isDirectory()) {
+      for (const name of readdirSync(join(fromDir, path))) visit(join(path, name));
+    }
+  };
+  visit(folder);
+}
+
 function writeMeta(pagesDir: string, versions: VersionsFile): void {
   writeFileSync(join(pagesDir, 'versions.json'), `${JSON.stringify(versions, null, 2)}\n`);
   const marker = join(pagesDir, '.nojekyll');
@@ -72,6 +90,7 @@ function writeMeta(pagesDir: string, versions: VersionsFile): void {
 /** Replaces <pagesDir>/next with <fromDir>/next and writes versions.json and .nojekyll. */
 export function publishNext(fromDir: string, pagesDir: string): void {
   requireFile(join(fromDir, 'next', 'index.html'), 'next/index.html');
+  refuseGitAndLinks(fromDir, 'next');
   const current = readVersions(pagesDir);
   const versions: VersionsFile = { latest: current.latest, lines: current.lines, next: { path: '/next/' } };
 
@@ -94,12 +113,17 @@ export function publishRelease(fromDir: string, pagesDir: string, version: strin
     if (old[2] > parts[2]) throw new Error(`Version ${existing.version} is already published on line ${line}, so ${version} is older.`);
   }
 
+  refuseGitAndLinks(fromDir, 'line');
   const root = current.lines.every((entry) => compareLines(line, entry.line) >= 0);
   const rootEntries = readdirSync(join(fromDir, 'root'));
   if (root) {
+    refuseGitAndLinks(fromDir, 'root');
     for (const name of rootEntries) {
-      if ((isReservedName(name) && name !== '.nojekyll') || name === '.git') {
+      if (isReservedName(name) && name !== '.nojekyll') {
         throw new Error(`The root build holds "${name}", which belongs to the gh-pages branch.`);
+      }
+      if (name.startsWith('.') && name !== '.nojekyll') {
+        throw new Error(`The root build holds "${name}". A name that starts with a dot does not go to the root of the gh-pages branch.`);
       }
     }
   }
@@ -175,6 +199,13 @@ export function parsePublishArgs(argv: string[]): PublishArgs {
   return { target, version, ...common };
 }
 
+/** The commit message on gh-pages: 'publish next from abc1234' or 'publish 0.2.1 from v0.2.1'. */
+export function publishMessage(args: PublishArgs): string {
+  if (args.source === undefined) throw new Error(`--source is required with --push. ${USAGE}`);
+  const what = args.target === 'next' ? 'next' : args.version;
+  return `publish ${what} from ${args.source}`;
+}
+
 function main(): void {
   const args = parsePublishArgs(process.argv.slice(2));
   const from = resolve(args.from);
@@ -186,8 +217,7 @@ function main(): void {
 
   let result: 'pushed' | 'unchanged' | 'written';
   if (args.push) {
-    const what = args.target === 'next' ? 'next' : args.version;
-    result = commitAndPush({ pagesDir: pages, branch: 'gh-pages', message: `publish ${what} from ${args.source}`, apply });
+    result = commitAndPush({ pagesDir: pages, branch: 'gh-pages', message: publishMessage(args), apply });
   } else {
     apply();
     result = 'written';
