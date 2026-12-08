@@ -4,7 +4,6 @@ import type { ChildProcess } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { pickReleaseRef } from '../scripts/build-site.ts';
 
 // Runs the samples of the tutorials in a folder like the reader's folder.
 // Normal mode links the package of this repository. Record mode installs the
@@ -93,6 +92,27 @@ function recordBase(): string {
   npm(['install', tarball], project);
   recordBaseDir = project;
   return project;
+}
+
+/** Returns the highest `v<major>.<minor>.<patch>` tag. Other tags, such as pre-releases, are ignored. */
+function pickReleaseRef(tags: string[]): string | null {
+  let best: { tag: string; parts: number[] } | null = null;
+  for (const tag of tags) {
+    const match = /^v(\d+)\.(\d+)\.(\d+)$/.exec(tag);
+    if (match === null) continue;
+    const parts = [Number(match[1]), Number(match[2]), Number(match[3])];
+    const higher = best === null || compareParts(parts, best.parts) > 0;
+    if (higher) best = { tag, parts };
+  }
+  return best === null ? null : best.tag;
+}
+
+function compareParts(a: number[], b: number[]): number {
+  for (let i = 0; i < a.length; i++) {
+    const difference = (a[i] ?? 0) - (b[i] ?? 0);
+    if (difference !== 0) return difference;
+  }
+  return 0;
 }
 
 function git(args: string[]): string {

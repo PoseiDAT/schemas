@@ -85,10 +85,8 @@ jobs:
       - run: npm run typecheck
         working-directory: docs
 
-      # On a pull request, the checkout is a shallow clone of the merge commit,
-      # with a detached HEAD. `--release-ref HEAD` names that commit. The script
-      # uses only local git commands, so it needs no other history, no tags and
-      # no remote.
-      - name: Assemble the site as the deployment does
-        run: node scripts/build-site.ts --release-ref HEAD
+      # The preview goes through the same publish script as the deployment. It
+      # builds the complete published tree from the working tree.
+      - name: Build the preview of the published tree
+        run: npm run site
         working-directory: docs

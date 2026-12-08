@@ -1,17 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chooseReleasePath, parseArgs, pickReleaseRef, prefixBase } from './build-site.ts';
-
-test('pickReleaseRef takes the highest version tag', () => {
-  assert.equal(pickReleaseRef(['v0.0.15', 'v0.1.0', 'v0.0.9', 'nightly']), 'v0.1.0');
-  assert.equal(pickReleaseRef(['v0.9.0', 'v0.10.0']), 'v0.10.0');
-  assert.equal(pickReleaseRef([]), null);
-});
-
-test('pickReleaseRef ignores pre-release tags', () => {
-  assert.equal(pickReleaseRef(['v0.1.0', 'v1.0.0-rc.1']), 'v0.1.0');
-  assert.equal(pickReleaseRef(['v1.0.0-rc.1']), null);
-});
+import { parseArgs, parseReleaseTag, prefixBase } from './build-site.ts';
 
 test('prefixBase moves root-absolute links under the base', () => {
   assert.equal(prefixBase('<a href="/reference/entry/departure/">', '/next/'), '<a href="/next/reference/entry/departure/">');
@@ -30,19 +19,37 @@ test('prefixBase leaves other links alone', () => {
   ]) assert.equal(prefixBase(html, '/next/'), html);
 });
 
-test('parseArgs reads --release-ref', () => {
-  assert.deepEqual(parseArgs(['--release-ref', 'v0.2.0']), { releaseRef: 'v0.2.0' });
-  assert.deepEqual(parseArgs([]), { releaseRef: null });
+test('prefixBase works for a line base', () => {
+  assert.equal(prefixBase('<a href="/reference/">', '/0.2/'), '<a href="/0.2/reference/">');
+  assert.equal(prefixBase('<a href="/0.2/x">', '/0.2/'), '<a href="/0.2/x">');
 });
 
-test('parseArgs rejects an empty or missing --release-ref value', () => {
-  assert.throws(() => parseArgs(['--release-ref', '']), /--release-ref needs a value/);
-  assert.throws(() => parseArgs(['--release-ref']), /--release-ref needs a value/);
+test('parseReleaseTag splits a release tag', () => {
+  assert.deepEqual(parseReleaseTag('v0.2.1'), { tag: 'v0.2.1', version: '0.2.1', line: '0.2' });
 });
 
-test('chooseReleasePath decides from the ref and the two probes', () => {
-  assert.equal(chooseReleasePath(null, false, false), 'no-ref');
-  assert.equal(chooseReleasePath('v9.9.9', false, false), 'missing');
-  assert.equal(chooseReleasePath('v0.1.0', true, false), 'no-docs');
-  assert.equal(chooseReleasePath('v0.2.0', true, true), 'worktree');
+test('parseReleaseTag rejects anything else', () => {
+  for (const tag of ['0.2.1', 'v0.2', 'v0.2.0-rc.1', '-x', 'master', 'v1.2.3; rm -rf x', 'v1.2.3 ', '']) {
+    assert.throws(() => parseReleaseTag(tag), /release tag/i, tag);
+  }
+});
+
+test('parseArgs reads the three modes', () => {
+  assert.deepEqual(parseArgs(['next', '--out', 'x']), { mode: 'next', out: 'x' });
+  assert.deepEqual(parseArgs(['release', '--ref', 'v0.2.1', '--out', 'x']), { mode: 'release', ref: 'v0.2.1', out: 'x' });
+  assert.deepEqual(parseArgs(['preview']), { mode: 'preview' });
+});
+
+test('parseArgs rejects wrong input', () => {
+  for (const argv of [
+    [],
+    ['bogus'],
+    ['next'],
+    ['release', '--out', 'x'],
+    ['release', '--ref', 'master', '--out', 'x'],
+    ['release', '--ref', 'v0.2.1'],
+    ['next', '--out', 'x', '--bogus'],
+    ['next', '--out'],
+    ['preview', 'extra'],
+  ]) assert.throws(() => parseArgs(argv), Error, argv.join(' '));
 });

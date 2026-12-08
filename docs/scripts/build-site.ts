@@ -1,28 +1,16 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { publishNext, publishRelease } from './publish-site.ts';
 
-const VERSION_TAG = /^v(\d+)\.(\d+)\.(\d+)$/;
+const RELEASE_TAG = /^v(\d+)\.(\d+)\.(\d+)$/;
 
-/** Returns the highest `v<major>.<minor>.<patch>` tag. Other tags, such as pre-releases, are ignored. */
-export function pickReleaseRef(tags: string[]): string | null {
-  let best: { tag: string; parts: number[] } | null = null;
-  for (const tag of tags) {
-    const match = VERSION_TAG.exec(tag);
-    if (match === null) continue;
-    const parts = [Number(match[1]), Number(match[2]), Number(match[3])];
-    if (best === null || compareParts(parts, best.parts) > 0) best = { tag, parts };
-  }
-  return best === null ? null : best.tag;
-}
-
-function compareParts(a: number[], b: number[]): number {
-  for (let i = 0; i < a.length; i++) {
-    const difference = (a[i] ?? 0) - (b[i] ?? 0);
-    if (difference !== 0) return difference;
-  }
-  return 0;
+/** Splits a release tag such as `v0.2.1` into its version `0.2.1` and its line `0.2`. Throws for any other text. */
+export function parseReleaseTag(tag: string): { tag: string; version: string; line: string } {
+  const match = RELEASE_TAG.exec(tag);
+  if (match === null) throw new Error(`Not a release tag: ${JSON.stringify(tag)}. A release tag looks like v0.2.1.`);
+  return { tag, version: `${match[1]}.${match[2]}.${match[3]}`, line: `${match[1]}.${match[2]}` };
 }
 
 /** Puts the base path in front of root-absolute `href` and `src` values, unless they already have it. */
@@ -33,27 +21,47 @@ export function prefixBase(html: string, base: string): string {
   );
 }
 
-export function parseArgs(argv: string[]): { releaseRef: string | null } {
-  let releaseRef: string | null = null;
+export type BuildArgs =
+  | { mode: 'next'; out: string }
+  | { mode: 'release'; ref: string; out: string }
+  | { mode: 'preview' };
+
+const USAGE =
+  'Usage: node scripts/build-site.ts next --out <dir> | release --ref <tag> --out <dir> | preview';
+
+/** Reads `--name value` pairs. Throws for a flag that is not allowed or has no value. */
+function readFlags(argv: string[], allowed: string[]): Record<string, string> {
+  const flags: Record<string, string> = {};
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === '--release-ref') {
-      const value = argv[++i];
-      if (value === undefined || value === '') throw new Error('--release-ref needs a value, for example --release-ref v0.2.0');
-      releaseRef = value;
-    } else {
-      throw new Error(`Unknown argument: ${argv[i]}. Usage: node scripts/build-site.ts [--release-ref <ref>]`);
-    }
+    const name = argv[i] ?? '';
+    if (!allowed.includes(name)) throw new Error(`Unknown argument: ${name}. ${USAGE}`);
+    const value = argv[++i];
+    if (value === undefined || value === '') throw new Error(`${name} needs a value. ${USAGE}`);
+    flags[name] = value;
   }
-  return { releaseRef };
+  return flags;
 }
 
-export type ReleasePath = 'no-ref' | 'missing' | 'no-docs' | 'worktree';
-
-/** Decides how to build `/`, from the ref and the results of the two git probes. */
-export function chooseReleasePath(ref: string | null, exists: boolean, hasDocs: boolean): ReleasePath {
-  if (ref === null) return 'no-ref';
-  if (!exists) return 'missing';
-  return hasDocs ? 'worktree' : 'no-docs';
+export function parseArgs(argv: string[]): BuildArgs {
+  const [mode, ...rest] = argv;
+  if (mode === 'preview') {
+    if (rest.length > 0) throw new Error(`preview takes no argument. ${USAGE}`);
+    return { mode };
+  }
+  if (mode === 'next') {
+    const out = readFlags(rest, ['--out'])['--out'];
+    if (out === undefined) throw new Error(`next needs --out. ${USAGE}`);
+    return { mode, out };
+  }
+  if (mode === 'release') {
+    const flags = readFlags(rest, ['--ref', '--out']);
+    const ref = flags['--ref'];
+    const out = flags['--out'];
+    if (ref === undefined || out === undefined) throw new Error(`release needs --ref and --out. ${USAGE}`);
+    parseReleaseTag(ref);
+    return { mode, ref, out };
+  }
+  throw new Error(`Unknown or missing mode. ${USAGE}`);
 }
 
 // ---- main flow ----
@@ -81,20 +89,68 @@ function probe(args: string[]): boolean {
   return spawnSync('git', args, { cwd: repoDir, stdio: 'ignore' }).status === 0;
 }
 
+function htmlFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) return htmlFiles(path);
+    return entry.name.endsWith('.html') ? [path] : [];
+  });
+}
+
+function prefixLinks(dir: string, base: string): void {
+  for (const file of htmlFiles(dir)) {
+    const html = readFileSync(file, 'utf8');
+    const prefixed = prefixBase(html, base);
+    if (prefixed !== html) writeFileSync(file, prefixed);
+  }
+}
+
 /**
- * Builds `/` from the docs project of the release ref, with the scripts of that
- * ref, not of this one. The contract: in `docs/` of the ref, `npm ci && npm run
- * build` must write `docs/dist/` for the base path `/`.
+ * Runs one site build in `projectDocsDir` and moves `dist/` to `target`.
+ * `base` is null for the root variant. The variables of the environment
+ * contract are set here and nowhere else.
  */
-function buildReleaseFromWorktree(ref: string): void {
+function buildVariant(projectDocsDir: string, base: string | null, version: string | null, target: string): void {
+  const env = envWithout('DOCS_BASE', 'DOCS_VERSION');
+  if (base !== null) env.DOCS_BASE = base;
+  if (version !== null) env.DOCS_VERSION = version;
+  const dist = join(projectDocsDir, 'dist');
+  rmSync(dist, { recursive: true, force: true });
+  runVisible('npm', ['run', 'build'], projectDocsDir, env);
+  rmSync(target, { recursive: true, force: true });
+  mkdirSync(join(target, '..'), { recursive: true });
+  renameSync(dist, target);
+  if (base !== null) prefixLinks(target, base);
+}
+
+function buildNext(out: string): void {
+  buildVariant(docsDir, '/next/', null, join(out, 'next'));
+}
+
+function buildLine(projectDocsDir: string, line: string, version: string, out: string): void {
+  buildVariant(projectDocsDir, `/${line}/`, version, join(out, 'line'));
+}
+
+/**
+ * Builds the root variant and the line variant of a release from a git worktree
+ * of its tag, with the scripts of that tag, not of this checkout. The worktree
+ * is removed in every outcome.
+ */
+function buildRelease(ref: string, out: string): string {
+  const { tag, version, line } = parseReleaseTag(ref);
+  if (!probe(['rev-parse', '--verify', '--quiet', `${tag}^{commit}`])) {
+    throw new Error(`Release tag ${tag} does not exist in this repository.`);
+  }
+  if (!probe(['cat-file', '-e', `${tag}:docs/astro.config.mjs`])) {
+    throw new Error(`Release tag ${tag} holds no docs project.`);
+  }
   const worktreeDir = join(mkdtempSync(join(tmpdir(), 'poseidat-release-')), 'tree');
   try {
-    run('git', ['worktree', 'add', '--detach', worktreeDir, ref], repoDir);
+    run('git', ['worktree', 'add', '--detach', worktreeDir, tag], repoDir);
     const worktreeDocs = join(worktreeDir, 'docs');
-    const env = envWithout('DOCS_BASE', 'DOCS_VERSION');
-    runVisible('npm', ['ci'], worktreeDocs, env);
-    runVisible('npm', ['run', 'build'], worktreeDocs, env);
-    cpSync(join(worktreeDocs, 'dist'), siteDir, { recursive: true });
+    runVisible('npm', ['ci'], worktreeDocs, envWithout('DOCS_BASE', 'DOCS_VERSION'));
+    buildVariant(worktreeDocs, null, null, join(out, 'root'));
+    buildLine(worktreeDocs, line, version, out);
   } finally {
     try {
       run('git', ['worktree', 'remove', '--force', worktreeDir], repoDir);
@@ -104,61 +160,51 @@ function buildReleaseFromWorktree(ref: string): void {
     run('git', ['worktree', 'prune'], repoDir);
     rmSync(join(worktreeDir, '..'), { recursive: true, force: true });
   }
+  return version;
 }
 
-function buildReleaseFromWorkingTree(message: string): void {
-  console.log(message);
-  rmSync(distDir, { recursive: true, force: true });
-  runVisible('npm', ['run', 'build'], docsDir, envWithout('DOCS_BASE', 'DOCS_VERSION'));
-  renameSync(distDir, siteDir);
-}
-
-function buildNext(): void {
-  rmSync(distDir, { recursive: true, force: true });
-  runVisible('npm', ['run', 'build'], docsDir, { ...process.env, DOCS_BASE: '/next/' });
-  renameSync(distDir, join(siteDir, 'next'));
-}
-
-function htmlFiles(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) return htmlFiles(path);
-    return entry.name.endsWith('.html') ? [path] : [];
-  });
-}
-
-function prefixNextLinks(): void {
-  for (const file of htmlFiles(join(siteDir, 'next'))) {
-    const html = readFileSync(file, 'utf8');
-    const prefixed = prefixBase(html, '/next/');
-    if (prefixed !== html) writeFileSync(file, prefixed);
+/** Builds the complete published tree of the working tree into `docs/site/`. */
+function buildPreview(): void {
+  const pkg = JSON.parse(readFileSync(join(repoDir, 'package.json'), 'utf8')) as { version: string };
+  const packageVersion = parseReleaseTag(`v${pkg.version}`).version;
+  const versions = packageVersion.startsWith('0.0.') ? [packageVersion] : ['0.0.0', packageVersion];
+  const work = mkdtempSync(join(tmpdir(), 'poseidat-preview-'));
+  try {
+    rmSync(siteDir, { recursive: true, force: true });
+    const rootBuild = join(work, 'root-build');
+    buildVariant(docsDir, null, null, join(rootBuild, 'root'));
+    for (const version of versions) {
+      const { line } = parseReleaseTag(`v${version}`);
+      const from = join(work, `from-${version}`);
+      cpSync(join(rootBuild, 'root'), join(from, 'root'), { recursive: true });
+      buildLine(docsDir, line, version, from);
+      publishRelease(from, siteDir, version);
+    }
+    const nextFrom = join(work, 'from-next');
+    buildNext(nextFrom);
+    publishNext(nextFrom, siteDir);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
   }
 }
 
 function main(): void {
-  const { releaseRef: flagRef } = parseArgs(process.argv.slice(2));
-  const tags = run('git', ['tag', '--list', 'v*'], repoDir).split('\n').filter((tag) => tag !== '');
-  const releaseRef = flagRef ?? pickReleaseRef(tags);
-  if (releaseRef !== null && releaseRef.startsWith('-')) {
-    throw new Error(`Invalid release ref: ${releaseRef}`);
+  const args = parseArgs(process.argv.slice(2));
+  if (args.mode === 'preview') {
+    buildPreview();
+    return;
   }
-
-  const exists = releaseRef !== null && probe(['rev-parse', '--verify', '--quiet', `${releaseRef}^{commit}`]);
-  const hasDocs = exists && probe(['cat-file', '-e', `${releaseRef}:docs/astro.config.mjs`]);
-  const path = chooseReleasePath(releaseRef, exists, hasDocs);
-  if (path === 'missing') throw new Error(`Release ref ${releaseRef} does not exist in this repository.`);
-
-  rmSync(siteDir, { recursive: true, force: true });
-  if (path === 'worktree') {
-    if (releaseRef === null) throw new Error('build-site.ts: the worktree path was chosen but there is no release ref.');
-    buildReleaseFromWorktree(releaseRef);
-  } else if (path === 'no-docs') {
-    buildReleaseFromWorkingTree(`Release ref ${releaseRef} has no docs project. Building / from the working tree.`);
-  } else {
-    buildReleaseFromWorkingTree('No release tag found. Building / from the working tree.');
+  const out = resolve(args.out);
+  mkdirSync(out, { recursive: true });
+  if (args.mode === 'next') {
+    buildNext(out);
+    return;
   }
-  buildNext();
-  prefixNextLinks();
+  const version = buildRelease(args.ref, out);
+  console.log(`version=${version}`);
+  if (process.env.GITHUB_OUTPUT !== undefined && process.env.GITHUB_OUTPUT !== '') {
+    appendFileSync(process.env.GITHUB_OUTPUT, `version=${version}\n`);
+  }
 }
 
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === import.meta.filename) {
