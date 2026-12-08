@@ -64,7 +64,7 @@ To accept these uploads, follow the contract of the route `POST /journals/entrie
 - Request: `POST /journals/entries` with a JSON body that holds exactly one PoseiDAT entry document. The document is the [entry envelope](/reference/core/base-entry/) plus the fields of its entry type. The request has the authorization of [Authentication](#authentication).
 - Success: status 200 with `{ "code": 200, "message": <string>, "warning": <string[]> }`. The `warning` array carries notices that are not fatal, and it can be empty.
   The array exists for notices of older services about lenient behavior.
-  The rules do not permit lenient behavior (see [What is deliberately not specified](/journal-api/requirements/#what-is-deliberately-not-specified)). A server that follows them thus always returns an empty array.
+  The rules do not permit lenient behavior (see [What is deliberately not specified](/journal-api/requirements/#what-is-deliberately-not-specified)). A server that follows them can return an empty array each time.
 - Failure: the error envelope of [Conventions](#conventions), with the status codes of this table.
 
 | Status | Meaning | Rule |

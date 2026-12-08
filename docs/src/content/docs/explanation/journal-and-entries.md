@@ -16,7 +16,8 @@ A journal holds this information:
 - events (one or more)
 
 In the schemas, the [Journal](/reference/core/journal/) object holds only the journal identifier (`journal_id`) and the [Vessel](/reference/core/vessel/) details.
-A client cannot create a journal through a journal API ([rule J1](/journal-api/requirements/#j1-administrative-provisioning)), and the vessel details come from the `vessel-registration` entry ([rule J3](/journal-api/requirements/#j3-derived-vessel-identity)).
+A client cannot create a journal through a journal API ([rule J1](/journal-api/requirements/#j1-administrative-provisioning)).
+A journal API takes the vessel details of a journal from the latest revision of its `vessel-registration` entry ([rule J3](/journal-api/requirements/#j3-derived-vessel-identity)).
 The other information is in [entries](/reference/core/base-entry/).
 Each entry names its journal in its own `journal_id` property.
 The journal document does not contain the entries.

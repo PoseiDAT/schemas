@@ -19,7 +19,7 @@ The lesson [Correct an entry](/tutorials/correct-an-entry/) shows the idea step 
 The example corrects a catch weight of the trip of the lesson [Record a fishing trip](/tutorials/record-a-fishing-trip/).
 It uses the receiver of the lesson [Build a small receiver](/tutorials/build-a-receiver/) and the files in the folder `poseidat-journal`.
 That receiver has four routes of the [recommended HTTP interface](/journal-api/http-interface/) and no token.
-A journal API with that interface also requires the header `Authorization: Bearer <token>` in each request. [Authentication](/journal-api/http-interface/#authentication) explains the token.
+A journal API with that interface also requires the header `Authorization: Bearer <token>` on every route except `GET /system/version`. [Authentication](/journal-api/http-interface/#authentication) explains the token.
 
 The receiver keeps the entries in memory. If it still runs from the lesson Build a small receiver, stop it with Ctrl+C.
 Start the receiver with `node server.ts` in the folder `poseidat-journal`. After the start, the receiver holds no entries.
@@ -79,7 +79,7 @@ Send the four entries of the trip first, as in the steps 4 and 5 of the lesson B
 | 423 | [E5](/journal-api/requirements/#e5-immutability) | A stored revision of the entry is immutable. |
 | 409 | [E6](/journal-api/requirements/#e6-singleton-entry-types) | The entry is a `vessel-registration` or an `equipment-inventory`, and its `entry_id` differs from the stored entry of that type. |
 
-With the same `entry_id`, a submission never gets the status 409.
+If you keep the `entry_id` and the `entry_type`, a correction never gets the status 409.
 A submission with another `entry_id` is a new entry and not a correction.
 
 If you change the values but not the `revision`, the journal API does not store the correction (rule E3).

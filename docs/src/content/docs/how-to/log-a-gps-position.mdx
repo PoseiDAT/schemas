@@ -18,7 +18,7 @@ The lesson [Record a measurement](/tutorials/record-a-measurement/) explains mea
 The guide works in the folder `poseidat-journal` of the lessons.
 For the submission, it uses the receiver of the lesson [Build a small receiver](/tutorials/build-a-receiver/).
 That receiver has four routes of the [recommended HTTP interface](/journal-api/http-interface/) and no token.
-A journal API with that interface also requires the header `Authorization: Bearer <token>` in each request. [Authentication](/journal-api/http-interface/#authentication) explains the token.
+A journal API with that interface also requires the header `Authorization: Bearer <token>` on every route except `GET /system/version`. [Authentication](/journal-api/http-interface/#authentication) explains the token.
 
 ## What you need
 

@@ -44,7 +44,7 @@ The lesson takes about 15 minutes.
 
    `journal_id` is a fixed identifier in this lesson.
    In real code, make a new identifier for each journal with `randomUUID` from `node:crypto`.
-   A client cannot create a journal through a journal API ([rule J1](/journal-api/requirements/#j1-administrative-provisioning)), and the vessel details come from the `vessel-registration` entry ([rule J3](/journal-api/requirements/#j3-derived-vessel-identity)).
+   A client cannot create a journal through a journal API ([rule J1](/journal-api/requirements/#j1-administrative-provisioning)). A journal API takes the vessel details of a journal from the latest revision of its `vessel-registration` entry ([rule J3](/journal-api/requirements/#j3-derived-vessel-identity)).
 
 3. In the same folder, create the file `validate-journal.ts`:
 
