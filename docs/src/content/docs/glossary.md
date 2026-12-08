@@ -47,7 +47,7 @@ PoseiDAT data uses existing standards and does not invent its own codes.
 | EU marketing standards | The [fish freshness](/reference/enum/fish-freshness/) grades E, A, and B | Council Regulation (EC) No 2406/96 |
 | UN/LOCODE | The convention for the [port code](/reference/core/port/) of 5 letters | [UNECE LOCODE](https://unece.org/trade/uncefact/unlocode) |
 | NMEA 0183 and GNSS | The fix quality, the fix type, and the HDOP of a [position](/reference/core/measurement/position/) | The NMEA 0183 standard |
-| PoseiDAT schemas | The data contract | [github.com/PoseiDAT/schemas](https://github.com/PoseiDAT/schemas), [`@poseidat/schemas`](https://www.npmjs.com/package/@poseidat/schemas), and the [Reference](/reference/) on this site |
+| PoseiDAT schemas | The normative data contract | [github.com/PoseiDAT/schemas](https://github.com/PoseiDAT/schemas), [`@poseidat/schemas`](https://www.npmjs.com/package/@poseidat/schemas), and the [Reference](/reference/) on this site |
 
 ## Related pages
 

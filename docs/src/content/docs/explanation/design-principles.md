@@ -15,10 +15,12 @@ These principles guide the PoseiDAT schemas. They will change as the project con
 - All dates and times must be strings in the RFC 3339 format.
 - All identifiers must be UUIDs of version 4.
 - All schema properties must have a description.
+- If a property has a unit of measurement, the property description must give the unit, for example kg, meters, m/s, or minutes.
 - Unit tests must cover every schema.
 - Do not copy an entity. Refer to it by its identifier.
   For example, a [Device measurement](/reference/entry/device-measurement/) entry refers to its source device by an identifier. It does not hold a copy of the device details.
-- Never remove or archive an identifier that something refers to. This rule keeps the references in the [journal](/reference/core/journal/) valid (referential integrity).
+- Never remove an identifier that something refers to. This rule keeps the references in the [journal](/reference/core/journal/) valid (referential integrity).
+  Archiving removes nothing ([rule E7](/journal-api/requirements/#e7-archiving)), so the references to an archived entry stay valid.
 - A journal is unique to one vessel. A vessel has exactly one journal.
 - A journal is append only: it only grows. A correction is a new revision, and a deletion is archiving.
   The `archived` flag belongs to the storage. It is deliberately not a property of a schema.
@@ -27,7 +29,6 @@ These principles guide the PoseiDAT schemas. They will change as the project con
 
 Follow these where you can:
 
-- If a property has a unit of measurement, give the unit in the property description.
 - Let unit tests cover validation errors.
 
 [Revisions and archiving](/explanation/revisions-and-archiving/) explains what archiving means in a journal.
@@ -36,7 +37,7 @@ Follow these where you can:
 
 The species code of a catch (the `code` of a [fishing catch](/reference/core/fishing-catch/)) is a free text in the schemas.
 The schema gives only the mappings to the ERS dialects.
-We recommend the alpha-3 species codes of the FAO ASFIS list.
+We recommend that you use the alpha-3 species codes of the FAO ASFIS list.
 For example, `SOL` is common sole, `PLE` is European plaice, and `COD` is Atlantic cod.
 With these codes, catch data from different systems and from scientific data sets fits together.
 

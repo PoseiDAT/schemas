@@ -6,6 +6,7 @@ sidebar:
 ---
 
 PoseiDAT is an open data format for fishing vessels. Systems use it to exchange scientific, technical, and economic activity data that comes from the sea.
+The format is a set of JSON Schemas with the MIT license. The schemas are also available as the npm package `@poseidat/schemas`.
 
 ## The demand for data
 
@@ -19,7 +20,8 @@ Many studies already exist. Each study works on a part of the available data. Th
 
 These studies often use the Electronic Recording and Reporting System (ERS) as a source.
 The ERS records, reports, processes, stores, and sends fisheries data: catch, landing, sales, and transshipment.
-The ERS focuses on government use. It does not hold the lower-level operational details.
+The ERS focuses on government use. It records what was caught, where, and with which gear.
+It does not hold the lower-level operational details.
 New data sets also appear, for example sensor data. Sensor data has no place in an ERS.
 
 European fishing vessels already report their catch events to the authorities through ERS e-logbooks.

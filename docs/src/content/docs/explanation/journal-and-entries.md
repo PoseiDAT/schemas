@@ -43,8 +43,11 @@ A newer revision of an entry replaces the older one. [Revisions and archiving](/
 
 Each entry must have:
 
+- the identifier of its journal (`journal_id`)
 - a unique identifier (`entry_id`)
+- its entry type (`entry_type`)
 - a revision identifier (`revision`)
+- the `immutable` flag, which is `false` by default
 - data that is specific to the entry type
 
 We recommend that each entry also has its log time (`entry_datetime`): the date and time of the log record.
@@ -59,7 +62,7 @@ Together, these properties are the envelope of the entry.
 The client supplies every property of the envelope, also `entry_id` and `revision`.
 The journal API stores the entry as the client submitted it, or it rejects the entry ([rule E1](/journal-api/requirements/#e1-submission)).
 
-The client makes `entry_id` and `revision` itself, because a vessel often works without a connection.
+The client makes `entry_id` and `revision` itself, so that a vessel system works without a connection.
 At sea, the vessel system creates entries and needs no server for that.
 When a connection is available, it submits them.
 Sometimes the answer to a submission is lost, and the vessel submits the same revision again.
@@ -153,26 +156,25 @@ A typical trip has these entries:
 4. an arrival
 
 A journal API does not check the order of the entries of a trip.
-The producer of the data keeps the story of the trip consistent.
+The producer of the data is responsible for a consistent story of the trip.
 [Requirements](/journal-api/requirements/#what-is-deliberately-not-specified) lists this among the points that the rules leave out.
 
 ## Measurements
 
 A [device measurement](/reference/entry/device-measurement/) records a physical observation of one device, for example a temperature or a position.
-Device measurements are the largest part of the data in a journal.
+In practice, device measurements are the largest part of the data in a journal.
 Three basics apply to each measurement:
 
 - The `value` is a [measurement value](/reference/core/measurement/measurement-value/).
   It has a `type` from the [measurement types](/reference/enum/measurement-type/) and exactly one payload that matches the type.
 - A measurement is always immutable, because nobody corrects a physical observation afterwards.
   The journal API must reject a `device-measurement` entry with `immutable: false` ([rule E5](/journal-api/requirements/#e5-immutability)).
-- The `device_id` names a device of the [equipment inventory](#equipment-inventory) of the journal.
+- By convention, the `device_id` names a device of the [equipment inventory](#equipment-inventory) of the journal.
   Then each measurement stays traceable to the hardware that made it.
 
-The schema accepts any text in `device_id`.
-We recommend that it always holds the `device_id` of a [device](/reference/core/equipment/device/) in the `equipment-inventory` entry of the journal.
-This follows the principle to refer to an entity by its identifier.
-A `device_id` that names no device is a defect of data quality.
+We recommend that each producer of data follows this convention: the `device_id` of a measurement holds the `device_id` of a [device](/reference/core/equipment/device/) in the `equipment-inventory` entry.
+This convention follows the principle to refer to an entity by its identifier.
+We recommend that the producers and the consumers of the data treat a `device_id` that names no device as a defect of data quality.
 
 A measurement value has one of these payloads:
 
@@ -188,7 +190,7 @@ A measurement value has one of these payloads:
 | [`speedlog`](/reference/core/measurement/speedlog/) | `SPEEDLOG` |
 | [`weather`](/reference/core/measurement/weather/) | `WEATHER` |
 
-The other numeric types are `CURRENT`, `POWER`, `ENERGY_CONSUMPTION`, `HUMIDITY`, `MAGNETISM`, `FORCE`, `ACCELERATION`, and `ANGULAR_VELOCITY`.
+Other numeric types are, for example, `CURRENT`, `POWER`, `ENERGY_CONSUMPTION`, `HUMIDITY`, `MAGNETISM`, `FORCE`, `ACCELERATION`, and `ANGULAR_VELOCITY`.
 
 This entry is a position measurement of a GNSS receiver.
 It is a sample of the [conformance samples](/journal-api/conformance-samples/):

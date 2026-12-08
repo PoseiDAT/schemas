@@ -6,7 +6,6 @@ sidebar:
 ---
 
 PoseiDAT data uses existing standards. It does not invent its own codes.
-A team that knows these standards can read most PoseiDAT data without a new code list.
 This page explains where each standard appears in the data.
 The [Glossary and standards](/glossary/#standards) page has the index of the standards, with a link to each source.
 
@@ -51,13 +50,16 @@ For example, `NLURK` is Urk and `BEANR` is Antwerp.
 ## Species
 
 The species code of a catch is a free text in the schemas.
-We recommend the alpha-3 species codes of the FAO ASFIS list, for example `SOL` for common sole and `PLE` for European plaice.
+We recommend that you use the alpha-3 species codes of the FAO ASFIS list.
+For example, `SOL` is common sole and `PLE` is European plaice.
 [Design principles](/explanation/design-principles/#species-codes) explains why.
 
 ## Positions
 
-A [position](/reference/core/measurement/position/) carries the quality data that a marine GNSS receiver reports in the NMEA format.
-This data is the fix quality, the fix type, the number of satellites, and the HDOP (horizontal dilution of precision).
+A [position](/reference/core/measurement/position/) carries the quality data that a marine GNSS receiver reports.
+This data is the fix quality, the fix type, the number of satellites, and the HDOP.
+The HDOP gives the relative accuracy of the horizontal position.
+The NMEA 0183 standard gives the meaning of the fix quality, the fix type, and the HDOP.
 The [GNSS fix quality](/reference/enum/gnss-fix-quality/) and [GNSS fix type](/reference/enum/gnss-fix-type/) reference pages list the codes.
 
 ## Identifiers and times
