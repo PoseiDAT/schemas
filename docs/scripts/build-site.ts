@@ -69,7 +69,6 @@ export function parseArgs(argv: string[]): BuildArgs {
 const docsDir = resolve(import.meta.dirname, '..');
 const repoDir = resolve(docsDir, '..');
 const siteDir = join(docsDir, 'site');
-const distDir = join(docsDir, 'dist');
 
 function run(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv = process.env): string {
   return execFileSync(command, args, { cwd, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
