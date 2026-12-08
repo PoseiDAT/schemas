@@ -1,5 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { parseArgs, parseReleaseTag, prefixBase } from './build-site.ts';
 
 test('prefixBase moves root-absolute links under the base', () => {
@@ -52,4 +56,17 @@ test('parseArgs rejects wrong input', () => {
     ['next', '--out'],
     ['preview', 'extra'],
   ]) assert.throws(() => parseArgs(argv), Error, argv.join(' '));
+});
+
+test('the script started through a symbolic link runs its main flow', () => {
+  const base = mkdtempSync(join(tmpdir(), 'build-site-link-'));
+  try {
+    const link = join(base, 'build-site.ts');
+    symlinkSync(join(import.meta.dirname, 'build-site.ts'), link);
+    const run = spawnSync(process.execPath, [link], { encoding: 'utf8', env: { ...process.env, GITHUB_OUTPUT: '' } });
+    assert.equal(run.status, 1);
+    assert.match(run.stderr, /Usage/);
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
 });

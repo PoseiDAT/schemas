@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
@@ -446,4 +447,17 @@ test('publishMessage names the target and the source', () => {
     publishMessage(parsePublishArgs(['release', '--version', '0.2.1', '--from', 'a', '--pages', 'b', '--push', '--source', 'v0.2.1'])),
     'publish 0.2.1 from v0.2.1',
   );
+});
+
+test('the script started through a symbolic link runs its main flow', () => {
+  const base = mkdtempSync(join(tmpdir(), 'publish-site-link-'));
+  try {
+    const link = join(base, 'publish-site.ts');
+    symlinkSync(join(import.meta.dirname, 'publish-site.ts'), link);
+    const run = spawnSync(process.execPath, [link], { encoding: 'utf8', env: { ...process.env, GITHUB_OUTPUT: '' } });
+    assert.equal(run.status, 1);
+    assert.match(run.stderr, /Usage/);
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
 });

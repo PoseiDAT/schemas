@@ -1,5 +1,5 @@
 import {
-  appendFileSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync,
+  appendFileSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync,
 } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { commitAndPush } from './publish-git.ts';
@@ -229,7 +229,8 @@ function main(): void {
   if (outputFile !== undefined && outputFile !== '') appendFileSync(outputFile, `${line}\n`);
 }
 
-if (process.argv[1] !== undefined && resolve(process.argv[1]) === import.meta.filename) {
+// realpathSync: Node runs a script that is started through a symbolic link from its real path.
+if (process.argv[1] !== undefined && realpathSync(process.argv[1]) === import.meta.filename) {
   try {
     main();
   } catch (error) {
