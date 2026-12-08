@@ -33,6 +33,16 @@ export default defineConfig({
           label: 'Reference',
           items: [
             { label: 'Overview', slug: 'reference' },
+            {
+              label: 'Journal API',
+              items: [
+                { label: 'Overview', slug: 'journal-api' },
+                { label: 'Requirements', slug: 'journal-api/requirements' },
+                { label: 'Recommended capabilities', slug: 'journal-api/recommended-capabilities' },
+                { label: 'Recommended HTTP interface', slug: 'journal-api/http-interface' },
+                { label: 'Conformance samples', slug: 'journal-api/conformance-samples' },
+              ],
+            },
             { label: 'Entries', items: [{ autogenerate: { directory: 'reference/entry' } }] },
             { label: 'Core', collapsed: true, items: [{ autogenerate: { directory: 'reference/core' } }] },
             { label: 'Enums', collapsed: true, items: [{ autogenerate: { directory: 'reference/enum' } }] },
