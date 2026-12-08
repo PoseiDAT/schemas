@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
-import { isReservedName, parseVersion, publishNext, publishRelease, readVersions } from './publish-site.ts';
+import { isReservedName, parsePublishArgs, parseVersion, publishNext, publishRelease, readVersions } from './publish-site.ts';
 
 function put(dir: string, files: Record<string, string>): void {
   for (const [name, content] of Object.entries(files)) {
@@ -283,4 +283,37 @@ test('a damaged versions.json stops both publications and stays as it is', () =>
     assert.throws(() => publishRelease(fromDir, pagesDir, '0.1.0'), /versions\.json/);
     assert.deepEqual(tree(pagesDir), before);
   });
+});
+
+test('parsePublishArgs reads the next form', () => {
+  assert.deepEqual(parsePublishArgs(['next', '--from', 'a', '--pages', 'b']), { target: 'next', from: 'a', pages: 'b', push: false });
+  assert.deepEqual(
+    parsePublishArgs(['next', '--from', 'a', '--pages', 'b', '--push', '--source', 'abc123']),
+    { target: 'next', from: 'a', pages: 'b', push: true, source: 'abc123' },
+  );
+});
+
+test('parsePublishArgs reads the release form', () => {
+  assert.deepEqual(
+    parsePublishArgs(['release', '--version', '0.2.1', '--from', 'a', '--pages', 'b']),
+    { target: 'release', version: '0.2.1', from: 'a', pages: 'b', push: false },
+  );
+  assert.deepEqual(
+    parsePublishArgs(['release', '--pages', 'b', '--from', 'a', '--version', '0.2.1', '--push', '--source', 'v0.2.1']),
+    { target: 'release', version: '0.2.1', from: 'a', pages: 'b', push: true, source: 'v0.2.1' },
+  );
+});
+
+test('parsePublishArgs rejects wrong input', () => {
+  assert.throws(() => parsePublishArgs([]), /Usage/);
+  assert.throws(() => parsePublishArgs(['other', '--from', 'a', '--pages', 'b']), /Unknown target/);
+  assert.throws(() => parsePublishArgs(['next', '--from', 'a', '--pages', 'b', '--bogus']), /Unknown argument/);
+  assert.throws(() => parsePublishArgs(['next', '--from', 'a', '--pages']), /--pages needs a value/);
+  assert.throws(() => parsePublishArgs(['next', '--pages', 'b']), /--from is required/);
+  assert.throws(() => parsePublishArgs(['next', '--from', 'a']), /--pages is required/);
+  assert.throws(() => parsePublishArgs(['release', '--from', 'a', '--pages', 'b']), /--version is required/);
+  assert.throws(() => parsePublishArgs(['release', '--version', 'v0.2.1', '--from', 'a', '--pages', 'b']), /Not a version/);
+  assert.throws(() => parsePublishArgs(['next', '--version', '0.2.1', '--from', 'a', '--pages', 'b']), /only for release/);
+  assert.throws(() => parsePublishArgs(['next', '--from', 'a', '--pages', 'b', '--push']), /--source is required/);
+  assert.throws(() => parsePublishArgs(['next', '--from', 'a', '--pages', 'b', '--source', 'x']), /only with --push/);
 });

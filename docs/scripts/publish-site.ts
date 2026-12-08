@@ -1,5 +1,6 @@
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { commitAndPush } from './publish-git.ts';
 
 export interface LineEntry { line: string; version: string; path: string }
 export interface VersionsFile { latest: string | null; lines: LineEntry[]; next?: { path: string } }
@@ -122,4 +123,87 @@ export function publishRelease(fromDir: string, pagesDir: string, version: strin
   }
   writeMeta(pagesDir, versions);
   return { root };
+}
+
+// ---- command line ----
+
+export type PublishArgs =
+  | { target: 'next'; from: string; pages: string; push: boolean; source?: string }
+  | { target: 'release'; version: string; from: string; pages: string; push: boolean; source?: string };
+
+const USAGE =
+  'Usage: node scripts/publish-site.ts next --from <dir> --pages <dir> [--push --source <text>]\n' +
+  '       node scripts/publish-site.ts release --version <x.y.z> --from <dir> --pages <dir> [--push --source <text>]';
+
+/** Checks every argument and throws before any file or git operation. */
+export function parsePublishArgs(argv: string[]): PublishArgs {
+  const [target, ...rest] = argv;
+  if (target === undefined) throw new Error(USAGE);
+  if (target !== 'next' && target !== 'release') throw new Error(`Unknown target: ${target}. ${USAGE}`);
+
+  const values: Record<string, string> = {};
+  let push = false;
+  for (let i = 0; i < rest.length; i++) {
+    const flag = rest[i];
+    if (flag === '--push') {
+      push = true;
+    } else if (flag === '--from' || flag === '--pages' || flag === '--version' || flag === '--source') {
+      const value = rest[++i];
+      if (value === undefined || value === '' || value.startsWith('--')) throw new Error(`${flag} needs a value. ${USAGE}`);
+      values[flag] = value;
+    } else {
+      throw new Error(`Unknown argument: ${flag}. ${USAGE}`);
+    }
+  }
+
+  const from = values['--from'];
+  const pages = values['--pages'];
+  if (from === undefined) throw new Error(`--from is required. ${USAGE}`);
+  if (pages === undefined) throw new Error(`--pages is required. ${USAGE}`);
+  const source = values['--source'];
+  if (push && source === undefined) throw new Error(`--source is required with --push. ${USAGE}`);
+  if (!push && source !== undefined) throw new Error(`--source is allowed only with --push. ${USAGE}`);
+  const common = push ? { from, pages, push, source } : { from, pages, push };
+
+  if (target === 'next') {
+    if (values['--version'] !== undefined) throw new Error(`--version is only for release. ${USAGE}`);
+    return { target, ...common };
+  }
+  const version = values['--version'];
+  if (version === undefined) throw new Error(`--version is required for release. ${USAGE}`);
+  parseVersion(version);
+  return { target, version, ...common };
+}
+
+function main(): void {
+  const args = parsePublishArgs(process.argv.slice(2));
+  const from = resolve(args.from);
+  const pages = resolve(args.pages);
+  const apply = (): void => {
+    if (args.target === 'next') publishNext(from, pages);
+    else publishRelease(from, pages, args.version);
+  };
+
+  let result: 'pushed' | 'unchanged' | 'written';
+  if (args.push) {
+    const what = args.target === 'next' ? 'next' : args.version;
+    result = commitAndPush({ pagesDir: pages, branch: 'gh-pages', message: `publish ${what} from ${args.source}`, apply });
+  } else {
+    apply();
+    result = 'written';
+  }
+
+  const line = `result=${result}`;
+  console.log(line);
+  const outputFile = process.env.GITHUB_OUTPUT;
+  if (outputFile !== undefined && outputFile !== '') appendFileSync(outputFile, `${line}\n`);
+}
+
+if (process.argv[1] !== undefined && resolve(process.argv[1]) === import.meta.filename) {
+  try {
+    main();
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    process.exit(1);
+  }
 }
