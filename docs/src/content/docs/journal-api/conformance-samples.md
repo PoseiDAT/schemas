@@ -46,7 +46,6 @@ Each document validates against the [Journal](/reference/core/journal/) schema.
 ## The trip narrative
 
 The folder `trip/` holds one complete trip of the fictional vessel Nautilus, in the journal `b7e2d1f0-3c4a-4b5d-8e6f-7a8b9c0d1e2f`.
-Submit the files in file order.
 
 | Number | File | What it tells |
 | --- | --- | --- |

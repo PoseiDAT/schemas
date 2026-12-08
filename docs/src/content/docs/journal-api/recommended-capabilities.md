@@ -58,7 +58,7 @@ Write restrictions reject submissions and archive operations for entry types out
 
 The implementer chooses the authentication technology, for example tokens, mTLS, or API keys.
 With any mechanism, it must be possible to deactivate a client.
-The deactivation ends all access of the client, and it does not delete the history of its grants.
+The deactivation must end all access of the client, and it must not delete the history of its grants.
 
 ## Access control and the required rules
 

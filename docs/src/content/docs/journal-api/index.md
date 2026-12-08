@@ -7,7 +7,8 @@ sidebar:
 
 A journal API is a service that stores and serves PoseiDAT journals.
 These pages are for teams that build their own journal API.
-A team needs no access to the source code of another journal API, and the pages make no assumption about its technology stack.
+A team needs no access to the source code of another journal API.
+The pages make no assumption about the technology stack of the team.
 The PoseiDAT schemas are the data contract. These pages give the behavior around them.
 The pages deliberately do not prescribe a transport, a framework, a storage technology, or an authentication technology.
 

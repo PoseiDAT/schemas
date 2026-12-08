@@ -11,7 +11,7 @@ They define operations and rules. They do not define routes, verbs, status codes
 Each rule has an identifier: J for journals, E for the lifecycle of an entry, and V for validation.
 The [conformance samples](/journal-api/conformance-samples/) refer to these identifiers.
 
-A rule with "must" is a requirement. A recommendation starts with "We recommend that".
+A rule with "must" is a requirement. A strong recommendation starts with "We recommend that".
 In these rules, "reject" means two things: the operation has no effect on the stored data, and the caller gets an error that identifies the violated rule.
 
 ## Journals
@@ -46,7 +46,7 @@ One write operation accepts an entry of any entry type that the journal API impl
 The client supplies the full entry document.
 The document includes `entry_id`, a UUID of version 4, and `revision`, a time in UTC in the RFC 3339 format.
 The journal API must not silently change a submitted value.
-It stores an entry as submitted, or it rejects the entry.
+It must store an entry as submitted, or it must reject the entry.
 
 ### E2. Append-only correction
 
@@ -59,7 +59,7 @@ The full revision history of an entry must also be retrievable.
 ### E3. Duplicate revision
 
 The journal API must reject a submission with an `entry_id` and `revision` pair that already exists.
-This applies to a submission with the same payload and to a submission with a different payload.
+The journal API must reject it with the same payload and with a different payload.
 
 ### E4. No back-dating
 
@@ -95,15 +95,15 @@ The journal API must reject the archiving of an entry that is already archived.
 ### V1. Schema validation
 
 Each submitted entry must validate against the [published PoseiDAT JSON Schema](/reference/) (draft-07) for its `entry_type`.
-The journal API applies this validation before any lifecycle rule.
+The journal API must apply this validation before any lifecycle rule.
 The journal API must reject a submission with an unknown `entry_type`.
 Any validator technology is acceptable, as long as the outcome matches validation against the published schemas.
 
 ### V2. Structured validation errors
 
 A schema-validation rejection must report enough structured detail for the caller to find each offending field.
-At minimum, the detail gives the path of the field and the violated constraint.
-A generic failure message alone is not enough.
+At minimum, the detail must give the path of the field and the violated constraint.
+The rejection must not report only a generic failure message.
 
 ### V3. Distinguishable failures
 
@@ -128,8 +128,8 @@ A journal API conforms without it.
   The producer of the data is responsible for a consistent trip narrative.
 - Regulatory reporting: the submission of data to the authorities (ERS) is outside the journal API.
 - Leniency: the journal API must not convert a submitted value, and it must not fill in a default value.
-  If a client leaves out an optional field such as `entry_datetime`, the journal API stores the entry without that field.
-  If a submitted value violates a rule, the journal API rejects the submission. It does not repair the value.
+  If a client leaves out an optional field such as `entry_datetime`, the journal API must store the entry without that field.
+  If a submitted value violates a rule, the journal API must reject the submission. It must not repair the value.
 
 ## Related pages
 
