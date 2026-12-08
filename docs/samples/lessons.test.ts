@@ -580,9 +580,12 @@ test('store: refuses a revision time that it cannot read', () => {
   assert.equal(store.latest('a')?.revision, '2021-03-08T15:00:00Z');
 
   // A time with Z, with an offset, and with fractions of a second is readable.
-  for (const [entryId, revision] of [['b', '2021-03-08T10:00:00Z'], ['c', '2021-03-08T12:00:00+02:00'], ['d', '2021-03-08T10:00:00.5-01:30']]) {
+  // RFC 3339 also permits a lowercase z, and Date.parse reads it.
+  for (const [entryId, revision] of [['b', '2021-03-08T10:00:00Z'], ['c', '2021-03-08T12:00:00+02:00'], ['d', '2021-03-08T10:00:00.5-01:30'], ['e', '2021-03-08T10:00:00z']]) {
     assert.deepEqual(store.add(storeEntry(entryId ?? '', revision ?? '', false)), { stored: true }, revision);
   }
+  // A lowercase z names the same instant as Z (rule E3).
+  assert.deepEqual(store.add(storeEntry('e', '2021-03-08T10:00:00Z', false)), { stored: false, rule: 'E3' });
 });
 
 test('store: refuses an entry_id that is stored in another journal, before the rules E3 to E6', () => {
@@ -1239,6 +1242,36 @@ test('how-to: log a GPS position: a new measurement needs a new entry_id, and im
   assertRefused(await sendChanged(receiver, 'measurements/position.json', mutable), 423, 'E5');
 });
 
+test('how-to: log a GPS position: validate-position.ts prints that the position is valid', (t) => {
+  const folder = makeReaderFolder();
+  t.after(() => folder.dispose());
+  putReaderFiles(folder, lessonFiles, ['measurements/position.json', 'validate-position.ts']);
+
+  const result = folder.run('validate-position.ts');
+  // The file finds the position also from another working directory.
+  const elsewhere = folder.run('validate-position.ts', { cwd: tmpdir() });
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, 'The measurement is valid.\n');
+  assert.equal(elsewhere.stdout, result.stdout, elsewhere.stderr);
+  matchOutput(result.stdout, guideOutput('log-a-gps-position', 'valid.txt'));
+});
+
+test('how-to: log a GPS position: the ts code block of step 3 runs', (t) => {
+  const folder = makeReaderFolder();
+  t.after(() => folder.dispose());
+  const blocks = tsBlocks(readPage('how-to/log-a-gps-position.mdx'));
+  assert.equal(blocks.length, 1, 'The guide has another number of ts code blocks.');
+  folder.write('step-3.ts', `${blocks[0]}\nconsole.log(entryId, now);\n`);
+
+  const result = folder.run('step-3.ts');
+
+  assert.equal(result.status, 0, result.stderr);
+  const [entryId = '', now = ''] = result.stdout.trim().split(' ');
+  assert.match(entryId, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  assert.match(now, /Z$/);
+});
+
 test('how-to: the field table of the position guide agrees with the Position schema', () => {
   const schemaPath = resolve(import.meta.dirname, '..', '..', 'src', 'schema', 'core', 'measurement', 'position.json');
   const schema = JSON.parse(readFileSync(schemaPath, 'utf8')) as { properties: Record<string, unknown>; required: string[] };
@@ -1342,7 +1375,6 @@ test('how-to: remove an entry: an unknown entry answers 404, and archiving cover
 // The guides with code blocks in the page: the code blocks, joined in page order, make one file.
 // The third value names the files of the lessons that the code reads.
 const guidesWithCode: [string, string, string[]][] = [
-  ['how-to/log-a-gps-position.mdx', 'The measurement is valid.\n', ['measurements/position.json']],
   ['how-to/create-a-journal.mdx', 'The journal is valid.\n', []],
   ['how-to/validate-an-entry.mdx', 'The entry is valid.\n', []],
 ];

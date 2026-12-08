@@ -5,7 +5,7 @@ import type { ReaderFolder } from './harness.ts';
 // Each value is the file in docs/ that the page imports with ?raw.
 // The folder builders of the tests and the page test both use these tables.
 
-/** The reader's folder of the five lessons, complete after lesson 5. */
+/** The reader's folder of the five lessons, complete after lesson 5, and the file of the guide "Log a GPS position". */
 export const lessonFiles: Readonly<Record<string, string>> = {
   // Lesson 1
   'journal.json': 'examples/core/journal/minimal.json',
@@ -30,6 +30,8 @@ export const lessonFiles: Readonly<Record<string, string>> = {
   'store.ts': 'samples/build-a-receiver/store.ts',
   'server.ts': 'samples/build-a-receiver/server.ts',
   'refused/arrival-without-port.json': 'samples/build-a-receiver/arrival-without-port.json',
+  // The guide "Log a GPS position" works in the same folder.
+  'validate-position.ts': 'samples/log-a-gps-position/validate-position.ts',
 };
 
 /** The reader's folder of the guide "Map your own vessel data to a journal". */

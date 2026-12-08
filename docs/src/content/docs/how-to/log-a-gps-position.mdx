@@ -7,6 +7,8 @@ sidebar:
 
 import { Code, Steps } from '@astrojs/starlight/components';
 import position from '../../../../examples/entry/device-measurement/position.json?raw';
+import validatePosition from '../../../../samples/log-a-gps-position/validate-position.ts?raw';
+import validOutput from '../../../../samples/log-a-gps-position/output/valid.txt?raw';
 import storedOutput from '../../../../samples/log-a-gps-position/output/stored.txt?raw';
 import againOutput from '../../../../samples/log-a-gps-position/output/again.txt?raw';
 
@@ -14,7 +16,17 @@ This guide shows how to log one GPS position as a [device measurement](/referenc
 The lesson [Record a measurement](/tutorials/record-a-measurement/) explains measurements step by step.
 
 The guide works in the folder `poseidat-journal` of the lessons.
-For the submission, it uses the receiver of the lesson [Build a small receiver](/tutorials/build-a-receiver/). That receiver follows the [recommended HTTP interface](/journal-api/http-interface/).
+For the submission, it uses the receiver of the lesson [Build a small receiver](/tutorials/build-a-receiver/).
+That receiver has four routes of the [recommended HTTP interface](/journal-api/http-interface/) and no token.
+A journal API with that interface also requires the header `Authorization: Bearer <token>` in each request. [Authentication](/journal-api/http-interface/#authentication) explains the token.
+
+## What you need
+
+- Node.js 24 or later.
+- A project with the package `@poseidat/schemas`, for example the folder `poseidat-journal` of the lessons. The lesson [Your first journal](/tutorials/first-journal/) installs the package.
+- A journal API to send the entry to: the receiver of the lesson [Build a small receiver](/tutorials/build-a-receiver/), or your own journal API.
+
+## Steps
 
 <Steps>
 
@@ -24,7 +36,9 @@ For the submission, it uses the receiver of the lesson [Build a small receiver](
 
    A position measurement has the `entry_type` `device-measurement`.
    Its `value` has the `type` `POSITION` and exactly one payload: `position`.
-   The `journal_id` names a journal that the journal API holds. Here, it is the journal of the lessons.
+   The `journal_id` must name a journal that the operator of the journal API created.
+   A client cannot create a journal through the API ([rule J1](/journal-api/requirements/#j1-administrative-provisioning)).
+   Here, it is the journal of the lessons. The lesson receiver reads that journal from its folder `journals`.
 
 2. Fill in the `position` payload. Only `latitude` and `longitude` are required:
 
@@ -62,24 +76,19 @@ For the submission, it uses the receiver of the lesson [Build a small receiver](
    const now = new Date().toISOString();
    ```
 
-4. Validate the entry with the class `DeviceMeasurementEntry`:
+4. Validate the entry with the class `DeviceMeasurementEntry`. In the folder `poseidat-journal`, create the file `validate-position.ts`:
 
-   ```ts
-   import { readFileSync } from 'node:fs';
-   import { DeviceMeasurementEntry } from '@poseidat/schemas';
-   import type { IEntryDeviceMeasurement } from '@poseidat/schemas';
+   <Code code={validatePosition} lang="ts" title="validate-position.ts" />
 
-   const data = JSON.parse(readFileSync('measurements/position.json', 'utf8')) as IEntryDeviceMeasurement;
-   const errors = new DeviceMeasurementEntry(data).validate();
+   Run the file:
 
-   if (errors.length > 0) {
-     for (const error of errors) {
-       console.log(error.message, error.params);
-     }
-   } else {
-     console.log('The measurement is valid.');
-   }
+   ```bash
+   node validate-position.ts
    ```
+
+   `validate()` returns an empty array, so the file prints one line:
+
+   <Code code={validOutput} lang="text" />
 
    An empty array means that the entry is valid for its schema.
    [Validate an entry](/how-to/validate-an-entry/) explains the errors.

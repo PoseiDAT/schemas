@@ -4,7 +4,7 @@
 // The rules of the journal API that this store applies.
 export type Rule = 'E3' | 'E4' | 'E5' | 'E6';
 
-// The result of add: stored, refused by a rule, or refused by a choice of this program.
+// The result of add: stored, refused by a rule, or refused with a reason and no rule.
 export type AddResult =
   | { stored: true }
   | { stored: false; rule: Rule }
@@ -53,10 +53,10 @@ export class EntryStore {
     };
     if (typeof entry.entry_datetime === 'string') item.entry_datetime = entry.entry_datetime;
 
-    // A limit of this program, not a rule: the revision time must be readable.
-    // The time must end in Z or in an offset such as +02:00. Date.parse reads a time
-    // without an offset in the time zone of the computer, and it cannot read 2021-03-08T17:00:00+02.
-    const offset = /(Z|[+-]\d{2}:\d{2})$/.test(item.revision);
+    // The revision is an RFC 3339 time in UTC. Such a time has an offset: Z, z, or an offset such as +02:00.
+    // This store refuses a revision text that it cannot read as such a time.
+    // Date.parse reads a time without an offset in the time zone of the computer, and it cannot read 2021-03-08T17:00:00+02.
+    const offset = /([Zz]|[+-]\d{2}:\d{2})$/.test(item.revision);
     if (!offset || Number.isNaN(time(item))) return { stored: false, rule: null, reason: 'unreadable-revision' };
 
     // Each stored revision of this entry, also of an archived entry.
