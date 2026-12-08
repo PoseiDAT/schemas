@@ -36,17 +36,22 @@
 # master replaces an older one. A cancelled run leaves gh-pages whole, because
 # a push lands completely or not at all. A release run is never cancelled. If
 # two runs push at the same time, the publish script fetches gh-pages again,
-# applies its publication again and pushes again, with up to five tries.
+# applies its publication again and pushes again, with up to five tries. A
+# re-run of an older `next` run publishes nothing when master has moved on,
+# because the run of the newer master publishes /next/.
 #
 # The build job runs npm ci and so the install scripts of dependencies. It has
 # only read permission and keeps no token in the git config. The publish job
 # has write permission, so it installs nothing: the publish scripts import only
 # Node built-in modules. The site artifact is data. No step runs a file from it.
 #
-# After a push, the publish job asks GitHub for a Pages build. The GitHub
-# documentation says that a push with the workflow token starts no Pages build.
-# The request makes the deployment independent of that question, and a second
-# build of the same commit does no harm.
+# After each publication, the publish job asks GitHub for a Pages build. The
+# GitHub documentation says that a push with the workflow token starts no Pages
+# build. The request makes the deployment independent of that question. The
+# request also runs after a publication that changed no file. Otherwise a
+# missed request is never repeated: a failed request, a run that was cancelled
+# after its push, or a push that landed but reported a failure. A second build
+# of the same commit does no harm.
 #
 # The branch gh-pages must exist before the first run, because the publish job
 # checks it out. The Pages source is "Deploy from a branch", branch gh-pages,
@@ -90,8 +95,6 @@ jobs:
     permissions:
       contents: read
     outputs:
-      # The version of a release, for example 0.2.1. Empty for `next`.
-      version: ${{ steps.build.outputs.version }}
       # The source for the commit message on gh-pages: the first seven
       # characters of the built master commit, or the release tag.
       source: ${{ steps.build.outputs.source }}
@@ -119,8 +122,10 @@ jobs:
 
       # `next` builds master into site/next/. A release tag builds the tag two
       # times, into site/root/ and site/line/. The script rejects a target that
-      # is not a release tag such as v0.2.1, and it writes the output `version`.
-      # It also installs the dependencies of the tag in its worktree. The plain
+      # is not a release tag such as v0.2.1. It also installs the dependencies
+      # of the tag in its worktree. The source of `next` is exactly seven
+      # characters, because the publish job compares it with the head of
+      # master. `git rev-parse --short` can give more characters. The plain
       # assignment lets `bash -e` stop on a failed git command, which a command
       # substitution inside the echo argument would not do.
       - id: build
@@ -128,7 +133,8 @@ jobs:
         run: |
           if [ "$TARGET" = next ]; then
             node scripts/build-site.ts next --out "$RUNNER_TEMP/site"
-            source="$(git rev-parse --short=7 HEAD)"
+            sha="$(git rev-parse HEAD)"
+            source="${sha:0:7}"
           else
             node scripts/build-site.ts release --ref "$TARGET" --out "$RUNNER_TEMP/site"
             source="$TARGET"
@@ -140,7 +146,6 @@ jobs:
           name: site
           path: ${{ runner.temp }}/site
           retention-days: 7
-          include-hidden-files: true
 
   publish:
     needs: build
@@ -175,23 +180,42 @@ jobs:
           name: site
           path: ${{ runner.temp }}/site
 
-      # Fetches gh-pages, applies the publication, commits as
-      # github-actions[bot] and pushes, with up to five tries. It writes the
-      # output `result`: `pushed`, or `unchanged` when no file changed.
+      # The publish script fetches gh-pages, applies the publication, commits
+      # as github-actions[bot] and pushes, with up to five tries. It writes the
+      # output `result`: `pushed`, or `unchanged` when no file changed. If the
+      # script writes no result, it did not publish, and the step fails.
+      #
+      # For `next`, the step first compares the built commit with the head of
+      # master in source/. They differ when this run is a re-run of an older
+      # run. Then the step publishes nothing and succeeds, because the run of
+      # the newer master publishes /next/. A re-run would otherwise put an
+      # older build over a newer /next/.
+      #
+      # A release takes its version from the tag: v0.2.1 gives 0.2.1. The
+      # publish script rejects any other version text.
       - id: publish
         env:
-          VERSION: ${{ needs.build.outputs.version }}
           SOURCE: ${{ needs.build.outputs.source }}
         run: |
           if [ "$TARGET" = next ]; then
+            head="$(git -C source rev-parse HEAD)"
+            if [ "${head:0:7}" != "$SOURCE" ]; then
+              echo "::notice::master is now at ${head:0:7}, newer than the build of $SOURCE. The run of that master publishes /next/, so this run publishes nothing."
+              exit 0
+            fi
             node source/docs/scripts/publish-site.ts next \
               --from "$RUNNER_TEMP/site" --pages pages --push --source "$SOURCE"
           else
-            node source/docs/scripts/publish-site.ts release --version "$VERSION" \
+            node source/docs/scripts/publish-site.ts release --version "${TARGET#v}" \
               --from "$RUNNER_TEMP/site" --pages pages --push --source "$SOURCE"
           fi
+          if ! grep -qxE 'result=(pushed|unchanged)' "$GITHUB_OUTPUT"; then
+            echo "::error::The publish script wrote no result= line to GITHUB_OUTPUT, so it did not publish."
+            exit 1
+          fi
 
-      - if: steps.publish.outputs.result == 'pushed'
-        env:
+      # Runs after every successful publish step, also an unchanged one. See
+      # the header of this file.
+      - env:
           GH_TOKEN: ${{ github.token }}
         run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
