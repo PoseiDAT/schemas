@@ -44,7 +44,9 @@ The original entry always stays part of the journal.
 The journal is append only, so it does not support the removal of an entry.
 Instead, journal server implementations have an `archived` flag. The flag marks an entry as obsolete.
 The delete operation of a journal API archives: it marks all revisions of the entry as archived, and it removes nothing ([rule E7](/journal-api/requirements/#e7-archiving)).
-By default, reads and listings leave out archived entries. A caller can explicitly ask for them.
+By default, reads and listings leave out archived entries.
+A caller can explicitly ask that listings and revision histories include archived entries.
+A read of one archived entry does not give the entry. Its answer differs from the answer for an entry that never existed.
 The journal API rejects the archiving of an entry that is already archived.
 
 The `archived` flag is not a property in the entry schema.

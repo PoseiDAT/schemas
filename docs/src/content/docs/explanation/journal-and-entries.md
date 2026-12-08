@@ -16,6 +16,7 @@ A journal holds this information:
 - events (one or more)
 
 In the schemas, the [Journal](/reference/core/journal/) object holds only the journal identifier (`journal_id`) and the [Vessel](/reference/core/vessel/) details.
+A client cannot create a journal through a journal API ([rule J1](/journal-api/requirements/#j1-administrative-provisioning)), and the vessel details come from the `vessel-registration` entry ([rule J3](/journal-api/requirements/#j3-derived-vessel-identity)).
 The other information is in [entries](/reference/core/base-entry/).
 Each entry names its journal in its own `journal_id` property.
 The journal document does not contain the entries.
@@ -39,7 +40,8 @@ The entry itself is a collection of events at that moment in time.
 An entry is a time-based log record in the journal.
 Each entry has one entry type, for example a departure, an arrival, a fishing activity, or a sensor measurement.
 Nobody changes an entry in place.
-A newer revision of an entry replaces the older one. [Revisions and archiving](/explanation/revisions-and-archiving/) explains how.
+A correction is a new revision of the entry. A read of the entry gives the newest revision, and the journal keeps every revision.
+[Revisions and archiving](/explanation/revisions-and-archiving/) explains how.
 
 Each entry must have:
 
@@ -174,6 +176,7 @@ Three basics apply to each measurement:
 
 We recommend that each producer of data follows this convention: the `device_id` of a measurement holds the `device_id` of a [device](/reference/core/equipment/device/) in the `equipment-inventory` entry.
 This convention follows the principle to refer to an entity by its identifier.
+Schema validation does not enforce this relation.
 We recommend that the producers and the consumers of the data treat a `device_id` that names no device as a defect of data quality.
 
 A measurement value has one of these payloads:

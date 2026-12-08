@@ -45,6 +45,7 @@ A journal is the record of one vessel.
    ```
 
    The journal identifier is a UUID version 4. The example uses a fixed value.
+   A client cannot create a journal through a journal API ([rule J1](/journal-api/requirements/#j1-administrative-provisioning)), and the vessel details come from the `vessel-registration` entry ([rule J3](/journal-api/requirements/#j3-derived-vessel-identity)).
    In your code, make a new identifier for each journal, for example with `randomUUID` from `node:crypto`. This is a Node.js module, so you install nothing:
 
    ```ts

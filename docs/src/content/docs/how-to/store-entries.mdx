@@ -38,8 +38,8 @@ This store follows the rules for entries. The points below name the rules.
    This store refuses a revision that is older than the newest stored revision of the entry ([rule E4](/journal-api/requirements/#e4-no-back-dating)).
    After any stored revision of an entry is immutable, this store refuses each new revision of that entry ([rule E5](/journal-api/requirements/#e5-immutability)).
    It also refuses a `device-measurement` with `immutable` set to `false`, because a measurement is always immutable.
-   A revision time must end in `Z` or in an offset such as `+02:00`. If not, this store refuses it with the reason `unreadable-revision` and no rule.
-   `Date.parse` reads a time without an offset in the time zone of the computer. This refusal is a limit of this program and not a rule.
+   The revision is an RFC 3339 time in UTC, and such a time has an offset, such as `Z` or `+02:00`.
+   This store refuses a revision text that it cannot read as such a time, with the reason `unreadable-revision` and no rule.
    `add` checks the revision time first, then the journal of the `entry_id`. Then it checks the rules in the order E3, E5, E4, E6.
    A refusal by a rule names the rule. E3 comes first, so a second upload of a stored entry always counts as a duplicate. The rules do not fix this order.
 

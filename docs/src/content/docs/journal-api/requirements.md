@@ -59,7 +59,7 @@ The full revision history of an entry must also be retrievable.
 ### E3. Duplicate revision
 
 The journal API must reject a submission with an `entry_id` and `revision` pair that already exists.
-The journal API must reject it with the same payload and with a different payload.
+The journal API must reject it, whether the payload is the same or different.
 
 ### E4. No back-dating
 

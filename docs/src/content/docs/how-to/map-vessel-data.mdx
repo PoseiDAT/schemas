@@ -56,10 +56,10 @@ It differs from the [Vessel](/reference/core/vessel/) schema in five ways. The n
    const journalId = randomUUID();
    ```
 
-   Do not make a new identifier each time you send the journal. A new identifier makes a new journal.
+   Do not make a new identifier each time that you give the journal document to the operator of the journal API. A new identifier makes a new journal.
    The sample uses the fixed identifier of the other guides, so that its output stays the same.
 
-5. Validate the journal before you send it.
+5. Validate the journal before you give the journal document to the operator of the journal API.
    Create this file next to `vessel-record.json`. It holds the mapping, the function `toJournal`, and the validation:
 
    <Code code={toJournal} lang="ts" title="to-journal.ts" />
@@ -76,7 +76,10 @@ It differs from the [Vessel](/reference/core/vessel/) schema in five ways. The n
 </Steps>
 
 If `validate()` returns errors, fix the mapping or the data and run it again.
-Send a journal only when the list of errors is empty.
+If the list of errors is empty, give the journal document to the operator of the journal API.
+
+A client cannot create a journal through a journal API ([rule J1](/journal-api/requirements/#j1-administrative-provisioning)). The operator creates it with an administrative process.
+A journal API takes the vessel details of a journal from the latest revision of its `vessel-registration` entry ([rule J3](/journal-api/requirements/#j3-derived-vessel-identity)).
 
 ## Related pages
 

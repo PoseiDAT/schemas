@@ -14,12 +14,17 @@ import archiveAgainOutput from '../../../../samples/remove-an-entry/output/archi
 
 A journal has no deletion. To remove an entry, you archive it ([rule E7](/journal-api/requirements/#e7-archiving)).
 The delete operation of a journal API marks all revisions of the entry as archived. It removes nothing, and the entry document does not change.
-By default, reads and listings leave out archived entries. A caller can ask for them.
+By default, reads and listings leave out archived entries.
+A caller can ask that listings and revision histories include archived entries. A read of one archived entry answers with the status 410.
 
 The example archives the position of the guide [Log a GPS position](/how-to/log-a-gps-position/).
 It uses the receiver of the lesson [Build a small receiver](/tutorials/build-a-receiver/), in the folder `poseidat-journal`.
-That receiver follows the [recommended HTTP interface](/journal-api/http-interface/).
-Start the receiver and submit `measurements/position.json` first, as in that guide.
+That receiver has four routes of the [recommended HTTP interface](/journal-api/http-interface/) and no token.
+A journal API with that interface also requires the header `Authorization: Bearer <token>` in each request. [Authentication](/journal-api/http-interface/#authentication) explains the token.
+
+The receiver keeps the entries in memory. If it still runs from a lesson or from another guide, stop it with Ctrl+C.
+Start the receiver with `node server.ts` in the folder `poseidat-journal`. After the start, the receiver holds no entries.
+Submit `measurements/position.json` first, with the `curl` command of step 5 of the guide Log a GPS position.
 
 <Steps>
 

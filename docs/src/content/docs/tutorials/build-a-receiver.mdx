@@ -56,11 +56,11 @@ The lesson takes about 40 minutes.
    The store keeps each accepted revision in memory. It only adds. It never changes or deletes a stored revision.
    It also copies a few properties of each entry, such as `entry_id` and `revision`, to fields of their own.
 
-   `add` first makes two checks of this program. A refusal by one of these checks has a reason and no rule.
+   `add` first makes two checks. A refusal by one of these checks has a reason and no rule.
 
-   - The revision time must end in `Z` or in an offset such as `+02:00`. If not, the reason is `unreadable-revision`.
-     `Date.parse` reads a time without an offset in the time zone of the computer, so the store cannot compare such a time.
-   - The store must not hold the `entry_id` for another journal. If not, the reason is `other-journal`.
+   - The revision is an RFC 3339 time in UTC, and such a time has an offset, such as `Z` or `+02:00`.
+     The store refuses a revision text that it cannot read as such a time. The reason is `unreadable-revision`.
+   - The store must not hold the `entry_id` for another journal. This check is a choice of this receiver. If the check fails, the reason is `other-journal`.
 
    Then `add` applies four rules for a journal API, in this order. The first rule that fails refuses the revision, and the result names the rule.
 
@@ -81,8 +81,6 @@ The lesson takes about 40 minutes.
    The store refuses an `entry_id` that it holds for another journal.
    It still counts an archived entry for the rules E3 to E6. A new revision of an archived entry is stored, and the entry stays archived.
 
-   The refusal of a revision time without `Z` or an offset is a limit of this program and not a rule.
-
 3. In the same folder, create the file `server.ts`:
 
    <Code code={server} lang="ts" title="server.ts" />
@@ -100,7 +98,7 @@ The lesson takes about 40 minutes.
    | `entry_type` is one of the ten entry types. | 422 | V1 |
    | The entry is valid for the schema of its type. | 422 | V1 |
    | The receiver holds the journal in `journal_id`. | 404 | [J1](/journal-api/requirements/#j1-administrative-provisioning) |
-   | The revision time ends in `Z` or in an offset such as `+02:00`. | 422 | none, `error.reason` is `unreadable-revision` |
+   | The store can read the revision as an RFC 3339 time with an offset, such as `Z` or `+02:00`. | 422 | none, `error.reason` is `unreadable-revision` |
    | The store holds the `entry_id` for no other journal. | 422 | none, `error.reason` is `other-journal` |
    | No stored revision of the entry has the same revision time. | 400 | [E3](/journal-api/requirements/#e3-duplicate-revision) |
    | No stored revision of the entry is immutable. A `device-measurement` is immutable. | 423 | [E5](/journal-api/requirements/#e5-immutability) |
@@ -112,7 +110,7 @@ The lesson takes about 40 minutes.
 
    The [requirements](/journal-api/requirements/) say that a rejection identifies the rule that it breaks. For that reason, `error.rule` names the rule.
    This key is a choice of this receiver. The recommended HTTP interface does not define it.
-   The two checks of this program give the status 422, with a reason and no rule.
+   The two checks before the rules give the status 422, with a reason and no rule.
    They do not use the status 400, because a buffered client reads 400 as "already delivered".
 
    The service has three more routes:
@@ -308,6 +306,7 @@ Then it sends the samples in the order of the manifest.
 - This receiver has no token and no access control. Each program on this computer can send, read, and archive entries.
   We recommend that a journal API that serves external consumers has access control. The rules [A1](/journal-api/recommended-capabilities/#a1-authenticated-clients-with-per-journal-grants), [A2](/journal-api/recommended-capabilities/#a2-entry-type-allowlists), and [A3](/journal-api/recommended-capabilities/#a3-mechanism-is-free-revocation-is-not) describe it.
   The recommended HTTP interface uses a bearer token ([Authentication](/journal-api/http-interface/#authentication)).
+- The list gives the revisions in the order of acceptance, the oldest first. The recommended HTTP interface sorts in descending order by default ([Conventions](/journal-api/http-interface/#conventions)).
 - The list has no filters and no sorting. [Rule Q1](/journal-api/recommended-capabilities/#q1-scoped-listing) describes them, and the [routes of the interface](/journal-api/http-interface/#routes) give their parameters.
 - A client cannot retrieve its journals, and the receiver shows no vessel details of a journal.
   [Rule J1](/journal-api/requirements/#j1-administrative-provisioning) requires that a client can retrieve the journals that it has access to.

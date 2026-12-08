@@ -6,6 +6,7 @@ sidebar:
 ---
 
 These principles guide the PoseiDAT schemas. They will change as the project continues.
+An implementation that consumes the data must respect these principles.
 
 ## Rules
 

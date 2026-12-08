@@ -16,8 +16,8 @@ const names = readdirSync(folder)
   .sort();
 
 // The devices of the valid equipment inventory, and the valid measurements.
-// Rule E6: a journal holds at most one equipment inventory entry.
 // This file expects one inventory file in the folder.
+// With more than one valid inventory, it keeps the devices of the last one in name order.
 let deviceIds: Set<string> | undefined;
 const measurements = [];
 

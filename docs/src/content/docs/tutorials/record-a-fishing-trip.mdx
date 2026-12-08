@@ -44,7 +44,7 @@ The lesson takes about 20 minutes.
 
    The `trip` object names the trip. Each entry of this trip has the `trip_nr` `2021-011` and its own `record_nr`.
 
-   The departure has `immutable` set to `true`. As in lesson 2, this means that no later revision can replace the entry.
+   The departure has `immutable` set to `true`. As in lesson 2, this means that a journal accepts no later revision of the entry.
    Lesson 4 uses this property. The page [Revisions and archiving](/explanation/revisions-and-archiving/) explains it.
 
    The [Departure](/reference/entry/departure/) schema also has `anticipated_activity`. The code `FIS` means fishing.
@@ -76,7 +76,7 @@ The lesson takes about 20 minutes.
    The tow has a start time and an end time. It has a zone in the southern North Sea, the gear `TBB` (beam trawl), and two catches.
    Each catch has a species code and a weight in kilograms.
 
-   This entry has `immutable` set to `false`. In lesson 4, you replace it with a new revision.
+   This entry has `immutable` set to `false`. In lesson 4, you correct it with a new revision. The journal keeps both revisions.
 
 4. In the folder `trip`, create the file `end-of-fishing.json`:
 
@@ -126,11 +126,11 @@ The lesson takes about 20 minutes.
 - Each entry belongs to a journal through `journal_id`.
 - Each entry type has its own class and its own schema.
 - The value of `entry_type` selects the class.
-- An entry with `immutable` set to `true` is not replaced by a later revision.
+- A journal accepts no later revision of an entry with `immutable` set to `true`.
 
 ## Next lesson
 
-[Correct an entry](/tutorials/correct-an-entry/) replaces one entry of this trip with a new revision.
+[Correct an entry](/tutorials/correct-an-entry/) corrects one entry of this trip with a new revision.
 
 ## Related pages
 

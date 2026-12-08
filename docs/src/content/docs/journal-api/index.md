@@ -20,6 +20,9 @@ A journal API that follows the rules on the [Requirements](/journal-api/requirem
 Device measurements are the largest part of the data in a journal.
 A [device measurement](/reference/entry/device-measurement/) records a physical observation of one device, for example a temperature or a position.
 A device measurement is always immutable ([rule E5](/journal-api/requirements/#e5-immutability)).
+[Measurements](/explanation/journal-and-entries/#measurements) explains the basics of a measurement.
+The lesson [Record a measurement](/tutorials/record-a-measurement/) writes and validates two measurements.
+The guide [Log a GPS position](/how-to/log-a-gps-position/) writes one position and submits it to a journal API.
 
 ## Reading order
 
