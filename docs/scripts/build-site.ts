@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { publishNext, publishRelease } from './publish-site.ts';
@@ -118,7 +118,9 @@ function buildVariant(projectDocsDir: string, base: string | null, version: stri
   runVisible('npm', ['run', 'build'], projectDocsDir, env);
   rmSync(target, { recursive: true, force: true });
   mkdirSync(join(target, '..'), { recursive: true });
-  renameSync(dist, target);
+  // Copy, not rename: `target` can be on another file system than `dist`.
+  cpSync(dist, target, { recursive: true });
+  rmSync(dist, { recursive: true, force: true });
   if (base !== null) prefixLinks(target, base);
 }
 
