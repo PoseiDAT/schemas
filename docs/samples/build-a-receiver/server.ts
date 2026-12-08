@@ -116,19 +116,20 @@ async function receiveEntry(request: IncomingMessage, response: ServerResponse):
   const result = store.add(entry);
   if (result.stored) return send(response, 200, { code: 200, message: 'The entry is stored.', warning: [] });
   if (result.rule === null) {
-    // A limit of this program, not a rule. A client must not count this entry as delivered.
-    return refuse(response, 422, 'This receiver cannot read the revision time.', entry, { reason: result.reason });
+    // A choice of this program, not a rule. The status 422 tells a client that the entry is not delivered.
+    const message = result.reason === 'other-journal' ? 'The entry_id is stored in another journal.' : 'This receiver cannot read the revision time.';
+    return refuse(response, 422, message, entry, { reason: result.reason });
   }
   const [status, message] = storeRefusals[result.rule];
   refuse(response, status, message, entry, { rule: result.rule });
 }
 
 // Returns the value of limit or skip. Returns the default if the parameter is absent,
-// and undefined if the value is not a whole number of 0 or more.
+// and undefined if the value is not a whole number of 0 or more with at most nine digits.
 function pageValue(url: URL, name: string, fallback: number): number | undefined {
   const text = url.searchParams.get(name);
   if (text === null) return fallback;
-  return /^\d+$/.test(text) ? Number(text) : undefined;
+  return /^\d{1,9}$/.test(text) ? Number(text) : undefined;
 }
 
 // GET /journals/entries?journalId=<id>: every revision of the journal, in the order of acceptance (rule Q2).
@@ -137,7 +138,7 @@ function listEntries(url: URL, response: ServerResponse): void {
   if (journalId === null) return sendError(response, 400, 'The parameter journalId is required.');
   const limit = pageValue(url, 'limit', 10);
   const skip = pageValue(url, 'skip', 0);
-  if (limit === undefined || skip === undefined) return sendError(response, 400, 'limit and skip are whole numbers of 0 or more.');
+  if (limit === undefined || skip === undefined) return sendError(response, 400, 'limit and skip are whole numbers from 0 to 999999999.');
   if (!journalIds.has(journalId)) return sendError(response, 404, 'The journal is unknown.');
 
   // E7: the list leaves out archived entries, unless the caller asks for them.

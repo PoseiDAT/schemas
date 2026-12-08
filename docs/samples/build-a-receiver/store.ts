@@ -4,11 +4,11 @@
 // The rules of the journal API that this store applies.
 export type Rule = 'E3' | 'E4' | 'E5' | 'E6';
 
-// The result of add: stored, refused by a rule, or refused by a limit of this program.
+// The result of add: stored, refused by a rule, or refused by a choice of this program.
 export type AddResult =
   | { stored: true }
   | { stored: false; rule: Rule }
-  | { stored: false; rule: null; reason: 'unreadable-revision' };
+  | { stored: false; rule: null; reason: 'unreadable-revision' | 'other-journal' };
 
 // One stored revision: the complete entry, and a copy of the properties to search on.
 export interface StoredEntry {
@@ -41,7 +41,7 @@ export class EntryStore {
   private readonly refused: { entry: unknown; reason: string; errors: unknown[] }[] = [];
 
   // Adds one revision of an entry. The entry must be valid for its schema.
-  // The checks run in this order: the revision time, E3, E5, E4, E6.
+  // The checks run in this order: the revision time, the journal, E3, E5, E4, E6.
   add(entry: Record<string, unknown>): AddResult {
     const item: StoredEntry = {
       journal_id: entry.journal_id as string,
@@ -54,12 +54,17 @@ export class EntryStore {
     if (typeof entry.entry_datetime === 'string') item.entry_datetime = entry.entry_datetime;
 
     // A limit of this program, not a rule: the revision time must be readable.
-    // The date-time format of the schema accepts texts such as 2021-03-08T17:00:00+02,
-    // but Date.parse cannot read them. Then the store cannot compare the revision.
-    if (Number.isNaN(time(item))) return { stored: false, rule: null, reason: 'unreadable-revision' };
+    // The time must end in Z or in an offset such as +02:00. Date.parse reads a time
+    // without an offset in the time zone of the computer, and it cannot read 2021-03-08T17:00:00+02.
+    const offset = /(Z|[+-]\d{2}:\d{2})$/.test(item.revision);
+    if (!offset || Number.isNaN(time(item))) return { stored: false, rule: null, reason: 'unreadable-revision' };
 
     // Each stored revision of this entry, also of an archived entry.
     const revisions = this.revisions(item.entry_id);
+
+    // A choice of this program: the rules do not define an entry_id in two journals.
+    // This store refuses an entry_id that it holds for another journal.
+    if (revisions.some((stored) => stored.journal_id !== item.journal_id)) return { stored: false, rule: null, reason: 'other-journal' };
 
     // E3. Duplicate revision: entry_id and the revision time together are unique.
     // This check comes first. Then a second upload of a stored entry is always a duplicate.
@@ -107,6 +112,7 @@ export class EntryStore {
   }
 
   // The revision of an entry with the latest time, or undefined for an unknown entry.
+  // latest and revisions ignore the archive mark. The caller checks isArchived.
   latest(entryId: string): StoredEntry | undefined {
     const revisions = this.revisions(entryId);
     return revisions[revisions.length - 1];

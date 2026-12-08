@@ -1,6 +1,6 @@
 ---
 title: Build a small receiver
-description: Build a small HTTP service that follows the rules for a journal API, stores the entries of the lessons, and gives them back.
+description: Build a small HTTP service that follows the rules of a journal API for entries, stores the entries, and gives them back.
 sidebar:
   order: 5
 ---
@@ -23,7 +23,8 @@ import archivedOutput from '../../../../samples/build-a-receiver/output/archived
 
 In this lesson, you build a small receiver. A receiver is a service that gets [entries](/reference/core/base-entry/) from a vessel and stores them.
 Your receiver is an HTTP service on the built-in module `node:http`. It accepts the entries of lessons 2, 3, and 4.
-It follows the [requirements for a journal API](/journal-api/requirements/), and it has four routes of the [recommended HTTP interface](/journal-api/http-interface/).
+It follows the rules for entries ([E1](/journal-api/requirements/#e1-submission) to [E7](/journal-api/requirements/#e7-archiving)) and for validation ([V1](/journal-api/requirements/#v1-schema-validation) to [V3](/journal-api/requirements/#v3-distinguishable-failures)) of the [requirements for a journal API](/journal-api/requirements/).
+It has four routes of the [recommended HTTP interface](/journal-api/http-interface/).
 It keeps all data in memory.
 The lesson takes about 40 minutes.
 
@@ -55,7 +56,13 @@ The lesson takes about 40 minutes.
    The store keeps each accepted revision in memory. It only adds. It never changes or deletes a stored revision.
    It also copies a few properties of each entry, such as `entry_id` and `revision`, to fields of their own.
 
-   `add` applies four rules for a journal API, in this order. The first rule that fails refuses the revision, and the result names the rule.
+   `add` first makes two checks of this program. A refusal by one of these checks has a reason and no rule.
+
+   - The revision time must end in `Z` or in an offset such as `+02:00`. If not, the reason is `unreadable-revision`.
+     `Date.parse` reads a time without an offset in the time zone of the computer, so the store cannot compare such a time.
+   - The store must not hold the `entry_id` for another journal. If not, the reason is `other-journal`.
+
+   Then `add` applies four rules for a journal API, in this order. The first rule that fails refuses the revision, and the result names the rule.
 
    - [Rule E3](/journal-api/requirements/#e3-duplicate-revision) refuses a second revision with the same `entry_id` and the same revision time.
    - [Rule E5](/journal-api/requirements/#e5-immutability) refuses each revision after an immutable revision. It also refuses a `device-measurement` with `immutable` set to `false`.
@@ -67,14 +74,14 @@ The lesson takes about 40 minutes.
 
    `archive` marks an entry as archived ([rule E7](/journal-api/requirements/#e7-archiving)). The mark covers each revision of the entry. It belongs to the store and not to the entry document.
    `list` gives every revision of a journal, in the order of acceptance. It leaves out archived entries, unless you ask for them.
-   `latest` gives the revision of one entry with the latest time.
+   `latest` gives the revision of one entry with the latest time. It ignores the archive mark, so the server checks `isArchived` first.
    `reject` keeps each refused entry with the reason and the errors, so that an operator can process it again.
 
-   The rules do not define two cases of an archived entry, so this receiver made a choice.
-   The store still counts an archived entry for the rules E3 to E6. A new revision of an archived entry is stored, and the entry stays archived.
+   The rules do not define three cases, so this receiver made a choice for each one.
+   The store refuses an `entry_id` that it holds for another journal.
+   It still counts an archived entry for the rules E3 to E6. A new revision of an archived entry is stored, and the entry stays archived.
 
-   The store also refuses a revision time that `Date.parse` cannot read, such as `2021-03-08T17:00:00+02`. The schema accepts this text.
-   This refusal is a limit of this program and not a rule.
+   The refusal of a revision time without `Z` or an offset is a limit of this program and not a rule.
 
 3. In the same folder, create the file `server.ts`:
 
@@ -93,6 +100,8 @@ The lesson takes about 40 minutes.
    | `entry_type` is one of the ten entry types. | 422 | V1 |
    | The entry is valid for the schema of its type. | 422 | V1 |
    | The receiver holds the journal in `journal_id`. | 404 | [J1](/journal-api/requirements/#j1-administrative-provisioning) |
+   | The revision time ends in `Z` or in an offset such as `+02:00`. | 422 | none, `error.reason` is `unreadable-revision` |
+   | The store holds the `entry_id` for no other journal. | 422 | none, `error.reason` is `other-journal` |
    | No stored revision of the entry has the same revision time. | 400 | [E3](/journal-api/requirements/#e3-duplicate-revision) |
    | No stored revision of the entry is immutable. A `device-measurement` is immutable. | 423 | [E5](/journal-api/requirements/#e5-immutability) |
    | The revision is not older than the newest stored revision. | 400 | [E4](/journal-api/requirements/#e4-no-back-dating) |
@@ -103,12 +112,13 @@ The lesson takes about 40 minutes.
 
    The [requirements](/journal-api/requirements/) say that a rejection identifies the rule that it breaks. For that reason, `error.rule` names the rule.
    This key is a choice of this receiver. The recommended HTTP interface does not define it.
-   A revision time that the store cannot read gets the status 422, with `unreadable-revision` in `error.reason` and no rule.
+   The two checks of this program give the status 422, with a reason and no rule.
+   They do not use the status 400, because a buffered client reads 400 as "already delivered".
 
    The service has three more routes:
 
    - `GET /journals/entries?journalId=<id>` gives every revision of a journal ([rule Q2](/journal-api/recommended-capabilities/#q2-revision-semantics-in-reads)). The answer has `items`, `limit`, `skip`, and `total`.
-     `limit` is 10 and `skip` is 0, unless you give other values. A value that is not a whole number of 0 or more gets the status 400.
+     `limit` is 10 and `skip` is 0, unless you give other values. A value that is not a whole number from 0 to 999999999 gets the status 400.
      A request without `journalId` also gets the status 400, and an unknown journal gets the status 404.
      With `includeArchived=true`, the list also holds archived entries.
    - `GET /journals/entries/<entryId>` gives the latest revision of one entry. An unknown entry gets the status 404, and an archived entry gets the status 410.
@@ -296,9 +306,12 @@ Then it sends the samples in the order of the manifest.
 ## What this receiver leaves out
 
 - This receiver has no token and no access control. Each program on this computer can send, read, and archive entries.
-  We recommend access control for a journal API that serves external consumers. The rules [A1](/journal-api/recommended-capabilities/#a1-authenticated-clients-with-per-journal-grants), [A2](/journal-api/recommended-capabilities/#a2-entry-type-allowlists), and [A3](/journal-api/recommended-capabilities/#a3-mechanism-is-free-revocation-is-not) describe it.
+  We recommend that a journal API that serves external consumers has access control. The rules [A1](/journal-api/recommended-capabilities/#a1-authenticated-clients-with-per-journal-grants), [A2](/journal-api/recommended-capabilities/#a2-entry-type-allowlists), and [A3](/journal-api/recommended-capabilities/#a3-mechanism-is-free-revocation-is-not) describe it.
   The recommended HTTP interface uses a bearer token ([Authentication](/journal-api/http-interface/#authentication)).
 - The list has no filters and no sorting. [Rule Q1](/journal-api/recommended-capabilities/#q1-scoped-listing) describes them, and the [routes of the interface](/journal-api/http-interface/#routes) give their parameters.
+- A client cannot retrieve its journals, and the receiver shows no vessel details of a journal.
+  [Rule J1](/journal-api/requirements/#j1-administrative-provisioning) requires that a client can retrieve the journals that it has access to.
+  [Rule J3](/journal-api/requirements/#j3-derived-vessel-identity) requires the vessel details of a journal, with a placeholder before a vessel registration exists.
 - The receiver has no routes for journals and for the revisions of one entry. It also has no route for the version of the service.
   The [routes of the interface](/journal-api/http-interface/#routes) list them.
 - The receiver keeps no data on disk. When it stops, it loses all entries.
@@ -306,7 +319,7 @@ Then it sends the samples in the order of the manifest.
 ## What you learned
 
 - A receiver selects the class from `entry_type` and validates each entry before it applies the rules for the lifecycle of an entry.
-- Each refusal names its rule, and the HTTP status tells the kind of refusal.
+- Each refusal by a rule names the rule, and the HTTP status tells the kind of refusal.
 - A second upload of a stored entry gets the status 400. A vessel can thus send an entry again without risk.
 - A list gives every revision. A read of one entry gives the latest revision.
 - Archiving marks an entry. It removes nothing.
@@ -322,7 +335,7 @@ This is the last lesson. Each how-to guide shows how to do one task:
 
 ## Related pages
 
-- [Requirements](/journal-api/requirements/) gives the rules that this receiver follows.
+- [Requirements](/journal-api/requirements/) gives the rules. This receiver follows the rules for entries and for validation.
 - [Recommended HTTP interface](/journal-api/http-interface/) gives the routes and the status codes.
 - [Revisions and archiving](/explanation/revisions-and-archiving/) explains `revision`, `immutable`, and archiving.
 - [The journal and its entries](/explanation/journal-and-entries/) explains how entries make a journal.

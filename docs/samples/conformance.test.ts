@@ -107,7 +107,12 @@ test('conformance: the lesson receiver accepts and rejects each sample as the ma
 
   for (const sample of readManifest().samples) {
     const answer = await receiver.post(readFileSync(join(conformanceDir, sample.file), 'utf8'));
-    const body = JSON.parse(answer.body) as { error?: { rule?: string } };
+    let body: { error?: { rule?: string } } = {};
+    try {
+      body = JSON.parse(answer.body) as { error?: { rule?: string } };
+    } catch {
+      assert.fail(`${sample.file}: the answer is not JSON: ${answer.status} ${answer.body}`);
+    }
     if (sample.outcome === 'accepted') {
       assert.equal(answer.status, 200, `${sample.file}: expected accepted, got ${answer.status} ${answer.body}`);
     } else {

@@ -560,20 +560,45 @@ test('store: keeps a rejected entry with its reason and its errors', () => {
 
 test('store: refuses a revision time that it cannot read', () => {
   const store = new EntryStore();
-  // The date-time format of the schema accepts this text. Date.parse cannot read it.
+  // Date.parse cannot read this text.
   const unreadable = '2021-03-08T17:00:00+02';
   assert.ok(Number.isNaN(Date.parse(unreadable)));
+  // Date.parse reads a text without an offset in the time zone of the computer. This store refuses it.
+  const noOffset = '2021-03-08T10:00:00';
   const refused = { stored: false, rule: null, reason: 'unreadable-revision' };
 
-  assert.deepEqual(store.add(storeEntry('a', unreadable, false)), refused);
-  assert.deepEqual(store.add(storeEntry('a', unreadable, false)), refused);
+  for (const revision of [unreadable, noOffset, '2021-03-08T10:00:00.000', '2021-03-08T10:00:00+0200']) {
+    assert.deepEqual(store.add(storeEntry('a', revision, false)), refused, revision);
+  }
   assert.deepEqual(store.revisions('a'), []);
 
   // Also after a readable revision, and before the rules E3 to E6.
   assert.deepEqual(store.add(storeEntry('a', '2021-03-08T15:00:00Z', true)), { stored: true });
   assert.deepEqual(store.add(storeEntry('a', unreadable, false)), refused);
+  assert.deepEqual(store.add(storeEntry('a', noOffset, false)), refused);
   assert.deepEqual(store.add(storeEntry('m', unreadable, false, { entry_type: 'device-measurement' })), refused);
   assert.equal(store.latest('a')?.revision, '2021-03-08T15:00:00Z');
+
+  // A time with Z, with an offset, and with fractions of a second is readable.
+  for (const [entryId, revision] of [['b', '2021-03-08T10:00:00Z'], ['c', '2021-03-08T12:00:00+02:00'], ['d', '2021-03-08T10:00:00.5-01:30']]) {
+    assert.deepEqual(store.add(storeEntry(entryId ?? '', revision ?? '', false)), { stored: true }, revision);
+  }
+});
+
+test('store: refuses an entry_id that is stored in another journal, before the rules E3 to E6', () => {
+  const store = new EntryStore();
+  const otherJournal = { journal_id: 'another-journal' };
+  const refused = { stored: false, rule: null, reason: 'other-journal' };
+
+  assert.deepEqual(store.add(storeEntry('a', '2021-03-08T11:30:00Z', true)), { stored: true });
+  // A newer revision, the same revision (E3), and an older revision (E4), each in another journal.
+  for (const revision of ['2021-03-08T15:00:00Z', '2021-03-08T11:30:00Z', '2021-03-08T10:00:00Z']) {
+    assert.deepEqual(store.add(storeEntry('a', revision, false, otherJournal)), refused, revision);
+  }
+  assert.deepEqual(store.list('another-journal'), []);
+  assert.equal(store.revisions('a').length, 1);
+  // The unreadable revision time comes first.
+  assert.deepEqual(store.add(storeEntry('a', '2021-03-08T15:00:00', false, otherJournal)), { stored: false, rule: null, reason: 'unreadable-revision' });
 });
 
 const entryTypes = [
@@ -846,7 +871,7 @@ test('lesson 5: the list pages with limit and skip, and refuses a page value tha
   const empty = JSON.parse((await list('&limit=0')).body);
   assert.deepEqual([empty.items, empty.total], [[], 5]);
 
-  for (const query of ['&limit=abc', '&limit=-1', '&skip=1.5', '&limit=', '&skip=1e3', '&limit=+2']) {
+  for (const query of ['&limit=abc', '&limit=-1', '&skip=1.5', '&limit=', '&skip=1e3', '&limit=+2', '&limit=1234567890', `&skip=${'9'.repeat(400)}`]) {
     const bad = await list(query);
     assertRefused(bad, 400, undefined);
   }
@@ -946,14 +971,31 @@ function rawRequest(url: string, method: string, path: string): Promise<Answer> 
 
 test('lesson 5: refuses a revision time that the program cannot read with 422 and no rule', async (t) => {
   const receiver = await startReceiver(t);
-  const unreadable = { revision: '2021-03-08T17:00:00+02' };
 
-  for (const answer of [await sendChanged(receiver, 'trip/fishing-activity.json', unreadable), await sendChanged(receiver, 'trip/fishing-activity.json', unreadable)]) {
-    const body = assertRefused(answer, 422, undefined);
-    assert.deepEqual(body.error, { reason: 'unreadable-revision' });
+  // The first text has an offset that Date.parse cannot read. The second text has no offset.
+  for (const revision of ['2021-03-08T17:00:00+02', '2021-03-08T17:00:00+02', '2021-03-08T11:30:00']) {
+    const body = assertRefused(await sendChanged(receiver, 'trip/fishing-activity.json', { revision }), 422, undefined);
+    assert.deepEqual(body.error, { reason: 'unreadable-revision' }, revision);
   }
   const list = JSON.parse((await receiver.get(`/journals/entries?journalId=${journalId}`)).body);
   assert.deepEqual(list.items, []);
+});
+
+test('lesson 5: refuses an entry_id of another journal with 422 and no rule', async (t) => {
+  const otherJournalId = 'b7e2d1f0-3c4a-4b5d-8e6f-7a8b9c0d1e2f';
+  const receiver = await startReceiver(t, {
+    journals: { 'journal.json': 'examples/core/journal/minimal.json', 'trip.json': 'public/conformance/journals/trip.json' },
+  });
+  assertStored(await receiver.send('trip/fishing-activity.json'));
+
+  const other = await sendChanged(receiver, 'trip/fishing-activity-revision-2.json', { journal_id: otherJournalId });
+  const body = assertRefused(other, 422, undefined);
+  assert.deepEqual(body.error, { reason: 'other-journal' });
+
+  const otherList = JSON.parse((await receiver.get(`/journals/entries?journalId=${otherJournalId}`)).body);
+  assert.deepEqual([otherList.items, otherList.total], [[], 0]);
+  const latest = JSON.parse((await receiver.get(`/journals/entries/${fishingActivityId}`)).body);
+  assert.equal(latest.journal_id, journalId);
 });
 
 test('lesson 5: answers 404 for a wrong route and a wrong method, and 400 for a malformed target', async (t) => {
