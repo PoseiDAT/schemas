@@ -11,22 +11,26 @@ const entryClasses = {
 // Read the files of the folder measurements, next to this file, in name order.
 // Skip each file that is not a JSON file, such as .DS_Store.
 const folder = join(import.meta.dirname, 'measurements');
-const files = readdirSync(folder)
+const names = readdirSync(folder)
   .filter((name) => name.endsWith('.json'))
-  .sort()
-  .map((name) => ({ name, data: JSON.parse(readFileSync(join(folder, name), 'utf8')) }));
+  .sort();
 
-// Collect the device_id of each device in the equipment inventory.
+// The devices of the valid equipment inventory, and the valid measurements.
 // Rule E6: a journal holds at most one equipment inventory entry.
-const deviceIds = new Set<string>();
-for (const { data } of files) {
-  if (data.entry_type !== 'equipment-inventory') continue;
-  for (const equipment of data.equipment ?? []) {
-    for (const device of equipment.devices ?? []) deviceIds.add(device.device_id);
-  }
-}
+// This file expects one inventory file in the folder.
+let deviceIds: Set<string> | undefined;
+const measurements = [];
 
-for (const { name, data } of files) {
+for (const name of names) {
+  // A typing mistake in one file does not stop the other files.
+  let data;
+  try {
+    data = JSON.parse(readFileSync(join(folder, name), 'utf8'));
+  } catch {
+    console.log(`${name}: not valid JSON`);
+    continue;
+  }
+
   // Read entry_type first. The constructor of an entry class replaces it.
   const entryType: string = data.entry_type;
   if (!Object.hasOwn(entryClasses, entryType)) {
@@ -45,8 +49,22 @@ for (const { name, data } of files) {
     continue;
   }
   console.log(`${name}: valid`);
-  if (entryType !== 'device-measurement') continue;
 
+  if (entryType === 'equipment-inventory') {
+    deviceIds = new Set<string>();
+    for (const equipment of data.equipment) {
+      for (const device of equipment.devices) deviceIds.add(device.device_id);
+    }
+  } else {
+    measurements.push({ name, data });
+  }
+}
+
+// Check each valid measurement.
+if (deviceIds === undefined) {
+  console.log('No valid equipment inventory in the folder measurements. The file cannot check device_id.');
+}
+for (const { name, data } of measurements) {
   // Rule E5: a measurement is always immutable. A journal API rejects one with immutable false.
   if (data.immutable !== true) {
     console.log(`${name}: a device measurement must have immutable set to true (rule E5)`);
@@ -54,7 +72,7 @@ for (const { name, data } of files) {
 
   // Convention: device_id names a device of the equipment inventory.
   // Each measurement then stays traceable to its hardware.
-  if (!deviceIds.has(data.device_id)) {
+  if (deviceIds !== undefined && !deviceIds.has(data.device_id)) {
     console.log(`${name}: device_id "${data.device_id}" is not a device of the equipment inventory`);
   }
 }

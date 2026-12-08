@@ -142,6 +142,70 @@ test('lesson 2: a measurement with immutable false', (t) => {
   matchOutput(result.stdout, 'samples/record-a-measurement/output/mutable.txt');
 });
 
+test('lesson 2: a file that is not JSON in measurements/ is skipped', (t) => {
+  const folder = recordMeasurementFolder();
+  t.after(() => folder.dispose());
+  const clean = folder.run('validate-measurements.ts');
+  folder.write('measurements/.DS_Store', '\u0000\u0000\u0000\u0001Bud1\u0000\u0000');
+
+  const result = folder.run('validate-measurements.ts');
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, clean.stdout);
+});
+
+test('lesson 2: a .json file with a syntax error is named, and the other files are reported', (t) => {
+  const folder = recordMeasurementFolder();
+  t.after(() => folder.dispose());
+  // A typing mistake of the reader: the last brace is missing.
+  const position = readFileSync(join(folder.dir, 'measurements/position.json'), 'utf8');
+  folder.write('measurements/position.json', position.trimEnd().slice(0, -1));
+
+  const result = folder.run('validate-measurements.ts');
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stderr, '');
+  assert.deepEqual(result.stdout.trimEnd().split('\n'), [
+    'equipment-inventory.json: valid',
+    'position.json: not valid JSON',
+    'temperature.json: valid',
+  ]);
+});
+
+test('lesson 2: without an inventory file, the script says so once', (t) => {
+  const folder = recordMeasurementFolder();
+  t.after(() => folder.dispose());
+  folder.remove('measurements/equipment-inventory.json');
+
+  const result = folder.run('validate-measurements.ts');
+
+  assert.equal(result.status, 0, result.stderr);
+  const lines = result.stdout.trimEnd().split('\n');
+  assert.deepEqual(lines.filter((line) => line.endsWith(': valid')), ['position.json: valid', 'temperature.json: valid']);
+  const problems = lines.filter((line) => !line.endsWith(': valid'));
+  assert.equal(problems.length, 1, result.stdout);
+  assert.ok(problems[0]?.includes('No valid equipment inventory'), result.stdout);
+});
+
+test('lesson 2: an inventory that is not valid supplies no devices', (t) => {
+  const folder = recordMeasurementFolder();
+  t.after(() => folder.dispose());
+  // equipment is not an array. The schema rejects it, and the script does not stop.
+  const inventory = readReaderJson(folder, 'measurements/equipment-inventory.json');
+  inventory.equipment = 'GNSS';
+  folder.write('measurements/equipment-inventory.json', JSON.stringify(inventory, null, 2) + '\n');
+
+  const result = folder.run('validate-measurements.ts');
+
+  assert.equal(result.status, 0, result.stderr);
+  const lines = result.stdout.trimEnd().split('\n');
+  assert.ok(lines[0]?.startsWith('equipment-inventory.json: 1 errors'), result.stdout);
+  assert.ok(lines.includes('position.json: valid'), result.stdout);
+  assert.ok(lines.includes('temperature.json: valid'), result.stdout);
+  assert.equal(lines.filter((line) => line.includes('No valid equipment inventory')).length, 1, result.stdout);
+  assert.ok(!result.stdout.includes('is not a device'), result.stdout);
+});
+
 test('lesson 2: each device_id of a measurement is a device of the inventory', () => {
   const read = (repoPath: string): Record<string, unknown> =>
     JSON.parse(readFileSync(resolve(import.meta.dirname, '..', repoPath), 'utf8')) as Record<string, unknown>;

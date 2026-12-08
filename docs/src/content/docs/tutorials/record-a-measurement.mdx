@@ -48,6 +48,12 @@ The lesson takes about 15 minutes.
    This file is an entry of the journal. Each entry has five required base properties: `journal_id`, `entry_id`, `entry_type`, `revision`, and `immutable`.
    The [base entry](/reference/core/base-entry/) page describes them.
    `journal_id` is the identifier of the journal from lesson 1. It ties the entry to that journal.
+   `entry_datetime` is the time when the entry was logged.
+
+   An entry can have more than one version. Each version is a revision, and `revision` is its time.
+   All revisions of an entry have the same `entry_id`. A newer revision replaces an older one.
+   With `immutable` set to `true`, a journal accepts no later revision of the entry.
+
    `entry_datetime` and `revision` are times in UTC. The letter `Z` at the end of a time means UTC.
 
    The [Equipment inventory](/reference/entry/equipment-inventory/) entry lists two pieces of equipment.
@@ -71,12 +77,17 @@ The lesson takes about 15 minutes.
 
    <Code code={validateMeasurements} lang="ts" title="validate-measurements.ts" />
 
-   The file reads each `.json` file in the folder `measurements`. It selects an entry class from `entry_type`.
+   The file reads each `.json` file in the folder `measurements`, in the order of the file names.
+   If a file is not valid JSON, the file prints a line for it and goes on with the next file.
+   It selects an entry class from `entry_type`.
    The class `EquipmentInventoryEntry` validates the inventory. The class `DeviceMeasurementEntry` validates a measurement.
    The file reads `entry_type` before it creates the class. The constructor of a class writes its own type into `data.entry_type`.
 
-   For a valid device measurement, the file makes two more checks.
+   The file keeps the devices of a valid inventory. It expects one inventory file, because a journal holds at most one inventory entry.
+
+   After the line for each file, the file checks each valid device measurement.
    It checks that `immutable` is `true`. It also checks that `device_id` names a device of the inventory.
+   If the folder holds no valid inventory, the file prints one line that says so.
 
    Run the file:
 
@@ -133,7 +144,7 @@ The lesson takes about 15 minutes.
    node validate-measurements.ts
    ```
 
-   The entry is still valid for its schema. The GNSS is equipment and not a device, so the file prints one more line for the position:
+   The entry is still valid for its schema. The GNSS is equipment and not a device, so the file prints one more line at the end, for the position:
 
    <Code code={unknownDeviceOutput} lang="text" />
 
@@ -156,11 +167,11 @@ The lesson takes about 15 minutes.
    node validate-measurements.ts
    ```
 
-   The entry is valid for its schema. The file prints one more line for the temperature:
+   The entry is valid for its schema. The file prints one more line at the end, for the temperature:
 
    <Code code={mutableOutput} lang="text" />
 
-   A measurement records a physical observation. Nobody corrects a physical observation afterwards, so a measurement is always immutable.
+   A measurement records a physical observation. A physical observation cannot be corrected afterwards, so a measurement is always immutable.
    A journal API must reject a device measurement with `immutable` set to `false` ([rule E5](/journal-api/requirements/#e5-immutability)).
 
    Change the value of `immutable` back to `true`. Then run the file again:
@@ -179,6 +190,7 @@ The lesson takes about 15 minutes.
 
 - The equipment inventory lists the equipment of the vessel and the devices of each piece of equipment. A journal holds at most one equipment inventory entry.
 - The `value` of a measurement has a `type` and exactly one payload that matches the type.
+- A newer revision of an entry replaces an older one. With `immutable` set to `true`, a journal accepts no later revision of the entry.
 - A measurement is always immutable. A journal API must reject a device measurement with `immutable` set to `false`.
 - By convention, `device_id` names a device of the equipment inventory. Each measurement then stays traceable to its hardware.
 
