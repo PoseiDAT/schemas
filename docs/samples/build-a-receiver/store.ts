@@ -1,8 +1,14 @@
 // The store of this receiver. It keeps all data in memory.
 // It only adds. It never changes or deletes a stored revision.
 
-// The reason why this store refuses a revision.
-export type Refusal = 'unreadable-revision' | 'immutable' | 'duplicate-revision';
+// The rules of the journal API that this store applies.
+export type Rule = 'E3' | 'E4' | 'E5' | 'E6';
+
+// The result of add: stored, refused by a rule, or refused by a limit of this program.
+export type AddResult =
+  | { stored: true }
+  | { stored: false; rule: Rule }
+  | { stored: false; rule: null; reason: 'unreadable-revision' };
 
 // One stored revision: the complete entry, and a copy of the properties to search on.
 export interface StoredEntry {
@@ -15,6 +21,9 @@ export interface StoredEntry {
   entry: Record<string, unknown>;
 }
 
+// A journal holds at most one entry of each of these types (rule E6).
+const singletonTypes = ['vessel-registration', 'equipment-inventory'];
+
 // Compare revisions as times, not as text.
 // Two texts with different time offsets do not sort correctly as text.
 function time(item: StoredEntry): number {
@@ -25,11 +34,15 @@ export class EntryStore {
   // Each accepted revision, in the order of acceptance.
   private readonly stored: StoredEntry[] = [];
 
+  // The entry_id of each archived entry. The mark belongs to the storage, not to the entry.
+  private readonly archived = new Set<string>();
+
   // Each refused entry, with the reason of the refusal and its errors, if any.
   private readonly refused: { entry: unknown; reason: string; errors: unknown[] }[] = [];
 
   // Adds one revision of an entry. The entry must be valid for its schema.
-  add(entry: Record<string, unknown>): { stored: true } | { stored: false; reason: Refusal } {
+  // The checks run in this order: the revision time, E3, E5, E4, E6.
+  add(entry: Record<string, unknown>): AddResult {
     const item: StoredEntry = {
       journal_id: entry.journal_id as string,
       entry_id: entry.entry_id as string,
@@ -40,41 +53,63 @@ export class EntryStore {
     };
     if (typeof entry.entry_datetime === 'string') item.entry_datetime = entry.entry_datetime;
 
-    // Rule of this store: the revision time must be readable.
+    // A limit of this program, not a rule: the revision time must be readable.
     // The date-time format of the schema accepts texts such as 2021-03-08T17:00:00+02,
-    // but Date.parse cannot read them. Then the store cannot order or compare the revision.
-    if (Number.isNaN(time(item))) return { stored: false, reason: 'unreadable-revision' };
+    // but Date.parse cannot read them. Then the store cannot compare the revision.
+    if (Number.isNaN(time(item))) return { stored: false, rule: null, reason: 'unreadable-revision' };
 
+    // Each stored revision of this entry, also of an archived entry.
     const revisions = this.revisions(item.entry_id);
 
-    // Rule of this store: no revision replaces an immutable entry.
-    const latest = revisions[revisions.length - 1];
-    if (latest !== undefined && latest.immutable) return { stored: false, reason: 'immutable' };
+    // E3. Duplicate revision: entry_id and the revision time together are unique.
+    // This check comes first. Then a second upload of a stored entry is always a duplicate.
+    if (revisions.some((stored) => time(stored) === time(item))) return { stored: false, rule: 'E3' };
 
-    // Rule of this store: entry_id and the revision time together are unique.
-    if (revisions.some((stored) => time(stored) === time(item))) return { stored: false, reason: 'duplicate-revision' };
+    // E5. Immutability: after an immutable revision, the entry gets no further revision.
+    if (revisions.some((stored) => stored.immutable)) return { stored: false, rule: 'E5' };
 
-    // An older revision is also stored. It is not the latest revision.
+    // E5. A device-measurement is always immutable.
+    if (item.entry_type === 'device-measurement' && item.immutable !== true) return { stored: false, rule: 'E5' };
+
+    // E4. No back-dating: a revision must not be older than the newest stored revision.
+    const newest = revisions[revisions.length - 1];
+    if (newest !== undefined && time(item) < time(newest)) return { stored: false, rule: 'E4' };
+
+    // E6. Singleton entry types: a journal holds one entry of such a type.
+    // A new revision of that entry is allowed. An entry with another entry_id is refused.
+    if (singletonTypes.includes(item.entry_type)) {
+      const otherEntry = this.stored.some((stored) =>
+        stored.journal_id === item.journal_id && stored.entry_type === item.entry_type && stored.entry_id !== item.entry_id);
+      if (otherEntry) return { stored: false, rule: 'E6' };
+    }
+
     this.stored.push(item);
     return { stored: true };
   }
 
-  // Keeps a refused entry with the reason and the errors, so that an operator can process it again.
-  reject(entry: unknown, reason: string, errors: unknown[] = []): void {
-    this.refused.push({ entry, reason, errors });
+  // E7. Archiving: marks the entry with all its revisions as archived. It removes nothing.
+  archive(entryId: string): 'archived' | 'unknown' | 'already-archived' {
+    if (this.revisions(entryId).length === 0) return 'unknown';
+    if (this.archived.has(entryId)) return 'already-archived';
+    this.archived.add(entryId);
+    return 'archived';
   }
 
-  // The latest revision of each entry of a journal, in the order of first acceptance.
-  latest(journalId: string, filter: { entryType?: string } = {}): StoredEntry[] {
-    // A Map keeps the order in which a key was first set.
-    const latest = new Map<string, StoredEntry>();
-    for (const item of this.stored) {
-      if (item.journal_id !== journalId) continue;
-      if (filter.entryType !== undefined && item.entry_type !== filter.entryType) continue;
-      const current = latest.get(item.entry_id);
-      if (current === undefined || time(item) > time(current)) latest.set(item.entry_id, item);
-    }
-    return [...latest.values()];
+  isArchived(entryId: string): boolean {
+    return this.archived.has(entryId);
+  }
+
+  // Every revision of each entry of a journal, in the order of acceptance.
+  // It leaves out archived entries, unless includeArchived is true.
+  list(journalId: string, options: { includeArchived?: boolean } = {}): StoredEntry[] {
+    return this.stored.filter((item) =>
+      item.journal_id === journalId && (options.includeArchived === true || !this.archived.has(item.entry_id)));
+  }
+
+  // The revision of an entry with the latest time, or undefined for an unknown entry.
+  latest(entryId: string): StoredEntry | undefined {
+    const revisions = this.revisions(entryId);
+    return revisions[revisions.length - 1];
   }
 
   // All stored revisions of one entry, the oldest first.
@@ -82,6 +117,11 @@ export class EntryStore {
     return this.stored
       .filter((item) => item.entry_id === entryId)
       .sort((a, b) => time(a) - time(b));
+  }
+
+  // Keeps a refused entry with the reason and the errors, so that an operator can process it again.
+  reject(entry: unknown, reason: string, errors: unknown[] = []): void {
+    this.refused.push({ entry, reason, errors });
   }
 
   // Each refused entry, with the reason of the refusal and its errors, if any.

@@ -15,7 +15,8 @@ Create this file. It keeps all data in memory. A real service can apply the same
 
 <Code code={store} lang="ts" title="store.ts" />
 
-The schemas do not define what a receiver does with a revision. The rules below are the rules of this store.
+The schemas do not define what a receiver does with a revision. The [requirements for a journal API](/journal-api/requirements/) do.
+This store follows them. Each point below names its rule.
 
 1. Store the complete entry as one JSON document, without a change.
    In the file, the field `entry` of each `StoredEntry` holds the entry as it came in. In a database, this is one JSON column.
@@ -24,33 +25,41 @@ The schemas do not define what a receiver does with a revision. The rules below 
    These are `journal_id`, `entry_id`, `entry_type`, `entry_datetime`, `revision`, and `immutable`.
    In a database table, each of them is a column next to the JSON column. `entry_datetime` has no value for an entry that has no such property.
 
-3. Use `entry_id` together with `revision` as the unique key.
-   This store refuses a revision that has the same revision time as a revision it holds for that `entry_id`.
-   The refusal has the reason `duplicate-revision`.
+3. Keep two things unique.
+   The pair of `entry_id` and `revision` is unique ([rule E3](/journal-api/requirements/#e3-duplicate-revision)).
+   This store refuses a revision that has the same revision time as a revision that it holds for that `entry_id`.
    A database key must compare the revision as a time, because two texts with different offsets can name one instant.
+   A journal also holds at most one `vessel-registration` entry and one `equipment-inventory` entry ([rule E6](/journal-api/requirements/#e6-singleton-entry-types)).
+   This store refuses such an entry with another `entry_id` in the same journal. It accepts a new revision of the existing entry.
 
-4. Add only. Do not update a stored revision and do not delete one.
-   This store keeps an older revision when a newer revision comes in.
-   If the latest stored revision of an entry is immutable, this store refuses a new revision of that entry.
-   The refusal has the reason `immutable`.
-   This store decides on each revision when it arrives, so the order of arrival matters.
-   It refuses a revision time that `Date.parse` cannot read, with the reason `unreadable-revision`.
+4. Add only. Do not update a stored revision and do not delete one ([rule E2](/journal-api/requirements/#e2-append-only-correction)).
+   This store refuses a revision that is older than the newest stored revision of the entry ([rule E4](/journal-api/requirements/#e4-no-back-dating)).
+   After any stored revision of an entry is immutable, this store refuses each new revision of that entry ([rule E5](/journal-api/requirements/#e5-immutability)).
+   It also refuses a `device-measurement` with `immutable` set to `false`, because a measurement is always immutable.
+   `add` checks the rules in the order E3, E5, E4, E6, and the result names the rule of the refusal.
+   E3 comes first, so a second upload of a stored entry always counts as a duplicate. The rules do not fix this order.
+   This store also refuses a revision time that `Date.parse` cannot read, with the reason `unreadable-revision`. This refusal is a limit of this program and not a rule.
 
-5. To read the current state, take the revision with the latest time for each `entry_id`.
-   The method `latest` does this. It compares times and not texts, because texts with different offsets do not sort correctly.
-   The method also accepts a filter on the entry type.
+5. Give two kinds of reads, and compare revisions as times and not as texts.
+   The method `latest` gives the revision of one `entry_id` with the latest time ([rule E2](/journal-api/requirements/#e2-append-only-correction)).
+   The method `list` gives every revision of a journal, in the order of acceptance ([rule Q2](/journal-api/recommended-capabilities/#q2-revision-semantics-in-reads)).
+   The method `revisions` gives the history of one entry, the oldest revision first.
 
 6. Keep refused entries and their errors in a separate place.
    The method `reject` keeps the entry, a reason, and the list of errors. An operator can then process the entry again.
-   The list is empty when the refusal has no validation errors, for example `immutable`.
+   The list is empty when the refusal has no validation errors, for example a refusal by rule E5.
+   [Rule V4](/journal-api/requirements/#v4-rejected-payload-retention) recommends this practice for an entry that fails validation.
 
-7. An `archived` flag belongs to the storage and not to the entry.
-   Add the flag to your table or your storage records if you need it. Do not add it to the entry document.
-   [Revisions and archiving](/explanation/revisions-and-archiving/) explains why.
+7. Keep the archive mark in the storage, for each `entry_id` ([rule E7](/journal-api/requirements/#e7-archiving)).
+   The method `archive` marks an entry with all its revisions. It removes nothing, and it does not change the entry document.
+   `list` leaves out archived entries, unless the caller sets `includeArchived`. `archive` refuses an entry that is already archived.
+   In a database, the mark is a column or a table of its own. [Revisions and archiving](/explanation/revisions-and-archiving/) explains why it is not in the entry.
+   The rules do not define what happens to an archived entry later. This store still counts it for E3 to E6. A new revision of it is stored and stays archived.
 
 ## Related pages
 
 - [Build a small receiver](/tutorials/build-a-receiver/) uses this store in a working service.
+- [Requirements](/journal-api/requirements/) gives the rules that this store follows.
 - [Revisions and archiving](/explanation/revisions-and-archiving/) explains `revision`, `immutable`, and `archived`.
 - [Base entry](/reference/core/base-entry/) lists the properties that each entry has.
 - [Validate an entry](/how-to/validate-an-entry/) shows how to validate an entry before you store it.

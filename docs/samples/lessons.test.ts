@@ -1,15 +1,17 @@
 import { test } from 'node:test';
 import type { TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
-import { connect, createServer } from 'node:net';
+import { connect } from 'node:net';
 import { networkInterfaces, tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
-import { makeReaderFolder, matchedOutputs, matchOutput, normalize, recordMode } from './harness.ts';
+import { makeReaderFolder, matchedOutputs, matchOutput, normalize } from './harness.ts';
 import type { ReaderFolder } from './harness.ts';
 import { codeBlocks, rawImports, readPage, readPages, tsBlocks } from './pages.ts';
 import { lessonFiles, putReaderFiles, vesselGuideFiles } from './reader-files.ts';
+import { receiverFolder, receiverPort, startReceiver } from './receiver.ts';
+import type { Answer, Receiver } from './receiver.ts';
 import { EntryStore } from './build-a-receiver/store.ts';
 
 /** The reader's folder after lesson 1. */
@@ -400,73 +402,160 @@ function storeEntry(entryId: string, revision: string, immutable: boolean, extra
   };
 }
 
-test('store: a second revision replaces the first in latest()', () => {
+test('store: list() gives every revision in the order of acceptance, latest() the newest revision', () => {
   const store = new EntryStore();
 
   assert.deepEqual(store.add(storeEntry('a', '2021-03-08T04:00:00Z', false, { entry_type: 'departure' })), { stored: true });
   assert.deepEqual(store.add(storeEntry('b', '2021-03-08T11:30:00Z', false, { weight: 320 })), { stored: true });
-  assert.deepEqual(store.add(storeEntry('b', '2021-03-08T15:00:00Z', false, { weight: 302 })), { stored: true });
-  // An older revision is stored, but it is not the latest.
-  assert.deepEqual(store.add(storeEntry('b', '2021-03-08T12:00:00Z', false, { weight: 999 })), { stored: true });
-  // 16:00+02:00 is 14:00Z. It is earlier than 15:00Z, but it sorts later as text.
-  assert.deepEqual(store.add(storeEntry('b', '2021-03-08T16:00:00+02:00', false, { weight: 998 })), { stored: true });
+  // 17:00+02:00 is 15:00Z. It is later than 11:30Z.
+  assert.deepEqual(store.add(storeEntry('b', '2021-03-08T17:00:00+02:00', false, { weight: 302 })), { stored: true });
+  assert.deepEqual(store.add(storeEntry('c', '2021-03-08T12:00:00Z', false, { journal_id: 'another-journal' })), { stored: true });
 
-  const latest = store.latest(journalId);
-  assert.deepEqual(latest.map((item) => item.entry_id), ['a', 'b']);
-  assert.equal(latest[1]?.revision, '2021-03-08T15:00:00Z');
-  assert.equal(latest[1]?.entry.weight, 302);
-  assert.equal(latest[1]?.journal_id, journalId);
-  assert.equal(latest[1]?.entry_type, 'fishing-activity');
-  assert.equal(latest[1]?.immutable, false);
-  assert.deepEqual(store.revisions('b').map((item) => item.revision), [
-    '2021-03-08T11:30:00Z',
-    '2021-03-08T12:00:00Z',
-    '2021-03-08T16:00:00+02:00',
-    '2021-03-08T15:00:00Z',
+  assert.deepEqual(store.list(journalId).map((item) => [item.entry_id, item.revision]), [
+    ['a', '2021-03-08T04:00:00Z'],
+    ['b', '2021-03-08T11:30:00Z'],
+    ['b', '2021-03-08T17:00:00+02:00'],
   ]);
-  assert.deepEqual(store.latest(journalId, { entryType: 'departure' }).map((item) => item.entry_id), ['a']);
-  assert.deepEqual(store.latest('another-journal'), []);
+  const latest = store.latest('b');
+  assert.equal(latest?.entry.weight, 302);
+  assert.equal(latest?.journal_id, journalId);
+  assert.equal(latest?.entry_type, 'fishing-activity');
+  assert.equal(latest?.immutable, false);
+  assert.equal(store.latest('unknown'), undefined);
+  assert.deepEqual(store.revisions('b').map((item) => item.entry.weight), [320, 302]);
+  assert.deepEqual(store.list('another-journal').map((item) => item.entry_id), ['c']);
+  assert.deepEqual(store.list('no-such-journal'), []);
 });
 
-test('store: refuses a revision of an immutable entry', () => {
+test('store: E3 refuses the same revision time twice, also with another offset, also for an immutable entry', () => {
+  const store = new EntryStore();
+
+  assert.deepEqual(store.add(storeEntry('a', '2021-03-08T15:00:00Z', false)), { stored: true });
+  assert.deepEqual(store.add(storeEntry('a', '2021-03-08T15:00:00Z', false)), { stored: false, rule: 'E3' });
+  assert.deepEqual(store.add(storeEntry('a', '2021-03-08T17:00:00+02:00', false, { weight: 1 })), { stored: false, rule: 'E3' });
+  // The same time for another entry is no duplicate.
+  assert.deepEqual(store.add(storeEntry('b', '2021-03-08T15:00:00Z', false)), { stored: true });
+  assert.equal(store.revisions('a').length, 1);
+
+  // E3 comes before E5: a second upload of an immutable entry is a duplicate.
+  const measurement = { entry_type: 'device-measurement' };
+  assert.deepEqual(store.add(storeEntry('m', '2021-03-08T09:15:00Z', true, measurement)), { stored: true });
+  assert.deepEqual(store.add(storeEntry('m', '2021-03-08T09:15:00Z', true, measurement)), { stored: false, rule: 'E3' });
+  assert.deepEqual(store.add(storeEntry('m', '2021-03-08T11:15:00+02:00', true, measurement)), { stored: false, rule: 'E3' });
+  // Also a duplicate with immutable false is E3, not the measurement part of E5.
+  assert.deepEqual(store.add(storeEntry('m', '2021-03-08T09:15:00Z', false, measurement)), { stored: false, rule: 'E3' });
+  assert.equal(store.revisions('m').length, 1);
+});
+
+test('store: E4 refuses a revision that is older than the newest stored one', () => {
+  const store = new EntryStore();
+
+  assert.deepEqual(store.add(storeEntry('a', '2021-03-08T11:30:00Z', false)), { stored: true });
+  assert.deepEqual(store.add(storeEntry('a', '2021-03-08T15:00:00Z', false)), { stored: true });
+  assert.deepEqual(store.add(storeEntry('a', '2021-03-08T12:00:00Z', false)), { stored: false, rule: 'E4' });
+  // 16:00+02:00 is 14:00Z. It is earlier than 15:00Z, but it sorts later as text.
+  assert.deepEqual(store.add(storeEntry('a', '2021-03-08T16:00:00+02:00', false)), { stored: false, rule: 'E4' });
+  assert.deepEqual(store.revisions('a').map((item) => item.revision), ['2021-03-08T11:30:00Z', '2021-03-08T15:00:00Z']);
+  assert.deepEqual(store.add(storeEntry('a', '2021-03-08T16:00:00Z', false)), { stored: true });
+});
+
+test('store: E5 refuses a newer revision once a stored revision is immutable, and refuses a device-measurement with immutable false', () => {
   const store = new EntryStore();
 
   assert.deepEqual(store.add(storeEntry('a', '2021-03-08T04:00:00Z', true)), { stored: true });
-  assert.deepEqual(store.add(storeEntry('a', '2021-03-08T06:00:00Z', true)), { stored: false, reason: 'immutable' });
-  assert.deepEqual(store.add(storeEntry('a', '2021-03-08T07:00:00Z', false)), { stored: false, reason: 'immutable' });
+  assert.deepEqual(store.add(storeEntry('a', '2021-03-08T06:00:00Z', true)), { stored: false, rule: 'E5' });
+  assert.deepEqual(store.add(storeEntry('a', '2021-03-08T07:00:00Z', false)), { stored: false, rule: 'E5' });
+  // E5 comes before E4: an older revision of an immutable entry is refused by E5.
+  assert.deepEqual(store.add(storeEntry('a', '2021-03-08T03:00:00Z', false)), { stored: false, rule: 'E5' });
   assert.equal(store.revisions('a').length, 1);
 
   // A mutable entry that becomes immutable with its second revision.
   assert.deepEqual(store.add(storeEntry('b', '2021-03-08T04:00:00Z', false)), { stored: true });
   assert.deepEqual(store.add(storeEntry('b', '2021-03-08T05:00:00Z', true)), { stored: true });
-  assert.deepEqual(store.add(storeEntry('b', '2021-03-08T06:00:00Z', false)), { stored: false, reason: 'immutable' });
+  assert.deepEqual(store.add(storeEntry('b', '2021-03-08T06:00:00Z', false)), { stored: false, rule: 'E5' });
+
+  // A device-measurement is always immutable, also as the first revision of an entry.
+  const measurement = { entry_type: 'device-measurement' };
+  assert.deepEqual(store.add(storeEntry('m', '2021-03-08T09:15:00Z', false, measurement)), { stored: false, rule: 'E5' });
+  assert.deepEqual(store.revisions('m'), []);
+  assert.deepEqual(store.add(storeEntry('m', '2021-03-08T09:15:00Z', true, measurement)), { stored: true });
 });
 
-test('store: refuses the same revision time twice, also with another offset', () => {
+test('store: E6 refuses a second vessel-registration and a second equipment-inventory with another entry_id in the same journal, accepts one in another journal, and accepts a newer revision of the first', () => {
   const store = new EntryStore();
 
+  for (const entryType of ['vessel-registration', 'equipment-inventory']) {
+    const type = { entry_type: entryType };
+    assert.deepEqual(store.add(storeEntry(`${entryType}-1`, '2021-03-08T03:00:00Z', false, type)), { stored: true });
+    assert.deepEqual(store.add(storeEntry(`${entryType}-2`, '2021-03-08T04:00:00Z', false, type)), { stored: false, rule: 'E6' });
+    assert.deepEqual(store.add(storeEntry(`${entryType}-3`, '2021-03-08T04:00:00Z', false, { ...type, journal_id: 'another-journal' })), { stored: true });
+    assert.deepEqual(store.add(storeEntry(`${entryType}-1`, '2021-03-08T05:00:00Z', false, type)), { stored: true });
+    assert.deepEqual(store.revisions(`${entryType}-2`), []);
+  }
+  // Other entry types have no limit.
+  assert.deepEqual(store.add(storeEntry('f-1', '2021-03-08T03:00:00Z', false)), { stored: true });
+  assert.deepEqual(store.add(storeEntry('f-2', '2021-03-08T03:00:00Z', false)), { stored: true });
+});
+
+test('store: an archived entry is not in list() by default, is in list() with includeArchived, and a second archive answers already-archived', () => {
+  const store = new EntryStore();
+  store.add(storeEntry('a', '2021-03-08T11:30:00Z', false));
+  store.add(storeEntry('a', '2021-03-08T15:00:00Z', false));
+  store.add(storeEntry('b', '2021-03-08T12:00:00Z', false));
+
+  assert.equal(store.isArchived('a'), false);
+  assert.equal(store.archive('a'), 'archived');
+  assert.equal(store.archive('a'), 'already-archived');
+  assert.equal(store.archive('unknown'), 'unknown');
+  assert.equal(store.isArchived('a'), true);
+  assert.equal(store.isArchived('unknown'), false);
+
+  assert.deepEqual(store.list(journalId).map((item) => item.entry_id), ['b']);
+  assert.deepEqual(store.list(journalId, { includeArchived: true }).map((item) => item.entry_id), ['a', 'a', 'b']);
+  // Archiving removes nothing.
+  assert.equal(store.revisions('a').length, 2);
+  assert.equal(store.latest('a')?.revision, '2021-03-08T15:00:00Z');
+});
+
+test('store: a new revision of an archived entry is stored and stays archived', () => {
+  const store = new EntryStore();
+  store.add(storeEntry('a', '2021-03-08T11:30:00Z', false));
+  store.archive('a');
+
   assert.deepEqual(store.add(storeEntry('a', '2021-03-08T15:00:00Z', false)), { stored: true });
-  assert.deepEqual(store.add(storeEntry('a', '2021-03-08T15:00:00Z', false)), { stored: false, reason: 'duplicate-revision' });
-  assert.deepEqual(store.add(storeEntry('a', '2021-03-08T17:00:00+02:00', false)), { stored: false, reason: 'duplicate-revision' });
-  // The same time for another entry is no duplicate.
-  assert.deepEqual(store.add(storeEntry('b', '2021-03-08T15:00:00Z', false)), { stored: true });
-  assert.equal(store.revisions('a').length, 1);
+  assert.equal(store.isArchived('a'), true);
+  assert.equal(store.latest('a')?.revision, '2021-03-08T15:00:00Z');
+  assert.deepEqual(store.list(journalId), []);
+  assert.equal(store.list(journalId, { includeArchived: true }).length, 2);
+  // The lifecycle rules still count the archived revisions.
+  assert.deepEqual(store.add(storeEntry('a', '2021-03-08T15:00:00Z', false)), { stored: false, rule: 'E3' });
+  assert.deepEqual(store.add(storeEntry('a', '2021-03-08T12:00:00Z', false)), { stored: false, rule: 'E4' });
+});
+
+test('store: E6 still counts an archived singleton entry', () => {
+  const store = new EntryStore();
+  const inventory = { entry_type: 'equipment-inventory' };
+  store.add(storeEntry('i-1', '2021-03-08T03:00:00Z', false, inventory));
+  store.archive('i-1');
+
+  assert.deepEqual(store.add(storeEntry('i-2', '2021-03-08T04:00:00Z', false, inventory)), { stored: false, rule: 'E6' });
+  assert.deepEqual(store.revisions('i-2'), []);
 });
 
 test('store: keeps a rejected entry with its reason and its errors', () => {
   const store = new EntryStore();
   const entry = { entry_type: 'arrival' };
-  const errors = [{ message: "must have required property 'port'", params: { missingProperty: 'port' } }];
+  const errors = [{ path: '', message: "must have required property 'port'", params: { missingProperty: 'port' } }];
 
   assert.deepEqual(store.rejected(), []);
-  store.reject(entry, 'invalid-entry', errors);
-  store.reject('not json', 'not-a-json-object');
+  store.reject(entry, 'V1', errors);
+  store.reject('not json', 'V1');
 
   assert.deepEqual(store.rejected(), [
-    { entry, reason: 'invalid-entry', errors },
-    { entry: 'not json', reason: 'not-a-json-object', errors: [] },
+    { entry, reason: 'V1', errors },
+    { entry: 'not json', reason: 'V1', errors: [] },
   ]);
-  assert.deepEqual(store.latest(journalId), []);
+  assert.deepEqual(store.list(journalId), []);
 });
 
 test('store: refuses a revision time that it cannot read', () => {
@@ -474,15 +563,17 @@ test('store: refuses a revision time that it cannot read', () => {
   // The date-time format of the schema accepts this text. Date.parse cannot read it.
   const unreadable = '2021-03-08T17:00:00+02';
   assert.ok(Number.isNaN(Date.parse(unreadable)));
+  const refused = { stored: false, rule: null, reason: 'unreadable-revision' };
 
-  assert.deepEqual(store.add(storeEntry('a', unreadable, false)), { stored: false, reason: 'unreadable-revision' });
-  assert.deepEqual(store.add(storeEntry('a', unreadable, false)), { stored: false, reason: 'unreadable-revision' });
+  assert.deepEqual(store.add(storeEntry('a', unreadable, false)), refused);
+  assert.deepEqual(store.add(storeEntry('a', unreadable, false)), refused);
   assert.deepEqual(store.revisions('a'), []);
 
-  // Also after a readable revision, and before the immutable rule.
+  // Also after a readable revision, and before the rules E3 to E6.
   assert.deepEqual(store.add(storeEntry('a', '2021-03-08T15:00:00Z', true)), { stored: true });
-  assert.deepEqual(store.add(storeEntry('a', unreadable, false)), { stored: false, reason: 'unreadable-revision' });
-  assert.equal(store.latest(journalId)[0]?.revision, '2021-03-08T15:00:00Z');
+  assert.deepEqual(store.add(storeEntry('a', unreadable, false)), refused);
+  assert.deepEqual(store.add(storeEntry('m', unreadable, false, { entry_type: 'device-measurement' })), refused);
+  assert.equal(store.latest('a')?.revision, '2021-03-08T15:00:00Z');
 });
 
 const entryTypes = [
@@ -531,210 +622,276 @@ test('entryFor: knows the ten entry types and no other', (t) => {
   for (const type of [...unknownTypes, '(absent)', '(number)']) assert.equal(result.get(type), null, type);
 });
 
-/** The reader's folder after lesson 5: lesson 4 complete, and the receiver. */
-function receiverFolder(): ReaderFolder {
-  const folder = correctedTripFolder();
-  putReaderFiles(folder, lessonFiles, [
-    'trip/departure-revision-2.json',
-    'entry-classes.ts',
-    'store.ts',
-    'server.ts',
-    'refused/arrival-without-port.json',
-  ]);
-  return folder;
+// The receiver. startReceiver, receiverFolder and receiverPort are in receiver.ts.
+
+const departureId = '1b0c5e2a-7d14-4f6b-9a3e-2c8d5f1a7b01';
+const fishingActivityId = '2c1d6f3b-8e25-4a7c-8b4f-3d9e6a2b8c02';
+const inventoryId = '5f4a9c6e-1b58-4d0f-9e7c-6a2b9d5e1f05';
+const positionId = '6a5b0d7f-2c69-4e1a-8f8d-7b3c0e6f2a06';
+const storedAnswer = { code: 200, message: 'The entry is stored.', warning: [] };
+
+/** The path of an output file of the lesson, below docs/. */
+function receiverOutput(name: string): string {
+  return `samples/build-a-receiver/output/${name}`;
 }
 
-/** A free port. Record mode uses port 3000, because the page shows it. */
-async function receiverPort(): Promise<number> {
-  if (recordMode) return 3000;
-  const probe = createServer();
-  // The same host as the receiver, so that the port is free for the same address.
-  await new Promise<void>((resolveListen) => probe.listen(0, 'localhost', resolveListen));
-  const address = probe.address();
-  await new Promise<void>((resolveClose) => probe.close(() => resolveClose()));
-  if (address === null || typeof address === 'string') throw new Error('No free port.');
-  return address.port;
+/** Reads a file below docs/ as JSON. */
+function readDocsJson(repoPath: string): Record<string, unknown> {
+  return JSON.parse(readFileSync(resolve(import.meta.dirname, '..', repoPath), 'utf8')) as Record<string, unknown>;
 }
 
-interface Receiver {
-  folder: ReaderFolder;
-  url: string;
-  /** Posts a body as `curl --data` does. Returns the status and the body text. */
-  post(body: string): Promise<{ status: number; body: string }>;
-  /** Posts a file of the reader's folder. */
-  send(readerPath: string): Promise<{ status: number; body: string }>;
-  get(path: string): Promise<{ status: number; body: string }>;
-  stdout(): string;
+/** Asserts the status, and the code and error.rule of an error answer. Returns the parsed body. */
+function assertRefused(answer: Answer, status: number, rule: string | undefined): Record<string, unknown> & { error?: Record<string, unknown> } {
+  assert.equal(answer.status, status, answer.body);
+  const body = JSON.parse(answer.body) as Record<string, unknown> & { error?: Record<string, unknown> };
+  assert.equal(body.code, status, answer.body);
+  assert.equal(typeof body.message, 'string', answer.body);
+  assert.equal(body.error?.rule, rule, answer.body);
+  return body;
 }
 
-/** Starts the receiver in a reader folder. Stops it and removes the folder after the test. */
-async function startReceiver(t: TestContext): Promise<Receiver> {
-  const folder = receiverFolder();
-  // dispose() kills a server that still runs. stop() waits until it has stopped.
-  t.after(() => folder.dispose());
-  const port = await receiverPort();
-  const server = await folder.start('server.ts', { PORT: String(port) });
-  t.after(() => server.stop());
-  const url = `http://localhost:${port}`;
-  const answer = async (response: Response): Promise<{ status: number; body: string }> => ({ status: response.status, body: await response.text() });
-  const post = async (body: string) => answer(await fetch(`${url}/entries`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }));
-  return {
-    folder,
-    url,
-    post,
-    send: (readerPath) => post(readFileSync(join(folder.dir, readerPath), 'utf8')),
-    get: async (path) => answer(await fetch(`${url}${path}`)),
-    stdout: () => server.stdout(),
-  };
-}
-
-test('lesson 5: accepts the departure', async (t) => {
-  const receiver = await startReceiver(t);
-  matchOutput(receiver.stdout(), 'samples/build-a-receiver/output/start.txt');
-
-  const answer = await receiver.send('trip/departure.json');
-
-  assert.equal(answer.status, 201, answer.body);
-  assert.deepEqual(JSON.parse(answer.body), {
-    accepted: true,
-    entry_type: 'departure',
-    entry_id: '1b0c5e2a-7d14-4f6b-9a3e-2c8d5f1a7b01',
-    revision: '2021-03-08T04:00:00Z',
-  });
-  assert.ok(answer.body.endsWith('}\n'), answer.body);
-  matchOutput(answer.body, 'samples/build-a-receiver/output/departure.txt');
-
-  for (const name of ['fishing-activity', 'end-of-fishing', 'arrival']) {
-    const other = await receiver.send(`trip/${name}.json`);
-    assert.equal(other.status, 201, other.body);
-    assert.equal(JSON.parse(other.body).entry_type, name);
-    matchOutput(other.body, `samples/build-a-receiver/output/${name}.txt`);
-  }
-});
-
-test('lesson 5: refuses an arrival without port with the error list', async (t) => {
-  const receiver = await startReceiver(t);
-
-  const answer = await receiver.send('refused/arrival-without-port.json');
-
-  assert.equal(answer.status, 422, answer.body);
-  const body = JSON.parse(answer.body);
-  assert.equal(body.accepted, false);
-  assert.equal(body.reason, 'invalid-entry');
-  assert.equal(body.errors.length, 1, answer.body);
-  assert.deepEqual(Object.keys(body.errors[0]), ['message', 'params']);
-  assert.deepEqual(body.errors[0].params, { missingProperty: 'port' });
-  assert.ok(answer.body.includes('port'), answer.body);
-  assert.ok(!answer.body.includes('dataPath'), answer.body);
-  assert.ok(!answer.body.includes('instancePath'), answer.body);
-  matchOutput(answer.body, 'samples/build-a-receiver/output/arrival-without-port.txt');
-
-  // The refused entry is not stored.
-  const journal = JSON.parse((await receiver.get(`/entries?journal_id=${journalId}`)).body);
-  assert.deepEqual(journal.entries, []);
-});
-
-test('lesson 5: refuses an unknown journal and an unknown entry type', async (t) => {
-  const receiver = await startReceiver(t);
-  const departure = JSON.parse(readFileSync(join(receiver.folder.dir, 'trip/departure.json'), 'utf8'));
-
-  const unknownJournal = await receiver.post(JSON.stringify({ ...departure, journal_id: '00000000-0000-4000-8000-000000000000' }));
-  const noJournal = await receiver.post(JSON.stringify({ ...departure, journal_id: undefined }));
-  const unknownType = await receiver.post(JSON.stringify({ ...departure, entry_type: 'depart' }));
-  const constructorType = await receiver.post(JSON.stringify({ ...departure, entry_type: 'constructor' }));
-  // Rule 2 comes before rule 3: an unknown journal and an unknown type give the journal refusal.
-  const both = await receiver.post(JSON.stringify({ ...departure, journal_id: '00000000-0000-4000-8000-000000000000', entry_type: 'depart' }));
-
-  for (const answer of [unknownJournal, noJournal, both]) {
-    assert.equal(answer.status, 422, answer.body);
-    assert.deepEqual(JSON.parse(answer.body), { accepted: false, reason: 'unknown-journal' });
-  }
-  for (const answer of [unknownType, constructorType]) {
-    assert.equal(answer.status, 422, answer.body);
-    assert.deepEqual(JSON.parse(answer.body), { accepted: false, reason: 'unknown-entry-type' });
-  }
-
-  const unknownList = await receiver.get('/entries?journal_id=00000000-0000-4000-8000-000000000000');
-  assert.equal(unknownList.status, 404, unknownList.body);
-  const journal = JSON.parse((await receiver.get(`/entries?journal_id=${journalId}`)).body);
-  assert.deepEqual(journal.entries, []);
-});
-
-test('lesson 5: refuses the same revision twice and the immutable departure revision', async (t) => {
-  const receiver = await startReceiver(t);
-  for (const name of ['departure', 'fishing-activity']) assert.equal((await receiver.send(`trip/${name}.json`)).status, 201);
-
-  const first = await receiver.send('trip/fishing-activity-revision-2.json');
-  const again = await receiver.send('trip/fishing-activity-revision-2.json');
-  const immutable = await receiver.send('trip/departure-revision-2.json');
-
-  assert.equal(first.status, 201, first.body);
-  assert.deepEqual(JSON.parse(first.body), {
-    accepted: true,
-    entry_type: 'fishing-activity',
-    entry_id: '2c1d6f3b-8e25-4a7c-8b4f-3d9e6a2b8c02',
-    revision: '2021-03-08T15:00:00Z',
-  });
-  assert.equal(again.status, 409, again.body);
-  assert.deepEqual(JSON.parse(again.body), { accepted: false, reason: 'duplicate-revision' });
-  assert.equal(immutable.status, 409, immutable.body);
-  assert.deepEqual(JSON.parse(immutable.body), { accepted: false, reason: 'immutable' });
-  matchOutput(first.body, 'samples/build-a-receiver/output/fishing-activity-revision-2.txt');
-  matchOutput(again.body, 'samples/build-a-receiver/output/fishing-activity-revision-2-again.txt');
-  matchOutput(immutable.body, 'samples/build-a-receiver/output/departure-revision-2.txt');
-});
-
-test('lesson 5: lists the latest revision of each entry', async (t) => {
-  const receiver = await startReceiver(t);
-  // The posts of the lesson, in the order of the page, and the output file of each answer.
-  const posts = [
-    ['trip/departure.json', 'departure.txt'],
-    ['trip/fishing-activity.json', 'fishing-activity.txt'],
-    ['trip/end-of-fishing.json', 'end-of-fishing.txt'],
-    ['trip/arrival.json', 'arrival.txt'],
-    ['refused/arrival-without-port.json', 'arrival-without-port.txt'],
-    ['trip/fishing-activity-revision-2.json', 'fishing-activity-revision-2.txt'],
-    ['trip/fishing-activity-revision-2.json', 'fishing-activity-revision-2-again.txt'],
-    ['trip/departure-revision-2.json', 'departure-revision-2.txt'],
-  ];
-  for (const [file, output] of posts) {
-    const posted = await receiver.send(file ?? '');
-    matchOutput(posted.body, `samples/build-a-receiver/output/${output}`);
-  }
-
-  const answer = await receiver.get(`/entries?journal_id=${journalId}`);
-
+/** Asserts that an answer is the success answer of a submission. */
+function assertStored(answer: Answer): void {
   assert.equal(answer.status, 200, answer.body);
-  const body = JSON.parse(answer.body);
-  assert.equal(body.journal_id, journalId);
-  assert.deepEqual(body.entries.map((entry: { entry_type: string }) => entry.entry_type), ['departure', 'fishing-activity', 'end-of-fishing', 'arrival']);
-  const read = (repoPath: string): unknown => JSON.parse(readFileSync(resolve(import.meta.dirname, '..', repoPath), 'utf8'));
-  assert.deepEqual(body.entries, [
-    read('examples/entry/departure/fishing-trip.json'),
-    read('examples/entry/fishing-activity/fishing-trip-revision-2.json'),
-    read('examples/entry/end-of-fishing/fishing-trip.json'),
-    read('examples/entry/arrival/fishing-trip.json'),
-  ]);
-  assert.ok(answer.body.includes('302'), answer.body);
-  assert.ok(!answer.body.includes('320'), answer.body);
-  assert.ok(!answer.body.includes('NLHAR'), answer.body);
-  matchOutput(answer.body, 'samples/build-a-receiver/output/journal.txt');
+  assert.deepEqual(JSON.parse(answer.body), storedAnswer);
+}
+
+/** Posts a file of the reader's folder with some properties changed. */
+function sendChanged(receiver: Receiver, readerPath: string, changes: Record<string, unknown>): Promise<Answer> {
+  return receiver.post(JSON.stringify({ ...readReaderJson(receiver.folder, readerPath), ...changes }));
+}
+
+test('lesson 5: the requests of the page, in page order', async (t) => {
+  const receiver = await startReceiver(t);
+  assert.ok(receiver.stdout().includes(journalId), receiver.stdout());
+  matchOutput(receiver.stdout(), receiverOutput('start.txt'));
+
+  // Steps 4 and 5: the four entries of lesson 3. Each answer is the same.
+  for (const name of ['departure', 'fishing-activity', 'end-of-fishing', 'arrival']) {
+    const answer = await receiver.send(`trip/${name}.json`);
+    assertStored(answer);
+    assert.ok(answer.body.endsWith('}\n'), answer.body);
+    matchOutput(answer.body, receiverOutput('stored.txt'));
+  }
+
+  // Step 6: an arrival without port.
+  const withoutPort = await receiver.send('refused/arrival-without-port.json');
+  const issues = assertRefused(withoutPort, 422, 'V1').error?.issues as { path: string; params: unknown }[];
+  assert.equal(issues.length, 1, withoutPort.body);
+  assert.deepEqual(Object.keys(issues[0] ?? {}), ['path', 'message', 'params']);
+  assert.equal(issues[0]?.path, '');
+  assert.deepEqual(issues[0]?.params, { missingProperty: 'port' });
+  matchOutput(withoutPort.body, receiverOutput('arrival-without-port.txt'));
+
+  // Step 7: the corrections of lesson 4.
+  const revision2 = await receiver.send('trip/fishing-activity-revision-2.json');
+  assertStored(revision2);
+  matchOutput(revision2.body, receiverOutput('stored.txt'));
+  const again = await receiver.send('trip/fishing-activity-revision-2.json');
+  assertRefused(again, 400, 'E3');
+  matchOutput(again.body, receiverOutput('fishing-activity-revision-2-again.txt'));
+  const immutable = await receiver.send('trip/departure-revision-2.json');
+  assertRefused(immutable, 423, 'E5');
+  matchOutput(immutable.body, receiverOutput('departure-revision-2.txt'));
+
+  // Step 8: the list has every revision. The read of one entry gives the latest revision.
+  const list = await receiver.get(`/journals/entries?journalId=${journalId}`);
+  assert.equal(list.status, 200, list.body);
+  assert.deepEqual(JSON.parse(list.body), {
+    items: [
+      readDocsJson('examples/entry/departure/fishing-trip.json'),
+      readDocsJson('examples/entry/fishing-activity/fishing-trip.json'),
+      readDocsJson('examples/entry/end-of-fishing/fishing-trip.json'),
+      readDocsJson('examples/entry/arrival/fishing-trip.json'),
+      readDocsJson('examples/entry/fishing-activity/fishing-trip-revision-2.json'),
+    ],
+    limit: 10,
+    skip: 0,
+    total: 5,
+  });
+  assert.ok(!list.body.includes('NLHAR'), list.body);
+  matchOutput(list.body, receiverOutput('list.txt'));
+  const latest = await receiver.get(`/journals/entries/${fishingActivityId}`);
+  assert.equal(latest.status, 200, latest.body);
+  assert.deepEqual(JSON.parse(latest.body), readDocsJson('examples/entry/fishing-activity/fishing-trip-revision-2.json'));
+  matchOutput(latest.body, receiverOutput('latest.txt'));
+
+  // Step 9: the inventory and the position of lesson 2, and the position again.
+  for (const name of ['equipment-inventory', 'position']) {
+    const answer = await receiver.send(`measurements/${name}.json`);
+    assertStored(answer);
+    matchOutput(answer.body, receiverOutput('stored.txt'));
+  }
+  const positionAgain = await receiver.send('measurements/position.json');
+  assertRefused(positionAgain, 400, 'E3');
+  matchOutput(positionAgain.body, receiverOutput('position-again.txt'));
+
+  // Step 10: archive the position, and read it again.
+  const archive = await receiver.delete(`/journals/entries/${positionId}`);
+  assert.equal(archive.status, 200, archive.body);
+  assert.deepEqual(Object.keys(JSON.parse(archive.body)), ['code', 'message']);
+  assert.equal(JSON.parse(archive.body).code, 200);
+  matchOutput(archive.body, receiverOutput('archive.txt'));
+  const archived = await receiver.get(`/journals/entries/${positionId}`);
+  assertRefused(archived, 410, undefined);
+  matchOutput(archived.body, receiverOutput('archived.txt'));
 });
 
-test('lesson 5: a body that is not JSON, an array, and an empty body get a client error', async (t) => {
+test('lesson 5: a body that is not a JSON object answers 422 with rule V1', async (t) => {
   const receiver = await startReceiver(t);
 
   for (const body of ['not json', '{"journal_id":', '[]', '[{"entry_type":"departure"}]', 'null', '"departure"', '42', 'true', '']) {
     const answer = await receiver.post(body);
-    assert.equal(answer.status, 400, `${JSON.stringify(body)}: ${answer.body}`);
-    assert.deepEqual(JSON.parse(answer.body), { accepted: false, reason: 'not-a-json-object' });
+    assert.equal(answer.status, 422, `${JSON.stringify(body)}: ${answer.body}`);
+    const parsed = JSON.parse(answer.body);
+    assert.equal(parsed.code, 422);
+    assert.deepEqual(parsed.error, { rule: 'V1' });
   }
 
   // The receiver still runs and accepts an entry.
-  const departure = await receiver.send('trip/departure.json');
-  assert.equal(departure.status, 201, departure.body);
-  const unknownRoute = await receiver.get('/journals');
-  assert.equal(unknownRoute.status, 404, unknownRoute.body);
+  assertStored(await receiver.send('trip/departure.json'));
+});
+
+test('lesson 5: an unknown entry type answers 422 with rule V1, before the journal is checked', async (t) => {
+  const receiver = await startReceiver(t);
+  const otherJournal = '00000000-0000-4000-8000-000000000000';
+
+  for (const changes of [{ entry_type: 'depart' }, { entry_type: 'constructor' }, { entry_type: 'depart', journal_id: otherJournal }]) {
+    const body = assertRefused(await sendChanged(receiver, 'trip/departure.json', changes), 422, 'V1');
+    assert.deepEqual(body.error, { rule: 'V1' });
+  }
+  // Without journal_id, the entry is not valid for the schema.
+  const noJournal = assertRefused(await sendChanged(receiver, 'trip/departure.json', { journal_id: undefined }), 422, 'V1');
+  assert.deepEqual((noJournal.error?.issues as { params: unknown }[]).map((issue) => issue.params), [{ missingProperty: 'journal_id' }]);
+
+  const list = JSON.parse((await receiver.get(`/journals/entries?journalId=${journalId}`)).body);
+  assert.deepEqual(list.items, []);
+});
+
+test('lesson 5: an unknown journal answers 404 with rule J1', async (t) => {
+  const receiver = await startReceiver(t);
+  const otherJournal = '00000000-0000-4000-8000-000000000000';
+
+  const body = assertRefused(await sendChanged(receiver, 'trip/departure.json', { journal_id: otherJournal }), 404, 'J1');
+  assert.deepEqual(body.error, { rule: 'J1' });
+  const list = await receiver.get(`/journals/entries?journalId=${otherJournal}`);
+  assert.equal(list.status, 404, list.body);
+  assert.equal(JSON.parse(list.body).code, 404);
+});
+
+test('lesson 5: a second upload of a stored entry answers 400 with rule E3, also for an immutable entry and with another offset', async (t) => {
+  const receiver = await startReceiver(t);
+  assertStored(await receiver.send('trip/departure.json'));
+  assertStored(await receiver.send('trip/fishing-activity.json'));
+
+  // The departure is immutable. A second upload is still a duplicate (E3), not E5.
+  assertRefused(await receiver.send('trip/departure.json'), 400, 'E3');
+  // 06:00+02:00 is the same instant as 04:00Z.
+  assertRefused(await sendChanged(receiver, 'trip/departure.json', { revision: '2021-03-08T06:00:00+02:00' }), 400, 'E3');
+  assertRefused(await receiver.send('trip/fishing-activity.json'), 400, 'E3');
+  // The same revision with another payload is also a duplicate.
+  assertRefused(await sendChanged(receiver, 'trip/fishing-activity.json', { remarks: 'changed' }), 400, 'E3');
+
+  assert.equal(JSON.parse((await receiver.get(`/journals/entries?journalId=${journalId}`)).body).total, 2);
+});
+
+test('lesson 5: an older revision answers 400 with rule E4', async (t) => {
+  const receiver = await startReceiver(t);
+  assertStored(await receiver.send('trip/fishing-activity.json'));
+  assertStored(await receiver.send('trip/fishing-activity-revision-2.json'));
+
+  // 12:00Z is after the first revision (11:30Z), but before the second (15:00Z).
+  assertRefused(await sendChanged(receiver, 'trip/fishing-activity.json', { revision: '2021-03-08T12:00:00Z' }), 400, 'E4');
+
+  const latest = JSON.parse((await receiver.get(`/journals/entries/${fishingActivityId}`)).body);
+  assert.equal(latest.revision, '2021-03-08T15:00:00Z');
+});
+
+test('lesson 5: the measurements of lesson 2, a repeated upload, and a copy with immutable false', async (t) => {
+  const receiver = await startReceiver(t);
+
+  assertStored(await receiver.send('measurements/equipment-inventory.json'));
+  assertStored(await receiver.send('measurements/position.json'));
+  assertRefused(await receiver.send('measurements/position.json'), 400, 'E3');
+  // A new measurement with immutable false. E5: a device-measurement is always immutable.
+  const mutable = { entry_id: '9d3c1b7a-4e2f-4a6b-8c5d-0e1f2a3b4c5d', immutable: false };
+  assertRefused(await sendChanged(receiver, 'measurements/position.json', mutable), 423, 'E5');
+  // A second inventory with another entry_id. E6: one equipment-inventory for each journal.
+  const second = { entry_id: '7e6d5c4b-3a29-4180-9f7e-6d5c4b3a2918', revision: '2021-03-09T03:30:00Z' };
+  assertRefused(await sendChanged(receiver, 'measurements/equipment-inventory.json', second), 409, 'E6');
+
+  const list = JSON.parse((await receiver.get(`/journals/entries?journalId=${journalId}`)).body);
+  assert.deepEqual(list.items.map((item: { entry_id: string }) => item.entry_id), [inventoryId, positionId]);
+});
+
+test('lesson 5: the list pages with limit and skip, and refuses a page value that is not a whole number of 0 or more', async (t) => {
+  const receiver = await startReceiver(t);
+  for (const name of ['departure', 'fishing-activity', 'end-of-fishing', 'arrival', 'fishing-activity-revision-2']) {
+    assertStored(await receiver.send(`trip/${name}.json`));
+  }
+  const list = async (query: string): Promise<Answer> => receiver.get(`/journals/entries?journalId=${journalId}${query}`);
+
+  const page = await list('&limit=2&skip=1');
+  assert.equal(page.status, 200, page.body);
+  const parsed = JSON.parse(page.body);
+  assert.deepEqual(parsed.items.map((item: { entry_type: string }) => item.entry_type), ['fishing-activity', 'end-of-fishing']);
+  assert.deepEqual([parsed.limit, parsed.skip, parsed.total], [2, 1, 5]);
+
+  // A skip past the end gives no items and the right total.
+  for (const skip of ['5', '99']) {
+    const past = await list(`&skip=${skip}`);
+    assert.equal(past.status, 200, past.body);
+    assert.deepEqual(JSON.parse(past.body), { items: [], limit: 10, skip: Number(skip), total: 5 });
+  }
+  const empty = JSON.parse((await list('&limit=0')).body);
+  assert.deepEqual([empty.items, empty.total], [[], 5]);
+
+  for (const query of ['&limit=abc', '&limit=-1', '&skip=1.5', '&limit=', '&skip=1e3', '&limit=+2']) {
+    const bad = await list(query);
+    assertRefused(bad, 400, undefined);
+  }
+  // journalId is required.
+  assertRefused(await receiver.get('/journals/entries'), 400, undefined);
+});
+
+test('lesson 5: archive an entry, read it, archive it again, and list it with includeArchived', async (t) => {
+  const receiver = await startReceiver(t);
+  for (const name of ['departure', 'fishing-activity', 'fishing-activity-revision-2']) assertStored(await receiver.send(`trip/${name}.json`));
+
+  const archive = await receiver.delete(`/journals/entries/${fishingActivityId}`);
+  assert.equal(archive.status, 200, archive.body);
+  assert.equal(JSON.parse(archive.body).code, 200);
+  assertRefused(await receiver.get(`/journals/entries/${fishingActivityId}`), 410, undefined);
+  // E7: the archiving of an archived entry is rejected.
+  assertRefused(await receiver.delete(`/journals/entries/${fishingActivityId}`), 410, 'E7');
+  const unknownId = '00000000-0000-4000-8000-000000000000';
+  assertRefused(await receiver.delete(`/journals/entries/${unknownId}`), 404, undefined);
+  assertRefused(await receiver.get(`/journals/entries/${unknownId}`), 404, undefined);
+
+  const without = JSON.parse((await receiver.get(`/journals/entries?journalId=${journalId}`)).body);
+  assert.deepEqual(without.items.map((item: { entry_id: string }) => item.entry_id), [departureId]);
+  assert.equal(without.total, 1);
+  const withArchived = JSON.parse((await receiver.get(`/journals/entries?journalId=${journalId}&includeArchived=true`)).body);
+  assert.deepEqual(withArchived.items.map((item: { revision: string }) => item.revision), [
+    '2021-03-08T04:00:00Z',
+    '2021-03-08T11:30:00Z',
+    '2021-03-08T15:00:00Z',
+  ]);
+  assert.equal(withArchived.total, 3);
+});
+
+test('lesson 5: a new revision of an archived entry is stored and stays archived, and E6 still counts the archived entry', async (t) => {
+  const receiver = await startReceiver(t);
+  assertStored(await receiver.send('measurements/equipment-inventory.json'));
+  assert.equal((await receiver.delete(`/journals/entries/${inventoryId}`)).status, 200);
+
+  assertStored(await sendChanged(receiver, 'measurements/equipment-inventory.json', { revision: '2021-03-09T03:30:00Z' }));
+  assertRefused(await receiver.get(`/journals/entries/${inventoryId}`), 410, undefined);
+  const second = { entry_id: '7e6d5c4b-3a29-4180-9f7e-6d5c4b3a2918', revision: '2021-03-10T03:30:00Z' };
+  assertRefused(await sendChanged(receiver, 'measurements/equipment-inventory.json', second), 409, 'E6');
+
+  const withArchived = JSON.parse((await receiver.get(`/journals/entries?journalId=${journalId}&includeArchived=true`)).body);
+  assert.equal(withArchived.total, 2);
 });
 
 /** The first IPv4 address of this machine that is not a loopback address. */
@@ -768,11 +925,11 @@ test('lesson 5: the receiver listens on localhost only', async (t) => {
   const port = Number(new URL(receiver.url).port);
 
   assert.equal(await connects(address, port), false, `The receiver answers on ${address}:${port}.`);
-  assert.equal((await receiver.send('trip/departure.json')).status, 201);
+  assertStored(await receiver.send('trip/departure.json'));
 });
 
 /** Sends a request with a raw request target, which fetch does not allow. */
-function rawRequest(url: string, method: string, path: string): Promise<{ status: number; body: string }> {
+function rawRequest(url: string, method: string, path: string): Promise<Answer> {
   return new Promise((resolveRequest, rejectRequest) => {
     const request = httpRequest(url, { method, path }, (response) => {
       let body = '';
@@ -787,44 +944,41 @@ function rawRequest(url: string, method: string, path: string): Promise<{ status
   });
 }
 
-test('lesson 5: refuses a revision time that the store cannot read', async (t) => {
+test('lesson 5: refuses a revision time that the program cannot read with 422 and no rule', async (t) => {
   const receiver = await startReceiver(t);
-  const activity = JSON.parse(readFileSync(join(receiver.folder.dir, 'trip/fishing-activity.json'), 'utf8'));
-  const body = JSON.stringify({ ...activity, revision: '2021-03-08T17:00:00+02' });
+  const unreadable = { revision: '2021-03-08T17:00:00+02' };
 
-  for (const answer of [await receiver.post(body), await receiver.post(body)]) {
-    assert.equal(answer.status, 409, answer.body);
-    assert.deepEqual(JSON.parse(answer.body), { accepted: false, reason: 'unreadable-revision' });
+  for (const answer of [await sendChanged(receiver, 'trip/fishing-activity.json', unreadable), await sendChanged(receiver, 'trip/fishing-activity.json', unreadable)]) {
+    const body = assertRefused(answer, 422, undefined);
+    assert.deepEqual(body.error, { reason: 'unreadable-revision' });
   }
-  const journal = JSON.parse((await receiver.get(`/entries?journal_id=${journalId}`)).body);
-  assert.deepEqual(journal.entries, []);
+  const list = JSON.parse((await receiver.get(`/journals/entries?journalId=${journalId}`)).body);
+  assert.deepEqual(list.items, []);
 });
 
-test('lesson 5: answers a client error for a wrong route, a wrong method, and a malformed target', async (t) => {
+test('lesson 5: answers 404 for a wrong route and a wrong method, and 400 for a malformed target', async (t) => {
   const receiver = await startReceiver(t);
 
-  const noJournal = await receiver.get('/entries');
-  assert.equal(noJournal.status, 404, noJournal.body);
-  assert.deepEqual(JSON.parse(noJournal.body), { reason: 'unknown-journal' });
-
-  const wrongMethod = await rawRequest(receiver.url, 'PUT', '/entries');
-  assert.equal(wrongMethod.status, 404, wrongMethod.body);
-  assert.deepEqual(JSON.parse(wrongMethod.body), { reason: 'unknown-route' });
+  for (const [method, path] of [['GET', '/entries'], ['POST', '/entries'], ['PUT', '/journals/entries'], ['PATCH', `/journals/entries/${departureId}`], ['GET', `/journals/entries/${departureId}/revisions`], ['GET', '/journals']]) {
+    const answer = await rawRequest(receiver.url, method ?? '', path ?? '');
+    assert.equal(answer.status, 404, `${method} ${path}: ${answer.body}`);
+    assert.deepEqual(Object.keys(JSON.parse(answer.body)), ['code', 'message']);
+  }
 
   const malformed = await rawRequest(receiver.url, 'GET', '//[');
   assert.equal(malformed.status, 400, malformed.body);
-  assert.deepEqual(JSON.parse(malformed.body), { reason: 'malformed-request-target' });
+  assert.deepEqual(Object.keys(JSON.parse(malformed.body)), ['code', 'message']);
 
   // The receiver still runs.
-  assert.equal((await receiver.send('trip/departure.json')).status, 201);
+  assertStored(await receiver.send('trip/departure.json'));
 });
 
 test('lesson 5: the store of the receiver keeps each refusal with its reason', async (t) => {
   const folder = receiverFolder();
   t.after(() => folder.dispose());
-  const port = await receiverPort();
+  const port = await receiverPort(false);
   // The probe records the store of the server through EntryStore.prototype.reject.
-  // It sends a rule 4 refusal and a store refusal, then prints rejected().
+  // It sends a schema refusal, an accepted entry, and a store refusal, then prints rejected().
   folder.write('probe.ts', [
     `process.env.PORT = '${port}';`,
     "const { EntryStore } = await import('./store.ts');",
@@ -839,7 +993,7 @@ test('lesson 5: the store of the receiver keeps each refusal with its reason', a
     'const send = async (file) => {',
     '  for (let attempt = 0; ; attempt += 1) {',
     '    try {',
-    `      return await fetch('http://localhost:${port}/entries', { method: 'POST', body: readFileSync(file, 'utf8') });`,
+    `      return await fetch('http://localhost:${port}/journals/entries', { method: 'POST', body: readFileSync(file, 'utf8') });`,
     '    } catch (error) {',
     '      if (attempt > 50) throw error;',
     '      await new Promise((resolveWait) => setTimeout(resolveWait, 20));',
@@ -860,13 +1014,48 @@ test('lesson 5: the store of the receiver keeps each refusal with its reason', a
   const lines = run.stdout.trimEnd().split('\n');
   const rejected = JSON.parse(lines[lines.length - 1] ?? '') as { entry: { entry_type: string }; reason: string; errors: unknown[] }[];
   assert.equal(rejected.length, 2, run.stdout);
-  assert.equal(rejected[0]?.reason, 'invalid-entry');
+  assert.equal(rejected[0]?.reason, 'V1');
   assert.equal(rejected[0]?.entry.entry_type, 'arrival');
   assert.equal(rejected[0]?.errors.length, 1);
-  assert.deepEqual(Object.keys(rejected[0]?.errors[0] as object), ['message', 'params']);
-  assert.equal(rejected[1]?.reason, 'immutable');
+  assert.deepEqual(Object.keys(rejected[0]?.errors[0] as object), ['path', 'message', 'params']);
+  assert.equal(rejected[1]?.reason, 'E5');
   assert.equal(rejected[1]?.entry.entry_type, 'departure');
   assert.deepEqual(rejected[1]?.errors, []);
+});
+
+/** Starts the receiver in a folder, and expects it to stop. Returns the error message of the start. */
+async function failedStart(t: TestContext, prepare?: (folder: ReaderFolder) => void): Promise<string> {
+  const folder = receiverFolder({});
+  t.after(() => folder.dispose());
+  prepare?.(folder);
+  const port = await receiverPort(false);
+  let message = '';
+  await assert.rejects(folder.start('server.ts', { PORT: String(port) }), (error: Error) => {
+    message = error.message;
+    return true;
+  });
+  assert.ok(message.includes('stopped with status 1'), message);
+  return message;
+}
+
+test('lesson 5: the receiver stops at the start without a journals folder', async (t) => {
+  const message = await failedStart(t);
+  assert.match(message, /The folder \S*\/journals does not exist\./);
+});
+
+test('lesson 5: the receiver stops at the start with an empty journals folder', async (t) => {
+  const message = await failedStart(t, (folder) => mkdirSync(join(folder.dir, 'journals')));
+  assert.match(message, /The folder \S*\/journals has no \.json file\./);
+});
+
+test('lesson 5: the receiver stops at the start with a file that is not a journal', async (t) => {
+  for (const content of ['{ "vessel": { "name": "SeaDragon" } }', '{ "journal_id": 42 }', 'not json', '[]']) {
+    const message = await failedStart(t, (folder) => {
+      folder.put('journals/journal.json', 'examples/core/journal/minimal.json');
+      folder.write('journals/notes.json', content);
+    });
+    assert.match(message, /\S*\/journals\/notes\.json is not a valid journal\./, content);
+  }
 });
 
 /** The reader's folder for the guide about vessel data. */

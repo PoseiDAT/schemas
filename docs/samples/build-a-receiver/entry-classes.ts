@@ -11,8 +11,11 @@ import {
   ZoneExitEntry,
 } from '@poseidat/schemas';
 
-// One error of validate(). This receiver uses only message and params.
+// One error of validate(). This receiver uses the path, message and params.
+// The path of the field is instancePath in Ajv 8, and dataPath in Ajv 7.
 export interface ValidationError {
+  instancePath?: string;
+  dataPath?: string;
   message?: string;
   params: Record<string, unknown>;
 }

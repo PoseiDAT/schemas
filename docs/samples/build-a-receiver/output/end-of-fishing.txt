@@ -1,6 +1,0 @@
-{
-  "accepted": true,
-  "entry_type": "end-of-fishing",
-  "entry_id": "3d2e7a4c-9f36-4b8d-9c5a-4e0f7b3c9d03",
-  "revision": "2021-03-11T16:00:00Z"
-}

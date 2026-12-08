@@ -17,4 +17,4 @@ Each lesson starts in the folder of the lesson before it.
 2. [Record a measurement](/tutorials/record-a-measurement/) ends with an equipment inventory, a position and a temperature measurement, and a file that validates them. It takes about 15 minutes.
 3. [Record a fishing trip](/tutorials/record-a-fishing-trip/) ends with the four entries of one trip and a file that validates the whole trip. It takes about 20 minutes.
 4. [Correct an entry](/tutorials/correct-an-entry/) ends with a second revision of an entry and a file that prints the current state of the journal. It takes about 15 minutes.
-5. [Build a small receiver](/tutorials/build-a-receiver/) ends with an HTTP service that validates and stores the entries and gives back the current state of the journal. It takes about 30 minutes.
+5. [Build a small receiver](/tutorials/build-a-receiver/) ends with an HTTP service that follows the rules for a journal API. It stores the entries and gives them back. It takes about 40 minutes.

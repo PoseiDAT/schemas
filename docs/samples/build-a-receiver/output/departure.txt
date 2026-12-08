@@ -1,6 +1,0 @@
-{
-  "accepted": true,
-  "entry_type": "departure",
-  "entry_id": "1b0c5e2a-7d14-4f6b-9a3e-2c8d5f1a7b01",
-  "revision": "2021-03-08T04:00:00Z"
-}

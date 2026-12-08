@@ -1,4 +1,7 @@
 {
-  "accepted": false,
-  "reason": "duplicate-revision"
+  "code": 400,
+  "message": "This revision of the entry is already stored.",
+  "error": {
+    "rule": "E3"
+  }
 }

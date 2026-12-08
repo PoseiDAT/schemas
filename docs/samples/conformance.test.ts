@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { createRequire } from 'node:module';
 import { conformanceDir, readManifest, readSample } from './conformance.ts';
+import { startReceiver } from './receiver.ts';
 
 // The package is not installed in docs/. Load the built package of the repository root.
 const schemas = createRequire(import.meta.url)('../../lib/index.js') as Record<string, new (data: unknown) => { validate(): unknown[] }>;
@@ -96,5 +97,22 @@ test('journals: each sample has the journal_id of one of the two documents', () 
   for (const sample of readManifest().samples) {
     const expected: unknown = sample.file.startsWith('minimal/') ? minimalId : tripId;
     assert.equal(readSample(sample.file).journal_id, expected, sample.file);
+  }
+});
+
+test('conformance: the lesson receiver accepts and rejects each sample as the manifest says', async (t) => {
+  // The receiver holds the two journal documents of the manifest. It takes a free port, also in record mode.
+  const journals = Object.fromEntries(readManifest().journals.map((file) => [basename(file), `public/conformance/${file}`]));
+  const receiver = await startReceiver(t, { journals, fixedPort: false });
+
+  for (const sample of readManifest().samples) {
+    const answer = await receiver.post(readFileSync(join(conformanceDir, sample.file), 'utf8'));
+    const body = JSON.parse(answer.body) as { error?: { rule?: string } };
+    if (sample.outcome === 'accepted') {
+      assert.equal(answer.status, 200, `${sample.file}: expected accepted, got ${answer.status} ${answer.body}`);
+    } else {
+      assert.ok(answer.status >= 400, `${sample.file}: expected rejected, got ${answer.status} ${answer.body}`);
+      assert.equal(body.error?.rule, sample.rule, `${sample.file}: expected rule ${sample.rule}, got ${answer.body}`);
+    }
   }
 });
