@@ -1,0 +1,26 @@
+{
+  "journal_id": "f0e1d2c3-b4a5-4687-9899-aabbccddeeff",
+  "entry_id": "f2000000-0000-4000-8000-000000000005",
+  "entry_type": "equipment-inventory",
+  "revision": "2026-05-01T12:00:00Z",
+  "immutable": false,
+  "equipment": [
+    {
+      "equipment_id": "d2000000-0000-4000-8000-000000000001",
+      "name": "Main GNSS",
+      "type": "GNSS",
+      "devices": [
+        {
+          "device_id": "d2000000-0000-4000-8000-000000000002",
+          "name": "GNSS receiver",
+          "type": "RECEIVER"
+        },
+        {
+          "device_id": "d2000000-0000-4000-8000-000000000003",
+          "name": "Bridge chart display",
+          "type": "DISPLAY"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "journal_id": "b7e2d1f0-3c4a-4b5d-8e6f-7a8b9c0d1e2f",
+  "entry_id": "e1000000-0000-4000-8000-000000000007",
+  "entry_type": "fishing-activity",
+  "entry_datetime": "2026-04-07T09:00:00Z",
+  "revision": "2026-04-07T09:00:00Z",
+  "immutable": false,
+  "trip": {
+    "date": "2026-04-07T09:00:00Z",
+    "trip_nr": "2026-014",
+    "record_nr": "2026-014-002"
+  },
+  "tow": {
+    "activity_date_start": "2026-04-07T07:00:00Z",
+    "activity_date_end": "2026-04-07T09:00:00Z",
+    "location_start": {
+      "latitude": 53.2167,
+      "longitude": 4.8833
+    },
+    "location_end": {
+      "latitude": 53.3,
+      "longitude": 4.7
+    },
+    "zone": {
+      "economical_zone": "NLD",
+      "fao_area": "27",
+      "fao_subarea": "4",
+      "fao_division": "b",
+      "ices_rectangle": "37F4"
+    },
+    "fishing_gear": {
+      "code": "TBB",
+      "mesh_size": 80
+    },
+    "gear_deployment": {
+      "duration": 120,
+      "fishing_operations": 1
+    },
+    "catches": [
+      {
+        "code": "SOL",
+        "weight": 120,
+        "means_of_measuring": "EST"
+      },
+      {
+        "code": "PLE",
+        "weight": 300,
+        "means_of_measuring": "EST"
+      }
+    ],
+    "sequence_number": 1
+  }
+}

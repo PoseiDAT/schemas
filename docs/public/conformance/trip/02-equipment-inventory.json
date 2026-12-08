@@ -1,0 +1,61 @@
+{
+  "journal_id": "b7e2d1f0-3c4a-4b5d-8e6f-7a8b9c0d1e2f",
+  "entry_id": "e1000000-0000-4000-8000-000000000002",
+  "entry_type": "equipment-inventory",
+  "entry_datetime": "2026-04-01T08:05:00Z",
+  "revision": "2026-04-01T08:05:00Z",
+  "immutable": false,
+  "equipment": [
+    {
+      "equipment_id": "d0000000-0000-4000-8000-000000000001",
+      "name": "Main GNSS",
+      "type": "GNSS",
+      "devices": [
+        {
+          "device_id": "d0000000-0000-4000-8000-000000000002",
+          "name": "GNSS receiver",
+          "type": "RECEIVER"
+        },
+        {
+          "device_id": "d0000000-0000-4000-8000-000000000003",
+          "name": "Bridge chart display",
+          "type": "DISPLAY"
+        }
+      ]
+    },
+    {
+      "equipment_id": "d0000000-0000-4000-8000-000000000004",
+      "name": "Fish hold scale",
+      "type": "SCALE",
+      "devices": [
+        {
+          "device_id": "d0000000-0000-4000-8000-000000000005",
+          "name": "Scale weighing sensor",
+          "type": "SCALE"
+        },
+        {
+          "device_id": "d0000000-0000-4000-8000-000000000006",
+          "name": "Scale operator display",
+          "type": "DISPLAY"
+        }
+      ]
+    },
+    {
+      "equipment_id": "d0000000-0000-4000-8000-000000000007",
+      "name": "Main engine",
+      "type": "ENGINE",
+      "devices": [
+        {
+          "device_id": "d0000000-0000-4000-8000-000000000008",
+          "name": "Engine coolant temperature sensor",
+          "type": "SENSOR"
+        },
+        {
+          "device_id": "d0000000-0000-4000-8000-000000000009",
+          "name": "Fuel econometer",
+          "type": "ECONOMETER"
+        }
+      ]
+    }
+  ]
+}
