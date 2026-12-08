@@ -116,6 +116,8 @@ Thus each release tag must keep this contract:
 - The variable `DOCS_VERSION` gives the version text for the banner of a line folder.
 
 The names `DOCS_BASE` and `DOCS_VERSION` cannot change after a release uses them.
+The shape of `versions.json` cannot change either.
+The workflow never builds the pages of an older line folder again, and their version menu reads that file.
 
 #### Roll back a publication
 
@@ -125,24 +127,61 @@ To undo the newest commit, revert it and push:
 ```bash
 git fetch origin
 git switch gh-pages
-git pull
+git pull --ff-only origin gh-pages
 git revert HEAD
-git push
+git push origin gh-pages
 ```
 
-To undo an older publication, restore its folder from a good commit and commit the result.
+To undo an older publication, work on the branch `gh-pages`.
+Restore the files of the publication from a good commit, and commit the result.
+A good commit is a commit on `gh-pages` before the publication that you undo.
+A restore also undoes each later publication that changed the same files.
 For `/next/`, run:
 
 ```bash
+git fetch origin
+git switch gh-pages
+git pull --ff-only origin gh-pages
 git restore --source=<commit> --staged --worktree -- next
 git commit -m "roll back next to <commit>"
-git push
+git push origin gh-pages
 ```
 
 This command also deletes the pages that did not exist in that commit.
-To roll back a release, restore the folder of its line and `versions.json` with the same command.
-If the release also changed `/`, restore each root entry too.
-`git ls-tree --name-only <commit>` lists the root entries of a commit.
+
+A release writes the folder of its line and `versions.json`.
+A release in the highest line also writes the root entries of the site.
+The root entries are all top-level entries of the branch, except `next`, the line folders, `versions.json`, `CNAME` and `.nojekyll`.
+To roll back a release, restore all the files that it wrote.
+If the good commit does not have a root entry, delete that entry.
+For the newest release, one command does all of this:
+
+```bash
+git fetch origin
+git switch gh-pages
+git pull --ff-only origin gh-pages
+git restore --source=<commit> --staged --worktree -- . ':(exclude)next' ':(exclude)CNAME' ':(exclude).nojekyll'
+git commit -m "roll back the release to <commit>"
+git push origin gh-pages
+```
+
+This command sets everything except `next`, `CNAME` and `.nojekyll` to the state of the good commit.
+It deletes each entry that the good commit does not have.
+It also sets every line folder and `versions.json` back to the good commit.
+For a rollback of the newest release, this is the correct result.
+
+A patch release of an older line writes no root entry.
+To roll it back, restore only its line folder and `versions.json`.
+For example, for a release of line 0.1, run:
+
+```bash
+git fetch origin
+git switch gh-pages
+git pull --ff-only origin gh-pages
+git restore --source=<commit> --staged --worktree -- 0.1 versions.json
+git commit -m "roll back 0.1 to <commit>"
+git push origin gh-pages
+```
 
 The next merge or the next release overwrites a rollback.
 Thus also correct the cause in `master`.
