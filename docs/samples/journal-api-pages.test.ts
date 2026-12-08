@@ -1,10 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
 import { readManifest } from './conformance.ts';
+import { startReceiver } from './receiver.ts';
+import type { Answer } from './receiver.ts';
 
-// Ties the Journal API pages to the fixed rule headings and to the sample manifest.
+// Ties the Journal API pages to the fixed rule headings, to the sample manifest, to the schemas,
+// and to the lesson receiver. Also guards the wording of every hand-written page.
 
 const docsDir = resolve(import.meta.dirname, '..');
 const pagesDir = join(docsDir, 'src', 'content', 'docs');
@@ -157,12 +160,117 @@ test('pages: no page under docs/src/content/docs or file under docs/schema-notes
   }
 });
 
-test('pages: the words should, would, may, might and could are in no journal-api page', () => {
-  const names = readdirSync(journalApiDir).filter((name) => name.endsWith('.md') || name.endsWith('.mdx'));
-  assert.equal(names.length, 5);
-  for (const name of names) {
-    const text = readJournalApiPage(name).replace(/```[\s\S]*?```/g, ' ').replace(/`[^`\n]*`/g, ' ');
-    const hit = /\b(should|would|may|might|could)\b/i.exec(text);
-    assert.equal(hit, null, `${name}: the word "${hit?.[0]}"`);
+/** Each hand-written page: each .md and .mdx file below docs/src/content/docs, outside the generated folder reference. */
+function handWrittenPages(): string[] {
+  return filesBelow(pagesDir)
+    .filter((file) => file.endsWith('.md') || file.endsWith('.mdx'))
+    .filter((file) => relative(pagesDir, file).split(sep)[0] !== 'reference');
+}
+
+test('pages: the words should, would, may, might and could are in no hand-written page, outside code', () => {
+  const pages = handWrittenPages();
+  assert.ok(pages.some((file) => file.endsWith(join('journal-api', 'requirements.md'))), 'the requirements page is not found');
+  assert.ok(pages.some((file) => file.endsWith('.mdx')), 'no .mdx page is found');
+  assert.ok(!pages.some((file) => relative(pagesDir, file).startsWith(`reference${sep}`)), 'a generated reference page is in the list');
+  const problems: string[] = [];
+  for (const file of pages) {
+    const text = readFileSync(file, 'utf8').replace(/```[\s\S]*?```/g, ' ').replace(/`[^`\n]*`/g, ' ');
+    for (const line of text.split('\n')) {
+      const hit = /\b(should|would|may|might|could)\b/i.exec(line);
+      if (hit !== null) problems.push(`${relative(docsDir, file)}: the word "${hit[0]}" in: ${line.trim()}`);
+    }
   }
+  assert.deepEqual(problems, []);
+});
+
+test('pages: no hand-written page and no file under docs/schema-notes holds (confirm), mcatch, m-catch, or a path that starts with planning/', () => {
+  const files = [...handWrittenPages(), ...filesBelow(join(docsDir, 'schema-notes'))];
+  assert.ok(files.some((file) => file.endsWith('.codes.json')), 'no file of docs/schema-notes is found');
+  const forbidden = [/\(confirm\)/i, /m-?catch/i, /(?<![\w./-])planning\//];
+  const problems: string[] = [];
+  for (const file of files) {
+    const text = readFileSync(file, 'utf8');
+    for (const pattern of forbidden) {
+      const hit = pattern.exec(text);
+      if (hit !== null) problems.push(`${relative(docsDir, file)}: "${hit[0]}"`);
+    }
+  }
+  assert.deepEqual(problems, []);
+});
+
+/** The rule identifiers in a table cell, such as E3 in [E3](/journal-api/requirements/#e3-duplicate-revision). */
+function cellRules(cell: string): string[] {
+  return [...cell.matchAll(/\[([A-Z]\d+)\]\(/g)].map((match) => match[1] ?? '');
+}
+
+/** The status for each rule in the status table of the uploader contract on the interface page. */
+function interfaceStatuses(): Map<string, number> {
+  const statuses = new Map<string, number>();
+  for (const line of readJournalApiPage('http-interface.md').split('\n')) {
+    const cells = line.split('|').slice(1, -1).map((cell) => cell.trim());
+    if (cells.length !== 3 || !/^\d{3}$/.test(cells[0] ?? '')) continue;
+    for (const rule of cellRules(cells[2] ?? '')) {
+      assert.ok(!statuses.has(rule), `rule ${rule} is in two rows of the status table`);
+      statuses.set(rule, Number(cells[0]));
+    }
+  }
+  return statuses;
+}
+
+test('interface page and lesson receiver: the status for E3, E4, E5, E6 and V1 is the same', async (t) => {
+  const statuses = interfaceStatuses();
+  const receiver = await startReceiver(t, { fixedPort: false });
+  const readEntry = (readerPath: string): Record<string, unknown> =>
+    JSON.parse(readFileSync(join(receiver.folder.dir, readerPath), 'utf8')) as Record<string, unknown>;
+  const sendChanged = (readerPath: string, changes: Record<string, unknown>): Promise<Answer> =>
+    receiver.post(JSON.stringify({ ...readEntry(readerPath), ...changes }));
+  const stored = async (answer: Promise<Answer>): Promise<void> => assert.equal((await answer).status, 200);
+
+  await stored(receiver.send('trip/departure.json'));
+  await stored(receiver.send('trip/fishing-activity.json'));
+  await stored(receiver.send('trip/fishing-activity-revision-2.json'));
+  await stored(receiver.send('measurements/equipment-inventory.json'));
+  // One request for each rule. Each request breaks only that rule.
+  const requests: [string, () => Promise<Answer>][] = [
+    ['E3', () => receiver.send('trip/departure.json')],
+    ['E4', () => sendChanged('trip/fishing-activity.json', { revision: '2021-03-08T12:00:00Z' })],
+    ['E5', () => receiver.send('trip/departure-revision-2.json')],
+    ['E6', () => sendChanged('measurements/equipment-inventory.json', { entry_id: '7e6d5c4b-3a29-4180-9f7e-6d5c4b3a2918', revision: '2021-03-09T03:30:00Z' })],
+    ['V1', () => receiver.send('refused/arrival-without-port.json')],
+  ];
+  for (const [rule, request] of requests) {
+    const answer = await request();
+    const body = JSON.parse(answer.body) as { error?: { rule?: string } };
+    assert.equal(body.error?.rule, rule, answer.body);
+    assert.ok(statuses.has(rule), `rule ${rule} is not in the status table of the interface page`);
+    assert.equal(answer.status, statuses.get(rule), `rule ${rule}: the interface page says ${statuses.get(rule)}, the receiver answers ${answer.status}`);
+  }
+});
+
+/** The payload names in the first column of the payload table of a page, in page order. */
+function payloadTableNames(text: string): string[] {
+  return [...text.matchAll(/^ *\| \[`(\w+)`\]\(\/reference\/core\/measurement\/[\w-]+\/\) \|/gm)].map((match) => match[1] ?? '');
+}
+
+test('payload tables: the explanation page and lesson 2 name exactly the payload properties of the Measurement value schema', () => {
+  const schemaPath = join(docsDir, '..', 'src', 'schema', 'core', 'measurement', 'measurement-value.json');
+  const schema = JSON.parse(readFileSync(schemaPath, 'utf8')) as { properties: Record<string, unknown> };
+  const payloads = Object.keys(schema.properties).filter((name) => name !== 'type').sort();
+  assert.ok(payloads.length > 1, 'the schema has no payload properties');
+  for (const page of ['explanation/journal-and-entries.md', 'tutorials/record-a-measurement.mdx']) {
+    const names = payloadTableNames(readFileSync(join(pagesDir, page), 'utf8'));
+    assert.deepEqual([...names].sort(), payloads, `${page}: the payload table`);
+    assert.equal(new Set(names).size, names.length, `${page}: a payload is in two rows`);
+  }
+});
+
+test('explanation page: the JSON example of the section Measurements equals the conformance sample 06', () => {
+  const text = readFileSync(join(pagesDir, 'explanation', 'journal-and-entries.md'), 'utf8');
+  const section = text.slice(text.indexOf('\n## Measurements\n'));
+  const end = section.indexOf('\n## ', 1);
+  const block = /```json\n([\s\S]*?)```/.exec(end < 0 ? section : section.slice(0, end))?.[1];
+  assert.ok(block !== undefined, 'the section Measurements has no JSON code block');
+  const sample = readFileSync(join(docsDir, 'public', 'conformance', 'trip', '06-device-measurement-position.json'), 'utf8');
+  assert.deepEqual(JSON.parse(block), JSON.parse(sample));
+  assert.equal(block, sample);
 });
