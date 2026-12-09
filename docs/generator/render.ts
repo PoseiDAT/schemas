@@ -54,7 +54,14 @@ export function renderPage(model: PageModel): string {
       ...model.codes.map(c => `| \`${escapeLine(c.code)}\` | ${escapeCell(c.meaning)} |`)].join('\n'));
   } else {
     // The tree holds the own and the inherited properties, and the notes about the object.
-    blocks.push(['## Properties', '', renderTree(model.view)].join('\n'));
+    let tree: string;
+    try {
+      tree = renderTree(model.view);
+    } catch (error) {
+      // The tree does not know its page. The reader of the error needs the file.
+      throw new Error(`${model.slug}.json: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+    }
+    blocks.push(['## Properties', '', tree].join('\n'));
   }
 
   if (model.usedBy.length > 0) {

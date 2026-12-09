@@ -62,8 +62,9 @@ export function buildPageModels(files: SchemaFile[], notes: Map<string, Notes>, 
 
   /**
    * The type label of a property or an items object, and what opens under its row.
-   * This is the only place that holds the rules. `stack` holds the $id of each schema
-   * that is open above this property, so that a schema never opens inside itself.
+   * `rows` then moves a short code list from under the row into the row.
+   * `stack` holds the $id of each schema that is open above this property,
+   * so that a schema never opens inside itself.
    */
   const typeOf = (from: SchemaFile, prop: JsonObject, where: string, stack: string[]): { type: TypePart[]; child: RowChild | null } => {
     if ('$ref' in prop) {
@@ -91,10 +92,12 @@ export function buildPageModels(files: SchemaFile[], notes: Map<string, Notes>, 
 
   const allowedLabel = (count: number) => (count === 1 ? 'Allowed value' : 'Allowed values');
 
-  /** The details of a property that its type label does not hold. */
-  const factsOf = (prop: JsonObject): Fact[] => {
+  /**
+   * The details of a property that its type label does not hold.
+   * `isText` is true if the values of the property are of the type string.
+   */
+  const factsOf = (prop: JsonObject, isText: boolean): Fact[] => {
     const facts: Fact[] = [];
-    const isText = prop.type === 'string';
     if (Array.isArray(prop.enum)) {
       facts.push({ label: allowedLabel(prop.enum.length), values: prop.enum.map(value => literal(value, isText)), code: true });
     }
@@ -133,7 +136,9 @@ export function buildPageModels(files: SchemaFile[], notes: Map<string, Notes>, 
         if (typeof ref.schema.description === 'string') description = ref.schema.description;
       }
       const { type, child: found } = typeOf(file, value, `property "${name}"`, stack);
-      const facts = factsOf(value);
+      // A property with a $ref has the type of the schema that it refers to.
+      const valueType = '$ref' in value ? target(file, value.$ref, `property "${name}"`).schema.type : value.type;
+      const facts = factsOf(value, valueType === 'string');
       let child = found;
       // A short code list shows in the row. The row then opens only if a code has a meaning to show.
       if (child?.kind === 'codes' && child.codes.length <= CODES_IN_ROW) {
@@ -158,9 +163,9 @@ export function buildPageModels(files: SchemaFile[], notes: Map<string, Notes>, 
     return oneOf.map((element: unknown, index) => {
       const names: unknown = isObject(element) ? element.required : undefined;
       if (!Array.isArray(names) || names.length === 0 || !names.every(name => typeof name === 'string')) {
-        throw new Error(`${file.relPath}: element ${index + 1} of oneOf has no required list of at least one name`);
+        throw new Error(`${file.relPath}: element ${index + 1} of oneOf has no required list of names`);
       }
-      return names as string[];
+      return [...new Set(names as string[])];
     });
   };
 
@@ -210,6 +215,13 @@ export function buildPageModels(files: SchemaFile[], notes: Map<string, Notes>, 
       for (const row of group.rows) {
         shown.add(row.name);
         if (choice.has(row.name)) row.choice = true;
+      }
+    }
+
+    // A name of the choice gets its mark on a row. Without a row, the page cannot show it.
+    for (const name of choice) {
+      if (!shown.has(name)) {
+        throw new Error(`${file.relPath}: oneOf names "${name}", which is not a property of the schema or of a schema that it extends`);
       }
     }
 

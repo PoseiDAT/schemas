@@ -24,7 +24,7 @@ const objectChild = (rows: TreeRow[], more: Partial<ObjectView> = {}): TreeRow['
 const codesChild = (codes: Code[], listed = false): TreeRow['child'] =>
   ({ kind: 'codes', link: { title: 'E', slug: 'enum/e' }, codes, listed });
 const anchor = (id: string, name: string) =>
-  `<a class="st-anchor" href="#${id}" aria-label="Link to the property ${name}" data-pagefind-ignore>#</a>`;
+  `<a class="st-anchor" href="#${id}" aria-label="Link to the property ${name}" data-pagefind-ignore>&nbsp;#</a>`;
 
 /** A tree with every form that renderTree can write, for the checks against the stylesheet and the script. */
 const everyForm = (): string => renderTree(view([], {
@@ -50,14 +50,14 @@ test('renderTree gives one HTML block that Markdown passes through', () => {
 test('renderTree of the fixture thing shows its rows, its marks, its inherited rows and its notes', () => {
   const html = renderTree(thing.view);
   assert.deepEqual(idsOf(html), ['p-kind', 'p-color', 'p-tags', 'inherited-core-base', 'p-id', 'p-note']);
-  assert.ok(html.includes(`<code class="st-name">kind</code> <span class="st-type">string&nbsp;${anchor('p-kind', 'kind')}</span>`));
+  assert.ok(html.includes(`<code class="st-name">kind</code> <span class="st-type">string${anchor('p-kind', 'kind')}</span>`));
   assert.ok(html.includes(' <span class="st-flag st-required">required</span></div>'));
   assert.equal(html.split('<span class="st-flag st-choice">one of</span>').length - 1, 2);
   assert.ok(html.includes('<span class="st-fact-label">Allowed value:</span> <span class="st-fact-values"><code>thing</code></span>'));
-  assert.ok(html.includes('<span class="st-type">string · <a href="/reference/enum/color/">Color</a>&nbsp;<a class="st-anchor"'));
-  assert.ok(html.includes('<span class="st-type">array of string&nbsp;<a'));
+  assert.ok(html.includes('<span class="st-type">string · <a href="/reference/enum/color/">Color</a><a class="st-anchor"'));
+  assert.ok(html.includes('<span class="st-type">array of string<a'));
   assert.ok(html.includes('<span class="st-fact-label">Items:</span> <span class="st-fact-values">unique, at least 1</span>'));
-  assert.ok(html.includes('<span class="st-type">string&lt;uuid&gt;&nbsp;<a'));
+  assert.ok(html.includes('<span class="st-type">string&lt;uuid&gt;<a'));
   assert.ok(html.includes('<li class="st-group" id="inherited-core-base">Inherited from <a href="/reference/core/base/">Base</a></li>'));
   assert.ok(html.includes('<p class="st-note">Exactly one of these must be present: <code>color</code> or <code>tags</code>.</p>'));
   assert.ok(html.includes('<p class="st-note">Additional properties are not allowed.</p>'));
@@ -80,6 +80,14 @@ test('the text of a row reads well without the stylesheet: a space or a colon is
   assert.equal(textOf(html), 'Expand all Collapse all kind string # required The kind of thing. '
     + 'Allowed values: a b Default: a Length: exactly 1 character Codes of kind a First b Second Additional properties are allowed.');
   assert.equal(textOf(renderTree(thing.view)).includes('color string · Color # one of The color of the thing Allowed values: RED GRN'), true);
+});
+
+test('the link to a row starts with a no-break space, so the head of the row ends with a word', () => {
+  // The search of the site leaves the link out. The text that it keeps then ends with the type or the mark.
+  const html = renderTree(view([row('plain'), row('marked', { required: true })]));
+  const searched = html.replace(/<a class="st-anchor"[^>]*>.*?<\/a>/g, '');
+  assert.ok(searched.includes('<code class="st-name">plain</code> <span class="st-type">string</span></div>'));
+  assert.ok(searched.includes('<span class="st-type">string</span> <span class="st-flag st-required">required</span></div>'));
 });
 
 test('a row with a child has a details element with a short summary, and the toolbar shows only if a row opens', () => {
@@ -113,7 +121,10 @@ test('the codes of an enum show with their meanings if at least half of them hav
   const listed = codes([{ code: 'A', meaning: '' }, { code: 'B', meaning: 'The second' }, { code: 'C', meaning: '' }], true);
   assert.doesNotMatch(listed, /st-chips/);
   assert.ok(listed.includes('<div class="st-children">\n<dl class="st-codes">\n<div><dt><code>B</code></dt> <dd>The second</dd></div>\n</dl>\n</div>'));
-  for (const html of [half, without, few, listed]) assertTreeBlock(html);
+  // Also if half of them have a meaning: the codes without one are already in the row.
+  const listedHalf = codes([{ code: 'A', meaning: 'The first' }, { code: 'B', meaning: '' }], true);
+  assert.ok(listedHalf.includes('<div class="st-children">\n<dl class="st-codes">\n<div><dt><code>A</code></dt> <dd>The first</dd></div>\n</dl>\n</div>'));
+  for (const html of [half, without, few, listed, listedHalf]) assertTreeBlock(html);
 });
 
 test('the id of a nested row is the path of names, so the same schema can open two times on a page', () => {
@@ -175,7 +186,7 @@ test('every text of the schema is escaped and stays on one line', () => {
   assert.ok(html.includes('href="#p-a~3c~b"'));
   assert.ok(html.includes('aria-label="Link to the property a&lt;b"'));
   assert.ok(html.includes('<code class="st-name">a&lt;b</code>'));
-  assert.ok(html.includes('<span class="st-type">x&lt;y&gt; · <a href="/reference/core/t/">T &amp; &quot;U&quot;</a>&nbsp;<a'));
+  assert.ok(html.includes('<span class="st-type">x&lt;y&gt; · <a href="/reference/core/t/">T &amp; &quot;U&quot;</a><a class="st-anchor"'));
   assert.ok(html.includes('<div class="st-desc">Use &lt;b&gt; &amp; &quot;c&quot; # not a heading not code</div>'));
   assert.ok(html.includes('<code>^&lt;a&gt;&amp;$</code>'));
   assert.ok(html.includes('<span class="st-fact-values">1 &lt; 2</span>'));

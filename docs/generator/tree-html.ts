@@ -70,12 +70,12 @@ function flagHtml(row: TreeRow): string {
 
 /**
  * The lines that describe a row: its head, its description and its facts.
- * The link to the row is after the type, behind a no-break space, so that it never starts a line of its own.
+ * The link to the row is after the type, and it starts with a no-break space, so that it never starts a line of its own.
  * The search of the site does not index the link.
  */
 function headLines(row: TreeRow, id: string): string[] {
-  const anchor = `<a class="st-anchor" href="#${escapeHtml(id)}" aria-label="Link to the property ${text(row.name)}" data-pagefind-ignore>#</a>`;
-  const type = `<span class="st-type">${row.type.map(partHtml).join('').trim()}&nbsp;${anchor}</span>`;
+  const anchor = `<a class="st-anchor" href="#${escapeHtml(id)}" aria-label="Link to the property ${text(row.name)}" data-pagefind-ignore>&nbsp;#</a>`;
+  const type = `<span class="st-type">${row.type.map(partHtml).join('').trim()}${anchor}</span>`;
   const lines = [`<div class="st-head"><code class="st-name">${literal(row.name)}</code> ${type}${flagHtml(row)}</div>`];
   if (row.description.trim() !== '') lines.push(`<div class="st-desc">${text(row.description)}</div>`);
   if (row.facts.length > 0) lines.push(`<div class="st-facts">${row.facts.map(factHtml).join(' ')}</div>`);
@@ -89,18 +89,16 @@ const codeList = (codes: Code[]) => [
 ];
 
 /**
- * The codes of a referenced enum. If at least half of the codes have a meaning, each code gets a line.
+ * The codes of a referenced enum. If the row already lists the codes, only the codes with a meaning get a line.
+ * In the other case: if at least half of the codes have a meaning, each code gets a line.
  * If not, the codes show side by side, and only the codes with a meaning get a line below them.
  */
 function codesLines(child: RowChild & { kind: 'codes' }): string[] {
   const withMeaning = child.codes.filter(item => item.meaning !== '');
-  if (withMeaning.length > 0 && withMeaning.length * 2 >= child.codes.length) return codeList(child.codes);
-  const lines: string[] = [];
-  if (!child.listed || withMeaning.length === 0) {
-    lines.push(`<p class="st-chips">${child.codes.map(item => code(item.code)).join(' ')}</p>`);
-  }
-  if (withMeaning.length > 0) lines.push(...codeList(withMeaning));
-  return lines;
+  if (withMeaning.length === 0) return [`<p class="st-chips">${child.codes.map(item => code(item.code)).join(' ')}</p>`];
+  if (child.listed) return codeList(withMeaning);
+  if (withMeaning.length * 2 >= child.codes.length) return codeList(child.codes);
+  return [`<p class="st-chips">${child.codes.map(item => code(item.code)).join(' ')}</p>`, ...codeList(withMeaning)];
 }
 
 function rowLines(row: TreeRow, parent: string[], ids: Ids): string[] {

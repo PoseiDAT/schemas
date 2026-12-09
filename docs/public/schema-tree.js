@@ -16,16 +16,22 @@
     // The stylesheet shows a pointer on the heads only if the script is there.
     tree.dataset.stReady = '';
 
+    // Where the pointer went down, to tell a click from a drag.
+    let down = null;
+    tree.addEventListener('pointerdown', (event) => {
+      down = [event.clientX, event.clientY];
+    });
     tree.addEventListener('click', (event) => {
       const head = event.target.closest('.st-head');
       if (head === null || event.target.closest('a') !== null) return;
-      const row = head.parentElement;
-      if (!row.classList.contains('st-branch')) return;
+      // A row that does not open has no details element.
+      const details = head.parentElement.querySelector(':scope > details');
+      if (details === null) return;
       // A drag over the name selects it for a copy. That is not a click on the row.
-      const selection = getSelection();
-      if (selection !== null && !selection.isCollapsed && head.contains(selection.anchorNode)) return;
-      const details = row.querySelector(':scope > details');
-      if (details !== null) details.open = !details.open;
+      if (down !== null && Math.hypot(event.clientX - down[0], event.clientY - down[1]) > 4) return;
+      // A double click selects a word: its second click puts the row back. A third click selects the line.
+      if (event.detail > 2) return;
+      details.open = !details.open;
     });
 
     const toolbar = tree.querySelector('.st-toolbar');
@@ -65,6 +71,8 @@
   // Paper has no switch. Open every row for the print, and put each row back after it.
   let before = null;
   addEventListener('beforeprint', () => {
+    // A second print without the end of the first one must not lose the saved state.
+    if (before !== null) return;
     before = [];
     for (const details of document.querySelectorAll('[data-schema-tree] details')) {
       before.push([details, details.open]);

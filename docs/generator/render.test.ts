@@ -63,6 +63,12 @@ test('renderPage links to the inherited properties only if the tree shows them',
   assert.doesNotMatch(md, /inherited-core-base/);
 });
 
+test('renderPage names the schema if the tree fails', () => {
+  const twice = [thing.view.groups[0].rows[0], thing.view.groups[0].rows[0]];
+  const view = { ...thing.view, groups: [{ from: null, rows: twice }] };
+  assert.throws(() => renderPage({ ...thing, view }), /^Error: entry\/thing\.json: The tree of properties has the id "p-kind" two times/);
+});
+
 test('renderPage leaves out empty sections and the description line', () => {
   const md = renderPage(base);
   assert.doesNotMatch(md, /Extends:/);

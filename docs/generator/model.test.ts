@@ -103,14 +103,15 @@ test('a row that refers to an enum of more than 8 codes keeps the codes for the 
     }),
   ], NO_NOTES, NO_EXAMPLES)[1];
   const [short, shortList] = own(build(8));
+  // The default of a property with a $ref has the type of the enum: a text, so without quotes.
   assert.deepEqual(short.facts, [
     { label: 'Allowed values', values: letters.slice(0, 8), code: true },
-    { label: 'Default', values: ['"A"'], code: true },
+    { label: 'Default', values: ['A'], code: true },
   ]);
   assert.equal(short.child, null);
   assert.deepEqual(shortList.facts, [{ label: 'Allowed values', values: letters.slice(0, 8), code: true }]);
   const [long, longList] = own(build(9));
-  assert.deepEqual(long.facts, [{ label: 'Default', values: ['"A"'], code: true }]);
+  assert.deepEqual(long.facts, [{ label: 'Default', values: ['A'], code: true }]);
   assert.deepEqual(long.child, {
     kind: 'codes',
     link: { title: 'enum/e', slug: 'enum/e' },
@@ -295,7 +296,12 @@ test('a oneOf of a form that the page cannot describe fails and names the file',
   assert.throws(build([{ required: ['a'] }, { required: ['a'] }]), /core\/v\.json: an element of oneOf requires only names/);
   assert.throws(build([{ required: ['a'] }]), /core\/v\.json: oneOf is not a list of at least two elements/);
   assert.throws(build({ required: ['a'] }), /core\/v\.json: oneOf is not a list of at least two elements/);
-  assert.throws(build([{ required: ['a'] }, {}]), /core\/v\.json: element 2 of oneOf has no required list/);
+  assert.throws(build([{ required: ['a'] }, {}]), /core\/v\.json: element 2 of oneOf has no required list of names/);
+  // A name of the choice needs a row for its mark.
+  assert.throws(build([{ required: ['a'] }, { required: ['zz'] }]), /core\/v\.json: oneOf names "zz", which is not a property/);
+  // A repeated name counts one time.
+  const [repeated] = build([{ required: ['a', 'a'] }, { required: ['b'] }])();
+  assert.deepEqual(repeated.view.alternatives, [['a'], ['b']]);
   assert.throws(build([{ required: 'a' }, { required: ['b'] }]), /core\/v\.json: element 1 of oneOf has no required list/);
   assert.throws(build([{ required: [] }, { required: ['b'] }]), /core\/v\.json: element 1 of oneOf has no required list/);
   assert.throws(build([{ required: ['a'] }, { required: [1] }]), /core\/v\.json: element 2 of oneOf has no required list/);
