@@ -56,7 +56,8 @@
   position: relative;
   margin: 0;
   padding: 0.625rem 0;
-  scroll-margin-top: calc(var(--sl-nav-height, 3.5rem) + 1rem);
+  /* A link to a row must not put the row under the header, or under the bar with the page contents on a phone. */
+  scroll-margin-top: calc(var(--sl-nav-height, 3.5rem) + var(--sl-mobile-toc-height, 0rem) + 1rem);
 }
 .schema-tree .st-head {
   display: flex;

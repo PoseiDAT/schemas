@@ -52,14 +52,21 @@ function headLines(row: TreeRow, id: string, tag: 'div' | 'span'): string[] {
   return lines;
 }
 
+/**
+ * What is under an open row. The search of the site (Pagefind) does not index it,
+ * so a search for a property finds the page of the schema that defines the property,
+ * and not every page that shows the property in a nested row.
+ */
+const CHILDREN_OPEN = '<div class="st-children" data-pagefind-ignore>';
+
 function childLines(child: RowChild, path: string[]): string[] {
-  if (child.kind === 'object') return ['<div class="st-children">', ...viewLines(child.view, path), '</div>'];
+  if (child.kind === 'object') return [CHILDREN_OPEN, ...viewLines(child.view, path), '</div>'];
   const withMeaning = child.codes.some(item => item.meaning !== '');
   if (!withMeaning) {
-    return ['<div class="st-children">', `<p class="st-chips">${child.codes.map(item => code(item.code)).join(' ')}</p>`, '</div>'];
+    return [CHILDREN_OPEN, `<p class="st-chips">${child.codes.map(item => code(item.code)).join(' ')}</p>`, '</div>'];
   }
   return [
-    '<div class="st-children">',
+    CHILDREN_OPEN,
     '<dl class="st-codes">',
     ...child.codes.map(item => `<div><dt>${code(item.code)}</dt><dd>${text(item.meaning)}</dd></div>`),
     '</dl>',
@@ -118,7 +125,11 @@ function viewLines(view: ObjectView, path: string[]): string[] {
     const what = missing.length === 1 ? 'this name' : 'these names';
     lines.push(`<p class="st-note">Also required: ${names(missing).join(', ')}. The schema defines no property with ${what}.</p>`);
   }
-  lines.push(`<p class="st-note">Additional properties are ${view.additionalProperties ? 'allowed' : 'not allowed'}.</p>`);
+  // The page says the rule for its own schema in both cases. Under an open row, only the restriction is said:
+  // "allowed" is the rule of JSON Schema if a schema is silent, and the sentence at the end of every level is noise.
+  if (path.length === 0 || !view.additionalProperties) {
+    lines.push(`<p class="st-note">Additional properties are ${view.additionalProperties ? 'allowed' : 'not allowed'}.</p>`);
+  }
   return lines;
 }
 

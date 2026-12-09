@@ -93,7 +93,7 @@ test('the id of a nested row is the path of names, so the same schema can open t
   const html = renderTree(view([row('from', { child: child() }), row('to', { child: child() })]));
   assert.deepEqual(idsOf(html), ['p-from', 'p-from.lat', 'p-to', 'p-to.lat']);
   assert.ok(html.includes('<a class="st-anchor" href="#p-to.lat" aria-label="Link to the property lat">#</a>'));
-  assert.match(html, /<details>\n<summary>\n[^\n]*\n<\/summary>\n<div class="st-children">\n<ul class="st-rows">\n<li class="st-row" id="p-from.lat">/);
+  assert.match(html, /<details>\n<summary>\n[^\n]*\n<\/summary>\n<div class="st-children" data-pagefind-ignore>\n<ul class="st-rows">\n<li class="st-row" id="p-from.lat">/);
   assertBalanced(html);
 });
 
@@ -155,4 +155,22 @@ test('an object without rows shows its notes and no list', () => {
   assert.ok(html.includes('Also required: <code>data</code>.'));
   assert.ok(html.includes('Additional properties are not allowed.'));
   assertBalanced(html);
+});
+
+test('the search of the site does not index what is under an open row', () => {
+  const html = renderTree(thing.view);
+  assert.equal(html.split('<div class="st-children"').length - 1, 1);
+  assert.equal(html.split('<div class="st-children" data-pagefind-ignore>').length - 1, 1);
+  assert.ok(html.indexOf('id="p-color"') < html.indexOf('data-pagefind-ignore'));
+});
+
+test('under an open row, the note about additional properties shows only the restriction', () => {
+  const child = (additionalProperties: boolean): TreeRow['child'] =>
+    ({ kind: 'object', link: { title: 'P', slug: 'core/p' }, view: view([row('x')], { additionalProperties }) });
+  const html = renderTree(view([row('open', { child: child(true) }), row('closed', { child: child(false) })]));
+  // One note for the page itself (allowed), and one for the row with the restriction.
+  assert.equal(html.split('Additional properties are allowed.').length - 1, 1);
+  assert.equal(html.split('Additional properties are not allowed.').length - 1, 1);
+  assert.ok(html.indexOf('id="p-closed.x"') < html.indexOf('Additional properties are not allowed.'));
+  assert.ok(html.indexOf('Additional properties are not allowed.') < html.indexOf('Additional properties are allowed.'));
 });
