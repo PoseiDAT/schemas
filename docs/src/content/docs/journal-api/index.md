@@ -1,6 +1,6 @@
 ---
 title: Journal API
-description: What a journal API is, an order in which to read these pages, and where each chapter of the earlier package is.
+description: What a journal API is, who these pages are for, and an order in which to read them.
 sidebar:
   label: Overview
 ---
@@ -39,21 +39,3 @@ The rules use two strengths: **must** rules are required for conformance, and **
 The PoseiDAT maintainers operate a journal API. Its source is not public, so these pages use the rules as the measure and not that service.
 The **on-board uploader** is the client software that vessels use with that service.
 It buffers entries on board, because the connection at sea is intermittent, and submits them when a connection is available.
-
-## Where the chapters of the earlier package are
-
-Before this site, teams got an information package with eight chapters.
-The table shows where each part of the package is now.
-
-| Part of the package | Where it is now |
-| --- | --- |
-| README | This page and [Conformance samples](/journal-api/conformance-samples/) |
-| 1. Domain primer: what PoseiDAT is, and the core concepts | This page, [Purpose and origins](/explanation/purpose-and-origins/), and [The journal and its entries](/explanation/journal-and-entries/) |
-| 1. Domain primer: the standards | [The standards behind PoseiDAT](/explanation/standards/) |
-| 2. Data model | [The journal and its entries](/explanation/journal-and-entries/), [Revisions and archiving](/explanation/revisions-and-archiving/), [Design principles](/explanation/design-principles/), and the [Reference](/reference/) |
-| 3. Journal API requirements | [Requirements](/journal-api/requirements/) |
-| 4. Recommended capabilities | [Recommended capabilities](/journal-api/recommended-capabilities/) |
-| 5. Conformance samples | [Conformance samples](/journal-api/conformance-samples/) |
-| 6. Recommendations | [Operate a journal API](/explanation/operate-a-journal-api/) |
-| 7. Glossary | [Glossary and standards](/glossary/) |
-| 8. Wire compatibility | [Recommended HTTP interface](/journal-api/http-interface/) |
