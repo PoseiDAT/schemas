@@ -5,6 +5,7 @@ import { loadExamples, loadNotes } from './inputs.ts';
 import { buildPageModels } from './model.ts';
 import { escapeCell, renderIndex, renderPage } from './render.ts';
 import { loadSchemas } from './schemas.ts';
+import { renderTree } from './tree-html.ts';
 import type { PageModel } from './types.ts';
 
 const dir = (name: string) => fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url));
@@ -24,18 +25,25 @@ test('renderPage of an object schema', () => {
   assert.match(md, /\neditUrl: false\n/);
   assert.match(md, /\[https:\/\/poseidat\.org\/schema\/entry\/thing\.json\]\(\/schema\/entry\/thing\.json\)/);
   assert.match(md, /Extends: \[Base\]\(\/reference\/core\/base\/\)/);
-  assert.match(md, /\| Name \| Type \| Required \| Description \|/);
-  assert.match(md, /\| `kind` \| `"thing"` \| yes \|/);
-  assert.match(md, /## Inherited from Base/);
-  assert.match(md, /Exactly one of these must be present: `color`, or `tags`\./);
-  assert.match(md, /Additional properties are not allowed\./);
   assert.match(md, /## Example: minimal\n\n`{3}json\n/);
   assert.match(md, /## Notes\n/);
-  assert.ok(md.indexOf('## Properties') < md.indexOf('## Inherited from Base'));
-  assert.ok(md.indexOf('## Inherited from Base') < md.indexOf('Exactly one of'));
-  assert.ok(md.indexOf('Additional properties') < md.indexOf('## Example: minimal'));
+  assert.ok(md.indexOf('## Properties') < md.indexOf('## Example: minimal'));
   assert.ok(md.indexOf('## Example: minimal') < md.indexOf('## Notes'));
   assert.doesNotMatch(md, /## Codes/);
+  assert.doesNotMatch(md, /\| Name \| Type \|/);
+  assert.doesNotMatch(md, /## Inherited from/);
+});
+
+test('renderPage puts the tree of properties under the heading Properties, as one block', () => {
+  const md = renderPage(thing);
+  const tree = renderTree(thing.view);
+  assert.ok(md.includes(`\n\n## Properties\n\n${tree}\n\n## Example: minimal\n`));
+  // The own rows, the inherited rows and the notes about the object are all in the tree.
+  assert.ok(tree.includes('id="p-kind"'));
+  assert.ok(tree.includes('Inherited from <a href="/reference/core/base/">Base</a>'));
+  assert.ok(tree.includes('Exactly one of these must be present: <code>color</code> or <code>tags</code>.'));
+  assert.ok(tree.includes('Additional properties are not allowed.'));
+  assert.equal(md.split('Additional properties are').length - 1, 1);
 });
 
 test('renderPage of an enum schema', () => {
@@ -69,25 +77,26 @@ test('renderPage escapes the description paragraph and keeps it one block', () =
   assert.ok(md.includes('---\n\nUse &lt;b&gt; or `<c>` | d # not a heading end\n\nSchema: ['));
 });
 
-test('renderPage names required names without a property after the properties table', () => {
-  const one = renderPage({ ...thing, requiredWithoutProperty: ['data'] });
-  const sentence = 'Also required: `data`. The schema defines no property with this name.';
-  assert.ok(one.includes('\n\n' + sentence + '\n\n'));
+test('renderPage names required names without a property in the tree', () => {
+  const withMissing = (names: string[]) => renderPage({ ...thing, view: { ...thing.view, requiredWithoutProperty: names } });
+  const one = withMissing(['data']);
+  const sentence = 'Also required: <code>data</code>. The schema defines no property with this name.';
+  assert.ok(one.includes(sentence));
   assert.ok(one.indexOf('## Properties') < one.indexOf(sentence));
-  assert.ok(one.indexOf(sentence) < one.indexOf('## Inherited from Base'));
-  const two = renderPage({ ...thing, requiredWithoutProperty: ['data', 'zz'] });
-  assert.ok(two.includes('Also required: `data`, `zz`. The schema defines no property with these names.'));
+  assert.ok(one.indexOf(sentence) < one.indexOf('## Example: minimal'));
+  assert.ok(withMissing(['data', 'zz']).includes('The schema defines no property with these names.'));
   assert.doesNotMatch(renderPage(thing), /Also required/);
 });
 
-test('renderPage joins the properties of an alternative with "and"', () => {
-  const md = renderPage({ ...thing, alternatives: [['a', 'b'], ['c']] });
-  assert.match(md, /Exactly one of these must be present: `a` and `b`, or `c`\./);
-});
-
-test('renderPage escapes table cells', () => {
-  const md = renderPage({ ...base, properties: [{ name: 'x', type: 'string', required: false, description: 'a | b <c>\nd' }] });
-  assert.match(md, /\| `x` \| string \| no \| a \\\| b &lt;c&gt; d \|/);
+test('renderPage keeps the Markdown of the page intact around a hostile description of a property', () => {
+  const view = {
+    ...base.view,
+    groups: [{ from: null, rows: [{ ...base.view.groups[0].rows[0], description: 'a | b <c>\n\n## not a heading' }] }],
+  };
+  const md = renderPage({ ...base, view });
+  assert.ok(md.includes('<div class="st-desc">a | b &lt;c&gt; ## not a heading</div>'));
+  assert.doesNotMatch(md, /^## not a heading/m);
+  assert.doesNotMatch(md, /<c>/);
 });
 
 test('renderIndex lists every schema under Entries, Core and Enums', () => {
@@ -113,12 +122,7 @@ test('escapeCell keeps code spans free of entities but still escapes the pipe', 
   assert.equal(escapeCell('pattern `^(?<x>.)$`, a > b'), 'pattern `^(?<x>.)$`, a &gt; b');
 });
 
-test('renderPage keeps code spans in type, name and code cells intact', () => {
-  const md = renderPage({
-    ...base,
-    properties: [{ name: 'a<b', type: '`"<a|b>"`', required: true, description: 'Default: `"x>y"`. See <z>.' }],
-  });
-  assert.ok(md.includes('| `a<b` | `"<a\\|b>"` | yes | Default: `"x>y"`. See &lt;z&gt;. |'));
+test('renderPage keeps code spans in the code cells of an enum intact', () => {
   const e = renderPage({ ...color, codes: [{ code: '<A|B>', meaning: 'm <x>' }] });
   assert.ok(e.includes('| `<A\\|B>` | m &lt;x&gt; |'));
 });

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { loadExamples, loadNotes } from './inputs.ts';
 import { buildPageModels } from './model.ts';
 import { ID_PREFIX, loadSchemas } from './schemas.ts';
-import type { JsonObject, Notes, SchemaFile } from './types.ts';
+import type { JsonObject, Notes, PageModel, SchemaFile, TreeRow } from './types.ts';
 
 const dir = (name: string) => fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url));
 const files = loadSchemas(dir('schemas'));
@@ -22,6 +22,14 @@ function schemaFile(slug: string, schema: JsonObject): SchemaFile {
 const NO_NOTES = new Map<string, Notes>();
 const NO_EXAMPLES = new Map<string, { name: string; json: string }[]>();
 
+/** The own rows of a page. */
+const own = (model: PageModel): TreeRow[] => model.view.groups[0].rows;
+/** The rows that a page inherits from its first extended schema. */
+const inherited = (model: PageModel) => present(model.view.groups[1], `the inherited group of ${model.slug}`);
+const label = (row: TreeRow) => row.type.map(part => part.text).join('');
+const rowOf = (rows: TreeRow[], name: string) => present(rows.find(row => row.name === name), `the property ${name}`);
+const fact = (row: TreeRow, name: string) => row.facts.find(f => f.label === name);
+
 test('buildPageModels builds the models of the fixtures', () => {
   const models = buildPageModels(files, notes, examples);
   assert.deepEqual(models.map(m => m.slug), files.map(f => f.slug));
@@ -31,27 +39,31 @@ test('buildPageModels builds the models of the fixtures', () => {
   assert.equal(thing.title, 'Thing');
   assert.equal(thing.id, 'https://poseidat.org/schema/entry/thing.json');
   assert.deepEqual(thing.extends, [{ title: 'Base', slug: 'core/base' }]);
-  assert.deepEqual(thing.inherited[0].from, { title: 'Base', slug: 'core/base' });
-  assert.deepEqual(thing.inherited[0].properties.map(p => p.name), ['id', 'note']);
-  assert.equal(thing.inherited[0].properties[0].required, true);
-  assert.equal(thing.inherited[0].properties[1].required, false);
-  assert.equal(thing.additionalProperties, false);
-  assert.equal(base.additionalProperties, true);
-  assert.deepEqual(thing.alternatives, [['color'], ['tags']]);
+  assert.deepEqual(inherited(thing).from, { title: 'Base', slug: 'core/base' });
+  assert.deepEqual(inherited(thing).rows.map(p => p.name), ['id', 'note']);
+  assert.equal(inherited(thing).rows[0].required, true);
+  assert.equal(inherited(thing).rows[1].required, false);
+  assert.equal(thing.view.additionalProperties, false);
+  assert.equal(base.view.additionalProperties, true);
+  assert.deepEqual(thing.view.alternatives, [['color'], ['tags']]);
+  assert.deepEqual(base.view.groups.length, 1);
+  assert.equal(base.view.groups[0].from, null);
 
-  const prop = (n: string) => present(thing.properties.find(p => p.name === n), `the property ${n} of thing`);
-  const type = (n: string) => prop(n).type;
-  assert.equal(type('kind'), '`"thing"`');
-  assert.equal(type('color'), '[Color](/reference/enum/color/)');
-  assert.equal(type('tags'), 'array of string, unique, at least 1');
-  assert.equal(base.properties[0].type, 'string, uuid');
+  const prop = (n: string) => rowOf(own(thing), n);
+  assert.equal(label(prop('kind')), 'string');
+  assert.deepEqual(fact(prop('kind'), 'Allowed value'), { label: 'Allowed value', values: ['thing'], code: true });
+  assert.deepEqual(prop('color').type, [{ text: 'string · ' }, { text: 'Color', slug: 'enum/color' }]);
+  assert.equal(label(prop('tags')), 'array of string');
+  assert.deepEqual(fact(prop('tags'), 'Items'), { label: 'Items', values: ['unique', 'at least 1'], code: false });
+  assert.equal(label(own(base)[0]), 'string<uuid>');
   assert.equal(prop('kind').required, true);
   assert.equal(prop('color').required, false);
+  assert.deepEqual(own(thing).map(p => [p.name, p.choice]), [['kind', false], ['color', true], ['tags', true]]);
 
-  assert.equal(thing.properties.some(p => p.name.startsWith('^')), false);
-  assert.deepEqual(thing.properties.map(p => p.name), ['kind', 'color', 'tags']);
+  assert.equal(own(thing).some(p => p.name.startsWith('^')), false);
 
   assert.equal(color.kind, 'enum');
+  assert.deepEqual(color.view.groups, []);
   assert.deepEqual(color.codes, [{ code: 'RED', meaning: 'Red' }, { code: 'GRN', meaning: '' }]);
   assert.deepEqual(color.usedBy, [{ title: 'Thing', slug: 'entry/thing' }]);
   assert.deepEqual(base.usedBy, [{ title: 'Thing', slug: 'entry/thing' }]);
@@ -61,7 +73,18 @@ test('buildPageModels builds the models of the fixtures', () => {
   assert.equal(base.notes, null);
 });
 
-test('type strings follow the table', () => {
+test('a row that refers to an enum opens to the codes with their meanings', () => {
+  const thing = buildPageModels(files, notes, examples)[1];
+  assert.deepEqual(rowOf(own(thing), 'color').child, {
+    kind: 'codes',
+    link: { title: 'Color', slug: 'enum/color' },
+    codes: [{ code: 'RED', meaning: 'Red' }, { code: 'GRN', meaning: '' }],
+  });
+  assert.equal(rowOf(own(thing), 'kind').child, null);
+  assert.equal(rowOf(own(thing), 'tags').child, null);
+});
+
+test('type labels and facts follow the table', () => {
   const [model] = buildPageModels([schemaFile('core/t', {
     type: 'object',
     properties: {
@@ -70,33 +93,32 @@ test('type strings follow the table', () => {
       min: { type: 'string', minLength: 2 },
       max: { type: 'string', maxLength: 5 },
       list: { type: 'array', items: { type: 'integer' } },
+      when: { type: 'string', format: 'date-time' },
+      flag: { type: 'boolean', default: false },
+      empty: { type: 'string', default: '' },
+      loose: { enum: [1, 'x'] },
     },
   })], NO_NOTES, NO_EXAMPLES);
-  const row = (n: string) => present(model.properties.find(p => p.name === n), `the property ${n}`);
-  assert.equal(row('many').type, 'one of `"A"`, `"B"`');
-  assert.equal(row('many').description, 'Pick. Default: `"A"`.');
-  assert.equal(row('text').type, 'string, 2 to 5 characters, pattern `^a`');
-  assert.equal(row('min').type, 'string, at least 2 characters');
-  assert.equal(row('max').type, 'string, at most 5 characters');
-  assert.equal(row('list').type, 'array of integer');
-});
-
-test('the Default sentence follows a full stop', () => {
-  const [model] = buildPageModels([schemaFile('core/t', {
-    properties: {
-      bare: { type: 'string', default: 'a', description: 'The type identifier' },
-      stop: { type: 'string', default: 'a', description: 'The type.' },
-      ask: { type: 'string', default: 'a', description: 'Is it?' },
-      shout: { type: 'string', default: 'a', description: 'Is it!' },
-      empty: { type: 'boolean', default: false },
-    },
-  })], NO_NOTES, NO_EXAMPLES);
-  const description = (n: string) => model.properties.find(p => p.name === n)?.description;
-  assert.equal(description('bare'), 'The type identifier. Default: `"a"`.');
-  assert.equal(description('stop'), 'The type. Default: `"a"`.');
-  assert.equal(description('ask'), 'Is it? Default: `"a"`.');
-  assert.equal(description('shout'), 'Is it! Default: `"a"`.');
-  assert.equal(description('empty'), 'Default: `false`.');
+  const row = (n: string) => rowOf(own(model), n);
+  assert.equal(label(row('many')), 'string');
+  assert.deepEqual(row('many').facts, [
+    { label: 'Allowed values', values: ['A', 'B'], code: true },
+    { label: 'Default', values: ['A'], code: true },
+  ]);
+  assert.equal(row('many').description, 'Pick.');
+  assert.deepEqual(row('text').facts, [
+    { label: 'Length', values: ['2 to 5 characters'], code: false },
+    { label: 'Pattern', values: ['^a'], code: true },
+  ]);
+  assert.deepEqual(row('min').facts, [{ label: 'Length', values: ['at least 2 characters'], code: false }]);
+  assert.deepEqual(row('max').facts, [{ label: 'Length', values: ['at most 5 characters'], code: false }]);
+  assert.equal(label(row('list')), 'array of integer');
+  assert.deepEqual(row('list').facts, []);
+  assert.equal(label(row('when')), 'string<date-time>');
+  assert.deepEqual(row('flag').facts, [{ label: 'Default', values: ['false'], code: true }]);
+  assert.deepEqual(row('empty').facts, [{ label: 'Default', values: ['""'], code: true }]);
+  assert.equal(label(row('loose')), 'enum');
+  assert.deepEqual(row('loose').facts, [{ label: 'Allowed values', values: ['1', 'x'], code: true }]);
 });
 
 test('a property without description takes the description of its $ref target', () => {
@@ -105,8 +127,8 @@ test('a property without description takes the description of its $ref target', 
     ...files,
     schemaFile('entry/other', { properties: { c: { $ref: ID_PREFIX + 'enum/color.json' } } }),
   ], NO_NOTES, NO_EXAMPLES)[3];
-  assert.equal(extra.properties[0].description, 'The color of a thing.');
-  assert.equal(present(thing.properties.find(p => p.name === 'color'), 'the property color of thing').description, 'The color of the thing');
+  assert.equal(own(extra)[0].description, 'The color of a thing.');
+  assert.equal(rowOf(own(thing), 'color').description, 'The color of the thing');
 });
 
 test('a row describes a property by its description, else its title, else its $ref target', () => {
@@ -119,20 +141,90 @@ test('a row describes a property by its description, else its title, else its $r
       bare: { $ref: color },
     },
   })], NO_NOTES, NO_EXAMPLES)[3];
-  const description = (n: string) => model.properties.find(p => p.name === n)?.description;
+  const description = (n: string) => rowOf(own(model), n).description;
   assert.equal(description('both'), 'The description');
   assert.equal(description('titled'), 'The title only');
   assert.equal(description('plain'), 'A plain title');
   assert.equal(description('bare'), 'The color of a thing.');
 });
 
-test('items $ref gives an array of a link and counts as used by', () => {
+test('items $ref gives an array of a link, opens to the target, and counts as used by', () => {
   const models = buildPageModels([
     ...files,
-    schemaFile('entry/list', { properties: { c: { type: 'array', items: { $ref: ID_PREFIX + 'enum/color.json' } } } }),
+    schemaFile('entry/list', {
+      properties: {
+        c: { type: 'array', items: { $ref: ID_PREFIX + 'enum/color.json' } },
+        b: { type: 'array', items: { $ref: ID_PREFIX + 'core/base.json' }, minItems: 2 },
+      },
+    }),
   ], NO_NOTES, NO_EXAMPLES);
-  assert.equal(models[3].properties[0].type, 'array of [Color](/reference/enum/color/)');
+  const [c, b] = own(models[3]);
+  assert.deepEqual(c.type, [{ text: 'array of ' }, { text: 'string · ' }, { text: 'Color', slug: 'enum/color' }]);
+  assert.equal(c.child?.kind, 'codes');
+  assert.deepEqual(b.type, [{ text: 'array of ' }, { text: 'Base', slug: 'core/base' }]);
+  assert.deepEqual(b.facts, [{ label: 'Items', values: ['at least 2'], code: false }]);
+  assert.equal(b.child?.kind, 'object');
   assert.deepEqual(models[2].usedBy.map(l => l.slug), ['entry/list', 'entry/thing']);
+});
+
+test('a row that refers to an object schema opens to the view of that schema, at every depth', () => {
+  const models = buildPageModels([
+    schemaFile('core/leaf', { properties: { n: { type: 'number' } }, required: ['n'], additionalProperties: false }),
+    schemaFile('core/mid', { properties: { leaf: { $ref: ID_PREFIX + 'core/leaf.json' }, s: { type: 'string' } } }),
+    schemaFile('entry/top', { properties: { mid: { $ref: ID_PREFIX + 'core/mid.json' } } }),
+  ], NO_NOTES, NO_EXAMPLES);
+  const top = present(models.find(m => m.slug === 'entry/top'), 'the model of entry/top');
+  const mid = own(top)[0];
+  assert.deepEqual(mid.type, [{ text: 'core/mid', slug: 'core/mid' }]);
+  const midChild = present(mid.child, 'the child of mid');
+  assert.equal(midChild.kind, 'object');
+  assert.deepEqual(midChild.link, { title: 'core/mid', slug: 'core/mid' });
+  if (midChild.kind !== 'object') return;
+  assert.deepEqual(midChild.view.groups[0].rows.map(r => r.name), ['leaf', 's']);
+  assert.equal(midChild.view.additionalProperties, true);
+  const leafChild = present(midChild.view.groups[0].rows[0].child, 'the child of leaf');
+  if (leafChild.kind !== 'object') assert.fail('the child of leaf is not an object');
+  assert.deepEqual(leafChild.view.groups[0].rows.map(r => [r.name, r.required]), [['n', true]]);
+  assert.equal(leafChild.view.additionalProperties, false);
+});
+
+test('a schema never opens inside itself, and a schema without properties does not open', () => {
+  const [a, , c] = buildPageModels([
+    schemaFile('core/a', { properties: { self: { $ref: ID_PREFIX + 'core/a.json' }, b: { $ref: ID_PREFIX + 'core/b.json' } } }),
+    schemaFile('core/b', { properties: { back: { $ref: ID_PREFIX + 'core/a.json' } } }),
+    schemaFile('core/c', { properties: { none: { $ref: ID_PREFIX + 'core/d.json' } } }),
+    schemaFile('core/d', { type: 'object' }),
+  ], NO_NOTES, NO_EXAMPLES);
+  const [self, b] = own(a);
+  assert.deepEqual(self.type, [{ text: 'core/a', slug: 'core/a' }]);
+  assert.equal(self.child, null);
+  const bChild = present(b.child, 'the child of b');
+  if (bChild.kind !== 'object') assert.fail('the child of b is not an object');
+  // a → b → back to a: the link stays, the tree stops.
+  assert.equal(bChild.view.groups[0].rows[0].name, 'back');
+  assert.equal(bChild.view.groups[0].rows[0].child, null);
+  assert.equal(own(c)[0].child, null);
+  assert.deepEqual(own(c)[0].type, [{ text: 'core/d', slug: 'core/d' }]);
+});
+
+test('a name that every oneOf element requires is required, and the other names are the choice', () => {
+  const [model] = buildPageModels([schemaFile('core/v', {
+    properties: { type: { type: 'string' }, a: { type: 'number' }, b: { type: 'number' }, free: { type: 'string' } },
+    oneOf: [{ required: ['type', 'a'] }, { required: ['type', 'b'] }],
+  })], NO_NOTES, NO_EXAMPLES);
+  assert.deepEqual(model.view.alternatives, [['a'], ['b']]);
+  assert.deepEqual(own(model).map(r => [r.name, r.required, r.choice]), [
+    ['type', true, false], ['a', false, true], ['b', false, true], ['free', false, false],
+  ]);
+});
+
+test('oneOf elements keep all their names if one of them has only the shared names', () => {
+  const [model] = buildPageModels([schemaFile('core/v', {
+    properties: { a: { type: 'number' }, b: { type: 'number' } },
+    oneOf: [{ required: ['a'] }, { required: ['a', 'b'] }],
+  })], NO_NOTES, NO_EXAMPLES);
+  assert.deepEqual(model.view.alternatives, [['a'], ['a', 'b']]);
+  assert.deepEqual(own(model).map(r => [r.name, r.required, r.choice]), [['a', false, true], ['b', false, true]]);
 });
 
 test('a required name marks an own row, an inherited row, or is kept without a property', () => {
@@ -141,13 +233,21 @@ test('a required name marks an own row, an inherited row, or is kept without a p
     properties: { a: { type: 'string' }, b: { type: 'string' } },
     required: ['a', 'note', 'data', 'zz'],
   })], NO_NOTES, NO_EXAMPLES);
-  assert.deepEqual(child.properties.map(p => [p.name, p.required]), [['a', true], ['b', false]]);
-  assert.deepEqual(child.inherited[0].properties.map(p => [p.name, p.required]), [['id', true], ['note', true]]);
-  assert.deepEqual(child.requiredWithoutProperty, ['data', 'zz']);
+  assert.deepEqual(own(child).map(p => [p.name, p.required]), [['a', true], ['b', false]]);
+  assert.deepEqual(inherited(child).rows.map(p => [p.name, p.required]), [['id', true], ['note', true]]);
+  assert.deepEqual(child.view.requiredWithoutProperty, ['data', 'zz']);
   const [base] = buildPageModels(files, notes, examples);
-  assert.deepEqual(base.inherited, []);
-  assert.deepEqual(base.requiredWithoutProperty, []);
-  assert.equal(base.properties.find(p => p.name === 'note')?.required, false);
+  assert.deepEqual(base.view.groups.length, 1);
+  assert.deepEqual(base.view.requiredWithoutProperty, []);
+  assert.equal(rowOf(own(base), 'note').required, false);
+});
+
+test('a name that every oneOf element requires and that no property has is kept without a property', () => {
+  const [model] = buildPageModels([schemaFile('core/v', {
+    properties: { a: { type: 'number' }, b: { type: 'number' } },
+    oneOf: [{ required: ['ghost', 'a'] }, { required: ['ghost', 'b'] }],
+  })], NO_NOTES, NO_EXAMPLES);
+  assert.deepEqual(model.view.requiredWithoutProperty, ['ghost']);
 });
 
 test('the inherited rows leave out a property that the schema redefines', () => {
@@ -156,9 +256,9 @@ test('the inherited rows leave out a property that the schema redefines', () => 
     properties: { id: { type: 'string', enum: ['x'] } },
     required: ['id'],
   })], NO_NOTES, NO_EXAMPLES);
-  assert.deepEqual(child.properties.map(p => [p.name, p.required]), [['id', true]]);
-  assert.deepEqual(child.inherited[0].properties.map(p => p.name), ['note']);
-  assert.deepEqual(child.requiredWithoutProperty, []);
+  assert.deepEqual(own(child).map(p => [p.name, p.required]), [['id', true]]);
+  assert.deepEqual(inherited(child).rows.map(p => p.name), ['note']);
+  assert.deepEqual(child.view.requiredWithoutProperty, []);
 });
 
 test('a notes file for a slug that is not a schema fails and names the slug', () => {

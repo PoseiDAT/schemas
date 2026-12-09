@@ -20,9 +20,13 @@ export default defineConfig({
         { icon: 'github', label: 'GitHub', href: 'https://github.com/PoseiDAT/schemas' },
       ],
       editLink: { baseUrl: 'https://github.com/PoseiDAT/schemas/edit/master/docs/' },
-      customCss: ['./src/styles/custom.css'],
+      customCss: ['./src/styles/custom.css', './src/styles/schema-tree.css'],
       components: { ThemeSelect: './src/components/ThemeSelect.astro' },
-      head: variant.kind !== 'root' ? [{ tag: 'meta', attrs: { name: 'robots', content: 'noindex' } }] : [],
+      head: [
+        // The script for the tree of properties on the reference pages. The tree works without it.
+        { tag: 'script', attrs: { src: `${variant.base}schema-tree.js`, defer: true } },
+        ...(variant.kind !== 'root' ? [{ tag: 'meta', attrs: { name: 'robots', content: 'noindex' } }] : []),
+      ],
       routeMiddleware: variant.kind !== 'root' ? './src/banner.ts' : undefined,
       plugins: variant.kind === 'root' ? [starlightLinksValidator()] : [],
       sidebar: [

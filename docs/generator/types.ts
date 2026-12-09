@@ -15,11 +15,57 @@ export interface SchemaLink {
   slug: string;
 }
 
-export interface PropertyRow {
+/** One part of a type label. A part with a slug is a link to the reference page of that schema. */
+export interface TypePart {
+  text: string;
+  slug?: string;
+}
+
+/**
+ * A detail of a property that is not its type, for example its default or its pattern.
+ * `code` is true if the values are literal values of the data and false if they are plain words.
+ */
+export interface Fact {
+  label: string;
+  values: string[];
+  code: boolean;
+}
+
+export interface Code {
+  code: string;
+  /** The meaning is '' if there is none. */
+  meaning: string;
+}
+
+/** What opens under a row: the properties of a referenced object schema, or the codes of a referenced enum. */
+export type RowChild =
+  | { kind: 'object'; link: SchemaLink; view: ObjectView }
+  | { kind: 'codes'; link: SchemaLink; codes: Code[] };
+
+export interface TreeRow {
   name: string;
-  type: string;
+  type: TypePart[];
   required: boolean;
+  /** True for a name of which exactly one of a group must be present (from oneOf). */
+  choice: boolean;
   description: string;
+  facts: Fact[];
+  child: RowChild | null;
+}
+
+/** The properties of one object schema, with the properties that it inherits. */
+export interface ObjectView {
+  /** The own rows have `from: null`. Each extended schema gives one more group. */
+  groups: { from: SchemaLink | null; rows: TreeRow[] }[];
+  /**
+   * From oneOf: exactly one of these sets of names must be present.
+   * A name that every element of oneOf requires is not in a set. Its row is marked as required.
+   */
+  alternatives: string[][];
+  /** Absent in the schema means true. */
+  additionalProperties: boolean;
+  /** Names in `required` or in every oneOf element that are neither an own nor an inherited property. */
+  requiredWithoutProperty: string[];
 }
 
 export interface PageModel {
@@ -29,16 +75,9 @@ export interface PageModel {
   id: string;
   kind: 'object' | 'enum';
   extends: SchemaLink[];
-  properties: PropertyRow[];
-  inherited: { from: SchemaLink; properties: PropertyRow[] }[];
-  /** Names in `required` that are neither an own nor an inherited property. */
-  requiredWithoutProperty: string[];
-  /** From oneOf: each element is a list of required property names. */
-  alternatives: string[][];
-  /** Absent in the schema means true. */
-  additionalProperties: boolean;
-  /** The meaning is '' if there is none. */
-  codes: { code: string; meaning: string }[];
+  /** The tree of properties. An enum page has an empty view. */
+  view: ObjectView;
+  codes: Code[];
   /** Sorted by slug. */
   usedBy: SchemaLink[];
   examples: { name: string; json: string }[];

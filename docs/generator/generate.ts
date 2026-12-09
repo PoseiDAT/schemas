@@ -63,7 +63,7 @@ export function generate(options: GenerateOptions): GenerateResult {
     .filter(model => model.kind === 'enum')
     .reduce((sum, model) => sum + model.codes.filter(c => c.meaning === '').length, 0);
   const requiredWithoutProperty = models
-    .filter(model => model.requiredWithoutProperty.length > 0)
-    .map(model => ({ slug: model.slug, names: model.requiredWithoutProperty }));
+    .filter(model => model.view.requiredWithoutProperty.length > 0)
+    .map(model => ({ slug: model.slug, names: model.view.requiredWithoutProperty }));
   return { pages: pages.length, codesWithoutMeaning, requiredWithoutProperty };
 }

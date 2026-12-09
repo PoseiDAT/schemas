@@ -1,4 +1,4 @@
-import type { JsonObject, Notes, PageModel, PropertyRow, SchemaFile, SchemaLink } from './types.ts';
+import type { Code, Fact, JsonObject, Notes, ObjectView, PageModel, RowChild, SchemaFile, SchemaLink, TreeRow, TypePart } from './types.ts';
 
 type Examples = Map<string, { name: string; json: string }[]>;
 
@@ -6,13 +6,16 @@ function isObject(value: unknown): value is JsonObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-const code = (value: unknown) => '`' + JSON.stringify(value) + '`';
+/** A value of the data as the page shows it: a text as it is, every other value as JSON. */
+const literal = (value: unknown) => (typeof value === 'string' && value !== '' ? value : JSON.stringify(value));
 
 /** Matches a patternProperties key such as ^(a|b|c)$ and returns the names. */
 function patternNames(key: string): string[] | null {
   const match = /^\^\(([^()]+)\)\$$/.exec(key);
   return match ? match[1].split('|') : null;
 }
+
+const EMPTY_VIEW: ObjectView = { groups: [], alternatives: [], additionalProperties: true, requiredWithoutProperty: [] };
 
 export function buildPageModels(files: SchemaFile[], notes: Map<string, Notes>, examples: Examples): PageModel[] {
   const byId = new Map(files.map(f => [f.id, f]));
@@ -36,46 +39,77 @@ export function buildPageModels(files: SchemaFile[], notes: Map<string, Notes>, 
     return found;
   };
 
-  /** The type string of a property or an items object. This is the only place that holds the rules. */
-  const typeString = (from: SchemaFile, prop: JsonObject, where: string): string => {
+  const isEnum = (file: SchemaFile) => Array.isArray(file.schema.enum);
+
+  /** The codes of an enum schema, each with its meaning from the notes. */
+  const codesOf = (file: SchemaFile): Code[] => {
+    const meanings = notes.get(file.slug)?.codes ?? {};
+    const values = (file.schema.enum as unknown[]).map(String);
+    for (const key of Object.keys(meanings)) {
+      if (!values.includes(key)) throw new Error(`${file.slug}.codes.json: the code "${key}" is not a value of the enum in ${file.relPath}`);
+    }
+    return values.map(value => ({ code: value, meaning: meanings[value] ?? '' }));
+  };
+
+  /**
+   * The type label of a property or an items object, and what opens under its row.
+   * This is the only place that holds the rules. `stack` holds the $id of each schema
+   * that is open above this property, so that a schema never opens inside itself.
+   */
+  const typeOf = (from: SchemaFile, prop: JsonObject, where: string, stack: string[]): { type: TypePart[]; child: RowChild | null } => {
     if ('$ref' in prop) {
       const ref = target(from, prop.$ref, where);
-      return `[${title(ref)}](/reference/${ref.slug}/)`;
-    }
-    if (Array.isArray(prop.enum)) {
-      if (prop.enum.length === 1) return code(prop.enum[0]);
-      return 'one of ' + prop.enum.map(code).join(', ');
+      const part: TypePart = { text: title(ref), slug: ref.slug };
+      if (isEnum(ref)) {
+        const base = typeof ref.schema.type === 'string' ? ref.schema.type : 'string';
+        return { type: [{ text: `${base} · ` }, part], child: { kind: 'codes', link: link(ref), codes: codesOf(ref) } };
+      }
+      if (stack.includes(ref.id)) return { type: [part], child: null };
+      const view = viewOf(ref, [...stack, ref.id]);
+      const empty = view.groups.every(group => group.rows.length === 0);
+      return { type: [part], child: empty ? null : { kind: 'object', link: link(ref), view } };
     }
     if (prop.type === 'array') {
       if (!isObject(prop.items)) throw new Error(`${from.relPath}: ${where} is an array without items`);
-      let text = 'array of ' + typeString(from, prop.items, `${where} items`);
-      if (prop.uniqueItems === true) text += ', unique';
-      if (prop.minItems !== undefined) text += `, at least ${prop.minItems}`;
-      return text;
+      const items = typeOf(from, prop.items, `${where} items`, stack);
+      return { type: [{ text: 'array of ' }, ...items.type], child: items.child };
     }
     if (typeof prop.type !== 'string') {
+      if (Array.isArray(prop.enum)) return { type: [{ text: 'enum' }], child: null };
       throw new Error(`${from.relPath}: ${where} has no type, no $ref and no enum`);
     }
-    let text = prop.type;
-    if (prop.format !== undefined) text += `, ${prop.format}`;
+    const format = prop.format !== undefined ? `<${String(prop.format)}>` : '';
+    return { type: [{ text: prop.type + format }], child: null };
+  };
+
+  /** The details of a property that its type label does not hold. */
+  const factsOf = (prop: JsonObject): Fact[] => {
+    const facts: Fact[] = [];
+    if (Array.isArray(prop.enum)) {
+      facts.push({ label: prop.enum.length === 1 ? 'Allowed value' : 'Allowed values', values: prop.enum.map(literal), code: true });
+    }
+    if ('default' in prop) facts.push({ label: 'Default', values: [literal(prop.default)], code: true });
     const { minLength: min, maxLength: max } = prop;
-    if (min !== undefined && max !== undefined) text += `, ${min} to ${max} characters`;
-    else if (min !== undefined) text += `, at least ${min} characters`;
-    else if (max !== undefined) text += `, at most ${max} characters`;
-    if (prop.pattern !== undefined) text += `, pattern \`${prop.pattern}\``;
-    return text;
+    if (min !== undefined && max !== undefined) facts.push({ label: 'Length', values: [`${min} to ${max} characters`], code: false });
+    else if (min !== undefined) facts.push({ label: 'Length', values: [`at least ${min} characters`], code: false });
+    else if (max !== undefined) facts.push({ label: 'Length', values: [`at most ${max} characters`], code: false });
+    if (prop.pattern !== undefined) facts.push({ label: 'Pattern', values: [String(prop.pattern)], code: true });
+    const items: string[] = [];
+    if (prop.uniqueItems === true) items.push('unique');
+    if (prop.minItems !== undefined) items.push(`at least ${prop.minItems}`);
+    if (items.length > 0) facts.push({ label: 'Items', values: items, code: false });
+    return facts;
   };
 
   const requiredOf = (file: SchemaFile): string[] =>
     Array.isArray(file.schema.required) ? file.schema.required.map(String) : [];
 
-  /** alsoRequired holds the names that a child schema requires of this one. */
-  const rows = (file: SchemaFile, alsoRequired: string[] = []): PropertyRow[] => {
+  /** `required` holds every name that is required of this schema, also by a schema that extends it. */
+  const rows = (file: SchemaFile, required: string[], stack: string[]): TreeRow[] => {
     const props = file.schema.properties;
     if (props === undefined) return [];
     if (!isObject(props)) throw new Error(`${file.relPath}: properties is not an object`);
-    const required = [...requiredOf(file), ...alsoRequired];
-    return Object.entries(props).map(([name, value]) => {
+    return Object.entries(props).map(([name, value]): TreeRow => {
       if (!isObject(value)) throw new Error(`${file.relPath}: property "${name}" is not an object`);
       if ('properties' in value) {
         throw new Error(`${file.relPath}: property "${name}" has its own properties (an inline object), which the generator does not support`);
@@ -87,17 +121,13 @@ export function buildPageModels(files: SchemaFile[], notes: Map<string, Notes>, 
         const ref = target(file, value.$ref, `property "${name}"`);
         if (typeof ref.schema.description === 'string') description = ref.schema.description;
       }
-      if ('default' in value) {
-        // "Default:" starts a new sentence, so the description before it ends with one.
-        const text = description.trimEnd();
-        const lead = text === '' ? '' : /[.!?]$/.test(text) ? text + ' ' : text + '. ';
-        description = lead + `Default: ${code(value.default)}.`;
-      }
       return {
         name,
-        type: typeString(file, value, `property "${name}"`),
+        ...typeOf(file, value, `property "${name}"`, stack),
         required: required.includes(name),
+        choice: false,
         description,
+        facts: factsOf(value),
       };
     });
   };
@@ -107,6 +137,48 @@ export function buildPageModels(files: SchemaFile[], notes: Map<string, Notes>, 
     if (!Array.isArray(allOf)) return [];
     return allOf.map(element => target(file, (element as JsonObject).$ref, 'allOf'));
   };
+
+  /** function, not const: typeOf and viewOf call each other. */
+  function viewOf(file: SchemaFile, stack: string[]): ObjectView {
+    const schema = file.schema;
+    const parents = extendsOf(file);
+
+    // A name that every element of oneOf requires is required. The other names are the choice.
+    const sets: string[][] = Array.isArray(schema.oneOf)
+      ? schema.oneOf.map(element => (((element as JsonObject).required as unknown[] | undefined) ?? []).map(String))
+      : [];
+    let common = sets.length > 0 ? sets[0].filter(name => sets.every(set => set.includes(name))) : [];
+    let alternatives = sets.map(set => set.filter(name => !common.includes(name)));
+    if (alternatives.some(set => set.length === 0)) {
+      common = [];
+      alternatives = sets;
+    }
+    const choice = new Set(alternatives.flat());
+
+    const required = [...new Set([...requiredOf(file), ...common])];
+    const own = rows(file, required, stack);
+    // An own property replaces an inherited one of the same name, so the page shows it once.
+    const ownNames = new Set(own.map(row => row.name));
+    const groups: ObjectView['groups'] = [{ from: null, rows: own }];
+    for (const parent of parents) {
+      const inherited = rows(parent, [...requiredOf(parent), ...required], stack).filter(row => !ownNames.has(row.name));
+      groups.push({ from: link(parent), rows: inherited });
+    }
+    const shown = new Set<string>();
+    for (const group of groups) {
+      for (const row of group.rows) {
+        shown.add(row.name);
+        if (choice.has(row.name)) row.choice = true;
+      }
+    }
+
+    return {
+      groups,
+      alternatives,
+      additionalProperties: schema.additionalProperties !== false,
+      requiredWithoutProperty: required.filter(name => !shown.has(name)),
+    };
+  }
 
   const usedBy = new Map<string, Set<string>>();
   for (const file of files) {
@@ -133,7 +205,7 @@ export function buildPageModels(files: SchemaFile[], notes: Map<string, Notes>, 
     const parents = extendsOf(file);
 
     if (isObject(schema.patternProperties)) {
-      const known = new Set(parents.flatMap(p => rows(p).map(r => r.name)));
+      const known = new Set(parents.flatMap(p => (isObject(p.schema.properties) ? Object.keys(p.schema.properties) : [])));
       for (const key of Object.keys(schema.patternProperties)) {
         const names = patternNames(key);
         if (!names) throw new Error(`${file.relPath}: patternProperties key ${JSON.stringify(key)} does not have the form ^(name1|name2)$`);
@@ -145,29 +217,11 @@ export function buildPageModels(files: SchemaFile[], notes: Map<string, Notes>, 
       }
     }
 
-    const kind = Array.isArray(schema.enum) ? 'enum' : 'object';
+    const kind = isEnum(file) ? 'enum' : 'object';
     const fileNotes = notes.get(file.slug);
-    let codes: PageModel['codes'] = [];
-    if (kind === 'enum') {
-      const meanings = fileNotes?.codes ?? {};
-      const values = (schema.enum as unknown[]).map(String);
-      for (const key of Object.keys(meanings)) {
-        if (!values.includes(key)) throw new Error(`${file.slug}.codes.json: the code "${key}" is not a value of the enum in ${file.relPath}`);
-      }
-      codes = values.map(value => ({ code: value, meaning: meanings[value] ?? '' }));
-    } else if (fileNotes?.codes) {
+    if (kind === 'object' && fileNotes?.codes) {
       throw new Error(`${file.slug}.codes.json: ${file.relPath} is not an enum, so it has no codes`);
     }
-
-    const required = requiredOf(file);
-    const properties = rows(file);
-    // An own property replaces an inherited one of the same name, so the page shows it once.
-    const own = new Set(properties.map(r => r.name));
-    const inherited = parents.map(parent => ({
-      from: link(parent),
-      properties: rows(parent, required).filter(r => !own.has(r.name)),
-    }));
-    const shown = new Set([...properties, ...inherited.flatMap(i => i.properties)].map(r => r.name));
 
     return {
       slug: file.slug,
@@ -176,14 +230,8 @@ export function buildPageModels(files: SchemaFile[], notes: Map<string, Notes>, 
       id: file.id,
       kind,
       extends: parents.map(link),
-      properties,
-      inherited,
-      requiredWithoutProperty: required.filter(name => !shown.has(name)),
-      alternatives: Array.isArray(schema.oneOf)
-        ? schema.oneOf.map(element => ((element as JsonObject).required as string[]) ?? [])
-        : [],
-      additionalProperties: schema.additionalProperties !== false,
-      codes,
+      view: kind === 'object' ? viewOf(file, [file.id]) : EMPTY_VIEW,
+      codes: kind === 'enum' ? codesOf(file) : [],
       usedBy: [...(usedBy.get(file.slug) ?? [])].sort().map(slug => {
         const user = bySlug.get(slug);
         if (user === undefined) throw new Error(`model.ts: the schema "${slug}" is used by "${file.slug}" but is absent from the schema list`);

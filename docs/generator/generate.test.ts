@@ -100,7 +100,7 @@ test('generate accepts the real schemas', (t) => {
   assert.equal(result.pages, loadSchemas(REAL_SCHEMA_DIR).length + 1);
   for (const slug of ['fishing-gear-loss', 'fishing-gear-retrieve', 'fishing-gear-shot']) {
     const page = readFileSync(join(tmp, 'out/core', `${slug}.md`), 'utf8');
-    assert.ok(page.includes('Also required: `data`. The schema defines no property with this name.'), slug);
+    assert.ok(page.includes('Also required: <code>data</code>. The schema defines no property with this name.'), slug);
   }
 });
 

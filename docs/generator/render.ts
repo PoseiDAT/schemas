@@ -1,4 +1,5 @@
-import type { PageModel, PropertyRow, SchemaLink } from './types.ts';
+import { renderTree } from './tree-html.ts';
+import type { PageModel, SchemaLink } from './types.ts';
 
 /** Keeps a cell on one line and its pipes from ending the cell. */
 function escapeLine(text: string): string {
@@ -31,15 +32,6 @@ function escapeParagraph(text: string): string {
 
 const linkTo = (link: SchemaLink) => `[${link.title}](/reference/${link.slug}/)`;
 
-function propertyTable(rows: PropertyRow[]): string[] {
-  return [
-    '| Name | Type | Required | Description |',
-    '| --- | --- | --- | --- |',
-    ...rows.map(r =>
-      `| \`${escapeLine(r.name)}\` | ${escapeCell(r.type)} | ${r.required ? 'yes' : 'no'} | ${escapeCell(r.description)} |`),
-  ];
-}
-
 export function renderPage(model: PageModel): string {
   const frontmatter = ['---', `title: ${JSON.stringify(model.title)}`];
   if (model.description) frontmatter.push(`description: ${JSON.stringify(model.description)}`);
@@ -54,27 +46,9 @@ export function renderPage(model: PageModel): string {
   if (model.kind === 'enum') {
     blocks.push(['## Codes', '', '| Code | Meaning |', '| --- | --- |',
       ...model.codes.map(c => `| \`${escapeLine(c.code)}\` | ${escapeCell(c.meaning)} |`)].join('\n'));
-  } else if (model.properties.length > 0) {
-    blocks.push(['## Properties', '', ...propertyTable(model.properties)].join('\n'));
-  }
-  const missing = model.requiredWithoutProperty;
-  if (missing.length > 0) {
-    const names = missing.map(n => `\`${n}\``).join(', ');
-    const what = missing.length === 1 ? 'this name' : 'these names';
-    blocks.push(`Also required: ${names}. The schema defines no property with ${what}.`);
-  }
-
-  for (const inherited of model.inherited) {
-    if (inherited.properties.length === 0) continue;
-    blocks.push([`## Inherited from ${inherited.from.title}`, '', ...propertyTable(inherited.properties)].join('\n'));
-  }
-
-  if (model.kind === 'object') {
-    if (model.alternatives.length > 0) {
-      const alternatives = model.alternatives.map(names => names.map(n => `\`${n}\``).join(' and '));
-      blocks.push(`Exactly one of these must be present: ${alternatives.join(', or ')}.`);
-    }
-    blocks.push(model.additionalProperties ? 'Additional properties are allowed.' : 'Additional properties are not allowed.');
+  } else {
+    // The tree holds the own and the inherited properties, and the notes about the object.
+    blocks.push(['## Properties', '', renderTree(model.view)].join('\n'));
   }
 
   if (model.usedBy.length > 0) {
