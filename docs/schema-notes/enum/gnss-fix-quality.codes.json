@@ -1,0 +1,5 @@
+{
+  "INVALID": "NMEA fix quality 0",
+  "GPS_FIX": "NMEA fix quality 1",
+  "DGPS_FIX": "NMEA fix quality 2"
+}

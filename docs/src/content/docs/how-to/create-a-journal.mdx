@@ -1,0 +1,82 @@
+---
+title: Create a journal
+description: Create a PoseiDAT journal with the npm package and validate it against its schema.
+sidebar:
+  order: 5
+---
+
+import { Code, Steps } from '@astrojs/starlight/components';
+import journal from '../../../../examples/core/journal/minimal.json?raw';
+
+This guide shows how to create a [journal](/reference/core/journal/), the record of one vessel, with the npm package and validate it.
+
+<Steps>
+
+1. Install the package.
+
+   ```bash
+   npm install @poseidat/schemas
+   ```
+
+2. Create the journal object. This minimal journal has only the required properties:
+
+   <Code code={journal} lang="json" title="journal.json" />
+
+   The [Journal](/reference/core/journal/) schema requires `journal_id` and `vessel`, and the [Vessel](/reference/core/vessel/) schema requires `name`, `flag_state`, and `hull_number`.
+
+   Give the data to the `Journal` class. The `ICoreJournal` interface describes the data in TypeScript.
+
+   ```ts
+   import { Journal } from '@poseidat/schemas';
+   import type { ICoreJournal } from '@poseidat/schemas';
+
+   const data: ICoreJournal = {
+     journal_id: '6f1c2a52-8d3b-4a0e-9c1f-5b7e2d4a9c10',
+     vessel: {
+       name: 'SeaDragon',
+       flag_state: 'NLD',
+       hull_number: 'Q-42',
+     },
+   };
+
+   const journal = new Journal(data);
+   ```
+
+   The journal identifier is a UUID of version 4. The example uses a fixed value.
+   In your code, make a new identifier for each journal, for example with `randomUUID` from `node:crypto`, a built-in Node.js module, so you install nothing:
+
+   ```ts
+   import { randomUUID } from 'node:crypto';
+
+   const journalId = randomUUID();
+   ```
+
+   In a journal API, journals are created through an administrative process, not by a client ([rule J1](/journal-api/requirements/#j1-administrative-provisioning)), and the vessel details of a journal come from the latest revision of its `vessel-registration` entry ([rule J3](/journal-api/requirements/#j3-derived-vessel-identity)).
+
+3. Call `validate()`, which validates the data against the Journal schema.
+
+   ```ts
+   const errors = journal.validate();
+   ```
+
+4. Read the errors. `validate()` returns an array of [Ajv](https://ajv.js.org/) error objects, and an empty array means that the journal is valid.
+   In each error, `message` tells what is wrong and `params` gives the details, for example the name of a missing property.
+
+   ```ts
+   if (errors.length > 0) {
+     for (const error of errors) {
+       console.log(error.message, error.params);
+     }
+   } else {
+     console.log('The journal is valid.');
+   }
+   ```
+
+</Steps>
+
+## Related pages
+
+- [Validate an entry](/how-to/validate-an-entry/) shows the same steps for an entry.
+- [The journal and its entries](/explanation/journal-and-entries/) explains what a journal holds.
+- [Your first journal](/tutorials/first-journal/) is a lesson that creates and validates a journal step by step.
+- [Map your own vessel data to a journal](/how-to/map-vessel-data/) turns a vessel record with your own field names into a journal.

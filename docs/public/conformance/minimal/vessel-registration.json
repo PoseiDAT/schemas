@@ -1,0 +1,12 @@
+{
+  "journal_id": "f0e1d2c3-b4a5-4687-9899-aabbccddeeff",
+  "entry_id": "f2000000-0000-4000-8000-000000000008",
+  "entry_type": "vessel-registration",
+  "revision": "2026-05-01T12:00:00Z",
+  "immutable": false,
+  "vessel": {
+    "name": "Nautilus",
+    "hull_number": "ZZ-99",
+    "flag_state": "NLD"
+  }
+}

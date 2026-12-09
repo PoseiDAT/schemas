@@ -1,0 +1,14 @@
+{
+  "journal_id": "b7e2d1f0-3c4a-4b5d-8e6f-7a8b9c0d1e2f",
+  "entry_id": "e1000000-0000-4000-8000-000000000001",
+  "entry_type": "vessel-registration",
+  "entry_datetime": "2026-03-31T08:00:00Z",
+  "revision": "2026-03-31T08:00:00Z",
+  "immutable": false,
+  "remarks": "Revision timestamp is older than the stored revision of this entry",
+  "vessel": {
+    "name": "Nautilus II",
+    "flag_state": "NLD",
+    "hull_number": "ZZ-99"
+  }
+}

@@ -1,0 +1,108 @@
+---
+title: Correct an entry
+description: The short recipe to correct an entry with a new revision. The lesson of the same name shows each step.
+sidebar:
+  order: 3
+---
+
+import { Code, Steps } from '@astrojs/starlight/components';
+import revision2 from '../../../../examples/entry/fishing-activity/fishing-trip-revision-2.json?raw';
+import storedOutput from '../../../../samples/correct-an-entry-guide/output/stored.txt?raw';
+import latestOutput from '../../../../samples/correct-an-entry-guide/output/latest.txt?raw';
+import departureRevision2Output from '../../../../samples/correct-an-entry-guide/output/departure-revision-2.txt?raw';
+
+A journal API has no in-place update operation.
+A correction is a resubmission of the same `entry_id` with a strictly newer `revision`, and all revisions are retained permanently ([rule E2](/journal-api/requirements/#e2-append-only-correction)).
+The lesson [Correct an entry](/tutorials/correct-an-entry/) shows the idea step by step.
+
+The example corrects a catch weight of the trip of the lesson [Record a fishing trip](/tutorials/record-a-fishing-trip/), with the receiver of the lesson [Build a small receiver](/tutorials/build-a-receiver/) and the files in the folder `poseidat-journal`.
+That receiver has four routes of the [recommended HTTP interface](/journal-api/http-interface/) and no token. A journal API with that interface also requires the header `Authorization: Bearer <token>` on every route except `GET /system/version`. [Authentication](/journal-api/http-interface/#authentication) explains the token.
+
+The receiver keeps the entries in memory, so if it still runs from the lesson Build a small receiver, stop it with Ctrl+C.
+Start the receiver with `node server.ts` in the folder `poseidat-journal`. After the start, the receiver holds no entries, so send the four entries of the trip first, as in the steps 4 and 5 of the lesson Build a small receiver.
+
+<Steps>
+
+1. Get the complete document of the latest revision with a read of the entry: `GET /journals/entries/{entryId}`.
+   A revision is a complete entry document, not a list of changes.
+
+2. Change the values that are wrong. Keep `journal_id`, `entry_id`, and `entry_type`.
+
+3. Set `revision` to the current time in UTC. The new revision must be later than the newest stored revision of the entry.
+
+   This correction changes the weight of `PLE` from `320` to `302`, and the `revision` from `11:30` to `15:00`:
+
+   <Code code={revision2} lang="json" title="trip/fishing-activity-revision-2.json" />
+
+4. Submit the new revision as you submit a new entry:
+
+   ```bash
+   curl -s -X POST -H "Content-Type: application/json" --data @trip/fishing-activity-revision-2.json http://localhost:3000/journals/entries
+   ```
+
+   The journal API stores the revision and answers with the status 200:
+
+   <Code code={storedOutput} lang="json" />
+
+5. Read the entry:
+
+   ```bash
+   curl -s http://localhost:3000/journals/entries/2c1d6f3b-8e25-4a7c-8b4f-3d9e6a2b8c02
+   ```
+
+   The read of one entry gives only the latest revision, with the weight `302`:
+
+   <Code code={latestOutput} lang="json" />
+
+   The list of the journal gives every revision as a separate item ([rule Q2](/journal-api/recommended-capabilities/#q2-revision-semantics-in-reads)):
+
+   ```bash
+   curl -s "http://localhost:3000/journals/entries?journalId=6f1c2a52-8d3b-4a0e-9c1f-5b7e2d4a9c10"
+   ```
+
+   The fishing activity is in the list twice: with the weight `320` and with the weight `302`.
+   The recommended HTTP interface also has a route for the revision history of one entry, but the lesson receiver does not have that route.
+
+</Steps>
+
+## The answers to a correction
+
+With the recommended HTTP interface, a correction gets one of these answers:
+
+| Status | Rule | Cause |
+| --- | --- | --- |
+| 200 | | The journal API stores the new revision. |
+| 400 | [E3](/journal-api/requirements/#e3-duplicate-revision) | The journal API already holds a revision of the entry with this `revision`, with the same values or with other values. |
+| 400 | [E4](/journal-api/requirements/#e4-no-back-dating) | The `revision` is older than the newest stored revision of the entry. |
+| 423 | [E5](/journal-api/requirements/#e5-immutability) | A stored revision of the entry is immutable. |
+| 409 | [E6](/journal-api/requirements/#e6-singleton-entry-types) | The entry is a `vessel-registration` or an `equipment-inventory`, and its `entry_id` differs from the stored entry of that type. |
+
+If you keep the `entry_id` and the `entry_type`, a correction does not get the status 409, because a submission with another `entry_id` is a new entry and not a correction.
+
+If you change the values but not the `revision`, the journal API does not store the correction (rule E3).
+A buffered client, such as the on-board uploader, treats the status 400 as "already delivered" and does not send the entry again.
+
+## What you cannot correct
+
+- An entry with `immutable` set to `true`. After such a revision, the journal API must reject each further submission for the entry ([rule E5](/journal-api/requirements/#e5-immutability)).
+- A device measurement, because a device measurement is always immutable. To take a wrong measurement out of the normal reads, follow [Remove an entry](/how-to/remove-an-entry/).
+
+The departure of the trip has `immutable` set to `true`. Send the later revision of the departure from the lesson Correct an entry:
+
+```bash
+curl -s -X POST -H "Content-Type: application/json" --data @trip/departure-revision-2.json http://localhost:3000/journals/entries
+```
+
+The journal API rejects it with the status 423:
+
+<Code code={departureRevision2Output} lang="json" />
+
+The key `error.rule` is a choice of the lesson receiver, and the recommended HTTP interface does not define it.
+
+## Related pages
+
+- [Correct an entry](/tutorials/correct-an-entry/) is the lesson that writes a new revision step by step.
+- [Revisions and archiving](/explanation/revisions-and-archiving/) explains `revision` and `immutable`.
+- [Requirements](/journal-api/requirements/#entry-lifecycle) gives the rules for the lifecycle of an entry.
+- [Recommended HTTP interface](/journal-api/http-interface/) gives the routes and the status codes.
+- [Remove an entry](/how-to/remove-an-entry/) takes an entry out of the normal reads.

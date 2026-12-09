@@ -1,0 +1,13 @@
+{
+  "journal_id": "6f1c2a52-8d3b-4a0e-9c1f-5b7e2d4a9c10",
+  "entry_id": "3d2e7a4c-9f36-4b8d-9c5a-4e0f7b3c9d03",
+  "entry_type": "end-of-fishing",
+  "revision": "2021-03-11T16:00:00Z",
+  "immutable": false,
+  "activity_date": "2021-03-11T16:00:00Z",
+  "trip": {
+    "date": "2021-03-11T16:00:00Z",
+    "trip_nr": "2021-011",
+    "record_nr": "3"
+  }
+}

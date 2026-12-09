@@ -1,0 +1,4 @@
+{
+  "code": 200,
+  "message": "The entry is archived."
+}

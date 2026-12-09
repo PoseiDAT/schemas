@@ -1,0 +1,85 @@
+---
+title: Validate an entry
+description: Create a PoseiDAT entry with the npm package and validate it against its schema.
+sidebar:
+  order: 2
+---
+
+import { Code, Steps } from '@astrojs/starlight/components';
+import arrival from '../../../../examples/entry/arrival/minimal.json?raw';
+
+This guide shows how to create an [entry](/reference/core/base-entry/) with the npm package and validate it.
+The example is an [Arrival](/reference/entry/arrival/) entry, which records a return to port.
+
+<Steps>
+
+1. Install the package.
+
+   ```bash
+   npm install @poseidat/schemas
+   ```
+
+2. Create the entry object. This minimal arrival entry has only the required properties:
+
+   <Code code={arrival} lang="json" title="arrival.json" />
+
+   The `journal_id` property holds the identifier of the [journal](/reference/core/journal/) that the entry belongs to, and the [Arrival](/reference/entry/arrival/) reference page lists all the properties.
+
+   Each entry type has its own class and its own TypeScript interface, which for an arrival are `ArrivalEntry` and `IEntryArrival`.
+   Give the data to the class:
+
+   ```ts
+   import { ArrivalEntry } from '@poseidat/schemas';
+   import type { IEntryArrival } from '@poseidat/schemas';
+
+   const data: IEntryArrival = {
+     journal_id: '6f1c2a52-8d3b-4a0e-9c1f-5b7e2d4a9c10',
+     entry_id: 'b3a8e1d4-2f6c-4b79-8a15-0c9d7e3f1a22',
+     entry_type: 'arrival',
+     revision: '2021-01-01T01:00:00Z',
+     immutable: false,
+     activity_date: '2021-01-01T01:00:00Z',
+     trip: {
+       date: '2021-01-01T01:00:00Z',
+       trip_nr: 'NLD',
+       record_nr: 'NLD',
+     },
+     port: {
+       code: 'NLURK',
+     },
+     reason_arrival: 'LAN',
+   };
+
+   const entry = new ArrivalEntry(data);
+   ```
+
+3. Call `validate()`, which validates the data against the schema of the entry type.
+
+   ```ts
+   const errors = entry.validate();
+   ```
+
+4. Read the errors. `validate()` returns an array of [Ajv](https://ajv.js.org/) error objects, and an empty array means that the entry is valid.
+   In each error, `message` tells what is wrong and `params` gives the details, for example the name of a missing property.
+
+   ```ts
+   if (errors.length > 0) {
+     for (const error of errors) {
+       console.log(error.message, error.params);
+     }
+   } else {
+     console.log('The entry is valid.');
+   }
+   ```
+
+</Steps>
+
+For the other entry types, use the class and interface of that type, for example `DepartureEntry` and `IEntryDeparture` for a [Departure](/reference/entry/departure/) entry.
+
+## Related pages
+
+- [Log a GPS position](/how-to/log-a-gps-position/) validates a device measurement and submits it to a journal API.
+- [Create a journal](/how-to/create-a-journal/) shows the same steps for a journal.
+- [The journal and its entries](/explanation/journal-and-entries/) explains the entry types.
+- [Record a fishing trip](/tutorials/record-a-fishing-trip/) is a lesson that validates the four entries of one trip.
+- [Revisions and archiving](/explanation/revisions-and-archiving/) explains `revision` and `immutable`.

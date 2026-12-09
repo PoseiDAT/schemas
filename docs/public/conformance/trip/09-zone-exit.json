@@ -1,0 +1,20 @@
+{
+  "journal_id": "b7e2d1f0-3c4a-4b5d-8e6f-7a8b9c0d1e2f",
+  "entry_id": "e1000000-0000-4000-8000-000000000009",
+  "entry_type": "zone-exit",
+  "entry_datetime": "2026-04-08T15:00:00Z",
+  "revision": "2026-04-08T15:00:00Z",
+  "immutable": false,
+  "activity_date": "2026-04-08T15:00:00Z",
+  "location": {
+    "latitude": 53.35,
+    "longitude": 4.65
+  },
+  "zone": {
+    "economical_zone": "NLD",
+    "fao_area": "27",
+    "fao_subarea": "4",
+    "fao_division": "b",
+    "ices_rectangle": "37F4"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "journal_id": "b7e2d1f0-3c4a-4b5d-8e6f-7a8b9c0d1e2f",
+  "vessel": {
+    "name": "Nautilus",
+    "flag_state": "NLD",
+    "hull_number": "ZZ-99",
+    "cfr": "NLD000099999",
+    "call_sign": "PZZZ9",
+    "full_length": 24.5,
+    "gross_tonnage": 120
+  }
+}

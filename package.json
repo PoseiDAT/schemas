@@ -8,18 +8,19 @@
     "build:clean": "rm -rf lib/schema",
     "build:compile": "tsc -b --verbose",
     "build:copy-schema": "cp -r src/schema lib",
-    "build:docs": "rm -rf docs/schemas && jsonschema2md -x docs/schemas -e json -d src/schema -o docs",
     "build:typings": "jsonschema2typings --path-depth 2 --type-prefix I --export -o src/schema-types.ts ./src/schema/core/*.json ./src/schema/core/**/*.json ./src/schema/enum/*.json ./src/schema/entry/*.json",
-    "build": "npm-run-all build:clean build:typings build:compile build:copy-schema build:docs",
+    "build": "npm-run-all build:clean build:typings build:compile build:copy-schema",
     "clean": "rimraf lib",
-    "docs:serve": "docsify serve docs",
-    "docs": "npm-run-all build:docs docs:serve",
     "lint": "eslint .",
     "prepare": "npm run build",
     "rebuild": "npm-run-all clean build:compile",
     "test:jest": "jest --silent --coverage test/",
     "test": "npm-run-all build:typings test:jest",
-    "watch": "tsc -b src/ --watch"
+    "watch": "tsc -b src/ --watch",
+    "docs:install": "npm ci --prefix docs",
+    "docs:dev": "npm run dev --prefix docs",
+    "docs:build": "npm run build --prefix docs",
+    "docs:site": "npm run site --prefix docs"
   },
   "repository": {
     "type": "git",
@@ -43,7 +44,6 @@
   },
   "private": false,
   "devDependencies": {
-    "@adobe/jsonschema2md": "^6.1.4",
     "@commitlint/cli": "^13.2.1",
     "@commitlint/config-conventional": "^13.2.0",
     "@types/jest": "^27.0.2",
@@ -54,7 +54,6 @@
     "ajv": "^8.6.3",
     "ajv-formats": "^2.1.1",
     "ajv-keywords": "^5.0.0",
-    "docsify-cli": "^4.4.3",
     "eslint": "^8.0.1",
     "husky": "^7.0.2",
     "jest": "^27.3.1",
@@ -71,8 +70,5 @@
     "ajv": "^7.0.4",
     "ajv-formats": "^1.5.1",
     "ajv-keywords": "^4.0.0"
-  },
-  "overrides": {
-    "ferrum": "1.9.3"
   }
 }

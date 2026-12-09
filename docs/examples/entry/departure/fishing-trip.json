@@ -1,0 +1,17 @@
+{
+  "journal_id": "6f1c2a52-8d3b-4a0e-9c1f-5b7e2d4a9c10",
+  "entry_id": "1b0c5e2a-7d14-4f6b-9a3e-2c8d5f1a7b01",
+  "entry_type": "departure",
+  "revision": "2021-03-08T04:00:00Z",
+  "immutable": true,
+  "activity_date": "2021-03-08T04:00:00Z",
+  "trip": {
+    "date": "2021-03-08T04:00:00Z",
+    "trip_nr": "2021-011",
+    "record_nr": "1"
+  },
+  "port": {
+    "code": "NLURK"
+  },
+  "anticipated_activity": "FIS"
+}

@@ -1,0 +1,14 @@
+{
+  "journal_id": "b7e2d1f0-3c4a-4b5d-8e6f-7a8b9c0d1e2f",
+  "entry_id": "e1000000-0000-4000-8000-000000000010",
+  "entry_type": "end-of-fishing",
+  "entry_datetime": "2026-04-08T15:30:00Z",
+  "revision": "2026-04-08T15:30:00Z",
+  "immutable": false,
+  "trip": {
+    "date": "2026-04-08T15:30:00Z",
+    "trip_nr": "2026-014",
+    "record_nr": "2026-014-003"
+  },
+  "activity_date": "2026-04-08T15:30:00Z"
+}

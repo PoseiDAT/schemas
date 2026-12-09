@@ -16,6 +16,9 @@
     "bower_components/",
     "lib/",
     "dist/",
-    "coverage/"
+    "coverage/",
+    "docs/dist/",
+    "docs/site/",
+    "docs/.astro/"
   ]
 }

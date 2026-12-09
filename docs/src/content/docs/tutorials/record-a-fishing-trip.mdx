@@ -1,0 +1,136 @@
+---
+title: Record a fishing trip
+description: Write the four entries of one fishing trip and validate the whole trip with the PoseiDAT npm package.
+sidebar:
+  order: 3
+---
+
+import { Code, Steps } from '@astrojs/starlight/components';
+import departure from '../../../../examples/entry/departure/fishing-trip.json?raw';
+import fishingActivity from '../../../../examples/entry/fishing-activity/fishing-trip.json?raw';
+import endOfFishing from '../../../../examples/entry/end-of-fishing/fishing-trip.json?raw';
+import arrival from '../../../../examples/entry/arrival/fishing-trip.json?raw';
+import validateTrip from '../../../../samples/record-a-fishing-trip/validate-trip.ts?raw';
+import departureOnlyOutput from '../../../../samples/record-a-fishing-trip/output/departure-only.txt?raw';
+import validOutput from '../../../../samples/record-a-fishing-trip/output/valid.txt?raw';
+import unknownTypeOutput from '../../../../samples/record-a-fishing-trip/output/unknown-type.txt?raw';
+
+In this lesson, you write the four entries of one fishing trip of the vessel `SeaDragon`, and a file that validates the complete trip and prints one line for each entry.
+The lesson takes about 20 minutes.
+
+## What you need
+
+- Node.js 24 or later.
+- The folder `poseidat-journal` from [Record a measurement](/tutorials/record-a-measurement/).
+
+## Steps
+
+<Steps>
+
+1. In the folder `poseidat-journal`, make a folder for the entries:
+
+   ```bash
+   mkdir trip
+   ```
+
+   In the folder `trip`, create the file `departure.json`:
+
+   <Code code={departure} lang="json" title="trip/departure.json" />
+
+   Each entry has five required base properties: `journal_id`, `entry_id`, `entry_type`, `revision`, and `immutable`.
+   The [base entry](/reference/core/base-entry/) page describes them.
+   `journal_id` is the identifier of the journal from lesson 1, which ties the entry to that journal.
+
+   The `trip` object names the trip: each entry of this trip has the `trip_nr` `2021-011` and its own `record_nr`.
+
+   The departure has `immutable` set to `true`, which means, as in lesson 2, that a journal accepts no later revision of the entry.
+   Lesson 4 uses this property, and the page [Revisions and archiving](/explanation/revisions-and-archiving/) explains it.
+
+   The [Departure](/reference/entry/departure/) schema also has `anticipated_activity`. The code `FIS` means fishing.
+
+2. In the folder `poseidat-journal`, create the file `validate-trip.ts`:
+
+   <Code code={validateTrip} lang="ts" title="validate-trip.ts" />
+
+   The file reads each `.json` file in the folder `trip` and selects an entry class from `entry_type`, because each entry type has its own class and its own schema.
+
+   The file reads `entry_type` before it creates the class, because the constructor of a class writes its own type into `data.entry_type`.
+
+   The folder `trip` holds only the departure now. Run the file:
+
+   ```bash
+   node validate-trip.ts
+   ```
+
+   The file prints one line for the departure:
+
+   <Code code={departureOnlyOutput} lang="text" />
+
+3. In the folder `trip`, create the file `fishing-activity.json`:
+
+   <Code code={fishingActivity} lang="json" title="trip/fishing-activity.json" />
+
+   A [Fishing activity](/reference/entry/fishing-activity/) entry holds one tow.
+   This tow has a start time and an end time, a zone in the southern North Sea, the gear `TBB` (beam trawl), and two catches, each with a species code and a weight in kilograms.
+
+   This entry has `immutable` set to `false`, because in lesson 4 you correct it with a new revision. The journal then keeps both revisions.
+
+4. In the folder `trip`, create the file `end-of-fishing.json`:
+
+   <Code code={endOfFishing} lang="json" title="trip/end-of-fishing.json" />
+
+   Then create the file `arrival.json` in the same folder:
+
+   <Code code={arrival} lang="json" title="trip/arrival.json" />
+
+   The [End of fishing](/reference/entry/end-of-fishing/) entry has the base properties, the `trip` object, and `activity_date`.
+   The [Arrival](/reference/entry/arrival/) entry also names the port and the reason. The code `LAN` means landing.
+
+5. Run the file:
+
+   ```bash
+   node validate-trip.ts
+   ```
+
+   The file prints one line for each entry, in the order of the file names:
+
+   <Code code={validOutput} lang="text" />
+
+6. Open `trip/departure.json`. Change the value of `entry_type` from `departure` to `depart`. Then run the file again:
+
+   ```bash
+   node validate-trip.ts
+   ```
+
+   No class has the type `depart`, so the file prints a line for an unknown type:
+
+   <Code code={unknownTypeOutput} lang="text" />
+
+   Change the value back to `departure`. Then run the file again:
+
+   ```bash
+   node validate-trip.ts
+   ```
+
+   The four entries are valid again:
+
+   <Code code={validOutput} lang="text" />
+
+</Steps>
+
+## What you learned
+
+- Each entry belongs to a journal through `journal_id`.
+- Each entry type has its own class and its own schema, and the file of this lesson selects the class from the value of `entry_type`.
+- A journal accepts no later revision of an entry with `immutable` set to `true`.
+
+## Next lesson
+
+[Correct an entry](/tutorials/correct-an-entry/) corrects one entry of this trip with a new revision.
+
+## Related pages
+
+- [The journal and its entries](/explanation/journal-and-entries/) explains how entries make a journal.
+- [Revisions and archiving](/explanation/revisions-and-archiving/) explains `revision` and `immutable`.
+- [Base entry](/reference/core/base-entry/), [Departure](/reference/entry/departure/), and [Fishing activity](/reference/entry/fishing-activity/) list all the properties.
+- [Validate an entry](/how-to/validate-an-entry/) shows the validation of one entry in more detail.

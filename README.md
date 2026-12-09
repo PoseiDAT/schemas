@@ -1,145 +1,15 @@
 # PoseiDAT schemas
 
 The PoseiDAT initiative was created to create an open data format to exchange maritime sourced **scientific**, **technical** and **economic** activity data for fishing vessels.
-This repository contains the core schemas for the PoseiDAT data interchange formats and exposes itself as an NPM package that can be used to create and validate PoseiDAT journals, entries and events.
+This repository contains the core schemas for the PoseiDAT data interchange formats.
+It is also an npm package. Use the package to create and validate PoseiDAT journals, entries and events.
 
-## Purpose and origins
+## Documentation
 
-There is a growing demand for data collection and analysis in the world of commercial fishery.
-Government and scientific parties have interest for both preservation, inspection and law enforcement.
-Commercial entities have an interest for operational efficiency and fulfilling their legal requirements.
-
-There are various existing studies all working on parts of available data sets which all have different formats and data ranges.
-The Electronic recording and reporting system (ERS) is used to record, report, process, store and send fisheries data (catch, landing, sales and transhipment) and is often used as a source for these studies.
-The ERS is focused on government use and will lack lower level operational details.
-There are also new data sets emerging like sensory data which has no place in an ERS.
-On the other end of the spectrum organizations such as [ICES](http://www.ices.dk) collect surveys for scientific and data analysis purposes.
-These surveys are more focussed on a certain subject and may not have enough relational markers for commercial business analysis.
-
-The PoseiDAT initiative was created to create something we call the `vessel journal`.
-This is the super set of data that brings together all the data collected during a vessels lifetime (or specific ownership period).
-A journal is comprised of `entries` that can be sent and collected piecemeal.
-An entry is time based log which can contain one or more `events`.
-The addition of entries can occur both on board a vessel and at a central land based location by the commercial entity running the vessel.
-This journal could then be used as a source for data sharing to scientific studies and systems like an ERS.
-Having a standard schema for each entry type will hopefully allow more system to exchange their data.
-By distinguishing between entry types an export can be filtered on the types of data the owner wants to share with other systems.
-
-## Core entities
-
-A journal contains the following information:
-
-* journal identifier
-* vessel information
-* equipment installed on the vessel
-* vessel service history (1...n)
-* events (1...n)
-
-You can think of the journal much like its paper equivalent.
-On the cover the name identifying the vessel is shown.
-The first couple of pages are reserved for a description of the vessel and contains a listing of the equipment on board.
-There are also some pages dedicated to logging services performed on the vessel much like the maintenance booklet of your car.
-Next the entries begin with a header detailing the exact date and time the entry was made.
-The entry itself is a collection of events that occurred at that specific moment in time.
-
-### Entries
-
-An entry should at least contains the following:
-
-* a unique identifier
-* revision identifier
-* a date and time in UTC
-* some entry type specific data
-
-We currently support the following entry types:
-
-* EquipmentInventory (1)
-* VesselRegistration (1)
-* ServiceHistory (1...n)
-* PersonalRoster (1)
-* Events (1...n)
-
-### EquipmentInventory
-
-There should only be 1 `EquipmentInventory` which will be updated with new revisions when equipment is installed, replaced or decommissioned.
-Since `equipment` can be referenced by event entries (for sensory data) they should never be removed but marked with a status (installed, replaced, etc).
-
-### VesselRegistration
-
-There should only be 1 `VesselRegistration` which will be updated with new revisions when vessel registration details are updated.
-
-### ServiceHistory
-
-> Not implemented yet
-
-Every time vessel or equipment maintenance is carried out a `ServiceHistory` entry should be added to the journal.
-The service entry will reference any equipment and/or devices involved and who performed the work.
-This entry can also be used to mark the next maintenance interval (if applicable).
-
-### PersonalRoster
-
-> Not implemented yet
-
-The person roster details the current human beings involved with the vessel in some capacity.
-Involvement could be anything from captain to passenger.
-There should only be 1 `PersonalRoster` which will be updated with new revisions when a persons involvement changes.
-
-### Events
-
-The flexibility of the PoseiDAT schema lies in the event types we collect and support.
-By having structured and well defined event schemas they can be consumed and interpreted by other systems.
-The events we support will be extended as the project progresses.
-An example of the type of events a journal entry can contain are:
-
-* DeviceMeasurement
-* DeviceNotification (warning, error, failure)
-* Navigational
-* Departure
-* Arrival
-* Landing
-* ZoneCrossing
-* TowStart
-* TowEnd
-* FishingHaul
-* ProductionBatch
-
-### Revisions
-
-The journal is intended to be append only.
-This means that older entries cannot be altered but they can be replaced with a newer revision.
-A journal entry can by default be replaced unless it is specifically marked as being `immutable`.
-Sensor data will generally be marked immutable where catch related data can (mostly) be replaced to correct them.
-
-To update an existing entry a new entry will be added to the journal with the same identifier but a newer revision.
-The date and time the entry was created will be the basis for the revision identifier.
-So when an entry is created a revision identifier will be made using an RFC date string combined with the entry identifier.
-This should alleviate concurrency issues when multiple systems are trying to create revisions of the same entry and will allow for natural time based sorting.
-So even though a new revision can be made the original entry is not modified but replaced and will always remain a part of the journal.
-
-### Archiving entries
-
-Because of the append only nature of the journal removing entries is not supported.
-There is however an `archived` flag present in journal server implementations which marks an entry as obsolete.
-Note that this is not a property in the entry schema itself but should be a characteristic of the storage system (database) of the entries.
-Archiving an entry does not alter the original entry data itself because of append only nature of journal entries.
-When exporting data to external systems these archived entries can be skipped.
-However for journal integrity and auditing purposes no information should be deleted.
-
-## Design principles
-
-These will evolve as the project continues.
-
-* Schemas must be a v7 [json-schema](https://json-schema.org)
-* All date times must be in UTC
-* All date time must be RFC3339 formatted strings
-* All schema properties must have descriptions
-* Property descriptions should note their unit of measurement (if applicable)
-* Unit tests must cover every schema
-* Unit tests should cover validation errors
-* Identifiers should be UUID v4
-* Entities should never be copied but referenced by identifier (ex. source device details for a measurement event)
-* Any referenced identifier may never be removed/archived from the journal (referential integrity)
-* A journal is unique to a vessel (vessel ownership changes may warrant a new journal for the same vessel)
+The documentation is at [poseidat.org](https://poseidat.org/).
+It explains the purpose of PoseiDAT, the journal and its entries, and the design principles.
+It also has how-to guides for the npm package and a reference page for every schema.
+The part [Journal API](https://poseidat.org/journal-api/) gives the rules, the recommended HTTP interface, and the conformance samples for a service that stores PoseiDAT journals.
 
 ## Development
 
@@ -153,16 +23,180 @@ git clone git@github.com:PoseiDAT/schemas.git
 npm install
 ```
 
-The schemas themselves are found in `src/core-schema`.
-The `src/core-schema/index.ts` needs to be updated to export new schemas when they are added.
-The `src/core-schema/types.ts` is generated form the json schemas when doing an `npm run test` or an `npm run build`.
-Should the need arise to only update the typings run `npm run build:typings`
+The schemas are in `src/schema`.
+When you add a schema, export it in `src/schemas.ts`.
+`npm run test` and `npm run build` generate `src/schema-types.ts` from the JSON schemas.
+To update only the typings, run `npm run build:typings`.
 
 Please be liberal in adding unit tests in the `test` folder for your schemas and data validation.
 All the code and unit tests are written in TypeScript targeted for NodeJS.
-You can check the line based coverage after running `npm run test` by opening `coverage/lcov-report/index.html` in a web browser.
+To see the line based coverage, run `npm run test` and open `coverage/lcov-report/index.html` in a web browser.
 
-Documentation is generated on each build and hosted on [github pages](https://poseidat.github.io/schemas/). You can locally test them with `npm run docs`.
+### Documentation site
+
+The documentation site is in `docs/`. It is a separate npm project.
+
+```bash
+npm run docs:install   # install the dependencies of the site
+npm run docs:dev       # run the site on your machine
+npm run docs:build     # build the site into docs/dist/
+npm run docs:site      # build a preview of the published tree into docs/site/
+```
+
+At start, `npm run docs:dev` generates the reference pages once.
+After you change a schema, stop it and start it again.
+`npm run docs:dev` shows no version menu, because the development server has no `versions.json`.
+
+`npm run docs:site` builds a preview of the published tree in `docs/site/`.
+It uses the same publish script as the workflow.
+The preview has `/`, an invented older version `/0.0/`, the folder of the current release line, and `/next/`.
+The version menu works in the preview.
+To view the preview, run one of these commands and open the address that it prints:
+
+```bash
+npx http-server docs/site
+python3 -m http.server --directory docs/site 4321
+```
+
+The build generates the reference pages from the schemas in `src/schema`.
+The generated pages are not committed.
+The notes for a schema are in `docs/schema-notes/`.
+The example documents are in `docs/examples/`.
+The hand-written pages are in `docs/src/content/docs/`.
+
+The samples of the tutorials are in `docs/samples/`.
+The docs tests run each sample with the built package of this repository in `lib/`.
+Before you run `npm test` or `npm run typecheck` in `docs/`, run `npm ci` in the root of the repository.
+The typecheck reads the types of the package in `lib/`.
+
+The output on a tutorial page comes from a file in an `output/` folder in `docs/samples/`.
+Do not change these files by hand. To record them again, run this command in `docs/`:
+
+```bash
+LESSON_RECORD=1 npm test
+```
+
+Record mode packs the package and installs it in an empty folder, as a reader does.
+It needs network access.
+If `src/` differs from the latest release tag, record mode stops with an error.
+A reader gets Ajv 7, and this repository uses Ajv 8.
+The tests replace `should` with `must` in both texts before they compare the output.
+
+#### How the site is published
+
+The workflow `docs` (`.github/workflows/docs.yml`) publishes the site as commits on the branch `gh-pages`.
+GitHub Pages serves that branch.
+
+```text
+gh-pages
+├── index.html, tutorials/, ...   the latest release
+├── 0.2/                          the last release of line 0.2
+├── 0.1/                          the last release of line 0.1
+├── next/                         master
+├── versions.json                 the list that the version menu reads
+├── .nojekyll                     tells Pages to serve the files unchanged
+└── CNAME                         the custom domain
+```
+
+A merge into `master` writes `/next/` and `versions.json`.
+A release writes the folder of its line and `versions.json`.
+For example, 0.2.1 writes `/0.2/`.
+If the release is in the highest line, it also writes `/`.
+Thus `/` changes only on a release.
+A release line keeps its folder. A new line adds a folder and leaves the older folders in place.
+If a publication changes no file, the workflow makes no commit.
+
+#### Contract for maintainers
+
+The workflow builds a release from its tag, but with the scripts of `master`.
+The tag gives only the site source.
+Thus each release tag must keep this contract:
+
+- In `docs/`, `npm ci && npm run build` writes the site into `docs/dist/`.
+- The variable `DOCS_BASE` gives the base path. The default is `/`.
+- The variable `DOCS_VERSION` gives the version text for the banner of a line folder.
+
+The names `DOCS_BASE` and `DOCS_VERSION` cannot change after a release uses them.
+The shape of `versions.json` cannot change either.
+The workflow never builds the pages of an older line folder again, and their version menu reads that file.
+
+#### Roll back a publication
+
+Each publication is one commit on `gh-pages`.
+To undo the newest commit, revert it and push:
+
+```bash
+git fetch origin
+git switch gh-pages
+git pull --ff-only origin gh-pages
+git revert HEAD
+git push origin gh-pages
+```
+
+To undo an older publication, work on the branch `gh-pages`.
+Restore the files of the publication from a good commit, and commit the result.
+A good commit is a commit on `gh-pages` before the publication that you undo.
+A restore also undoes each later publication that changed the same files.
+For `/next/`, run:
+
+```bash
+git fetch origin
+git switch gh-pages
+git pull --ff-only origin gh-pages
+git restore --source=<commit> --staged --worktree -- next
+git commit -m "roll back next to <commit>"
+git push origin gh-pages
+```
+
+This command also deletes the pages that did not exist in that commit.
+
+A release writes the folder of its line and `versions.json`.
+A release in the highest line also writes the root entries of the site.
+The root entries are all top-level entries of the branch, except `next`, the line folders, `versions.json`, `CNAME` and `.nojekyll`.
+To roll back a release, restore all the files that it wrote.
+If the good commit does not have a root entry, delete that entry.
+For the newest release, one command does all of this:
+
+```bash
+git fetch origin
+git switch gh-pages
+git pull --ff-only origin gh-pages
+git restore --source=<commit> --staged --worktree -- . ':(exclude)next' ':(exclude)CNAME' ':(exclude).nojekyll'
+git commit -m "roll back the release to <commit>"
+git push origin gh-pages
+```
+
+This command sets everything except `next`, `CNAME` and `.nojekyll` to the state of the good commit.
+It deletes each entry that the good commit does not have.
+It also sets every line folder and `versions.json` back to the good commit.
+For a rollback of the newest release, this is the correct result.
+
+A patch release of an older line writes no root entry.
+To roll it back, restore only its line folder and `versions.json`.
+For example, for a release of line 0.1, run:
+
+```bash
+git fetch origin
+git switch gh-pages
+git pull --ff-only origin gh-pages
+git restore --source=<commit> --staged --worktree -- 0.1 versions.json
+git commit -m "roll back 0.1 to <commit>"
+git push origin gh-pages
+```
+
+The next merge or the next release overwrites a rollback.
+Thus also correct the cause in `master`.
+
+#### Publish again
+
+To publish a target again, start the workflow `docs` by hand.
+The target is `next` or a release tag such as `v0.2.1`.
+On GitHub, open Actions, select `docs`, and select "Run workflow".
+To start it from the command line, run:
+
+```bash
+gh workflow run docs.yml -f target=v0.2.1
+```
 
 ### Branch strategy
 
@@ -175,7 +209,8 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/).
 
 ### Releasing
 
-Releases are fully handled by GitHub Actions (`.github/workflows/release.yml`); never publish from a laptop.
+GitHub Actions handles all releases (`.github/workflows/release.yml`).
+Never publish from a laptop.
 
 1. Merge pull requests with conventional commit titles into `master`
 2. release-please opens or updates a release pull request with the version bump and changelog
@@ -187,7 +222,9 @@ One-time setup:
 
 - npm: trusted publisher for this repository, workflow `release.yml` and environment `npm-publish`
 - GitHub: the `npm-publish` environment, limited to `master`
-- GitHub: an organization GitHub App with contents, pull requests and issues write access on this repository; its client id as the `RELEASE_APP_CLIENT_ID` repository variable and its private key as the `RELEASE_APP_PRIVATE_KEY` repository secret
+- GitHub: an organization GitHub App with write access to contents, pull requests and issues on this repository
+  - its client id as the `RELEASE_APP_CLIENT_ID` repository variable
+  - its private key as the `RELEASE_APP_PRIVATE_KEY` repository secret
 
 ## Compliance
 
@@ -228,62 +265,4 @@ Install the npm package by running the npm install command:
 
 ```bash
 npm install @poseidat/schemas
-```
-
-### Usage
-
-Here is an example on how to use this package to create and validate an Arrival Entry by taking the following steps:
-
-* We import the necessary class and interface
-* We setup an empty object, this is where your data for the actual Arrival Entry would be
-* We create the PoseiDAT Arrival Entry
-* We validate the PoseiDAT Arrival Entry
-* We check if we have errors within the Arrival Entry
-
-```ts
-import {
-  ArrivalEntry,
-  IEntryArrival
-} from '@poseidat/schemas';
-
-const arrivalEntryData = {};
-
-const poseidatArrivalEntry = new ArrivalEntry(arrivalEntryData as IEntryArrival);
-
-const errors = poseidatArrivalEntry.validate();
-
-if (errors.length) {
-  // Handle errors
-}
-```
-
-And here is how you would create and validate a Journal, we use the [uuid package](https://www.npmjs.com/package/uuid) to generate the uuid that is required:
-
-```ts
-import {
-  Journal,
-  ICoreJournal
-} from '@poseidat/schemas';
-import { v4 as uuidv4 } from 'uuid';
-
-const journalData: ICoreJournal = {
-  journal_id: uuidv4(),
-  vessel: {
-      name: 'Amsterdam',
-      flag_state: 'NL',
-      cfr: 'NL00000001',
-      call_sign:'VOC001',
-      hull_number: 'VOC-1',
-      registration_date: '01-01-1748',
-      full_length: '48',
-    }
-};
-
-const poseidatJournal = new Journal(journalData);
-
-const errors = poseidatJournal.validate();
-
-if (errors.length) {
-  // Handle errors
-}
 ```

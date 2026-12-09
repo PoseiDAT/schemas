@@ -1,0 +1,68 @@
+---
+title: Store entries and read the latest revision
+description: Keep entries so that you lose nothing and a reader gets the current state of a journal.
+sidebar:
+  order: 7
+---
+
+import { Code } from '@astrojs/starlight/components';
+import store from '../../../../samples/build-a-receiver/store.ts?raw';
+
+How do you keep [entries](/reference/core/base-entry/) so that you lose nothing and a reader gets the current state?
+This guide answers with the store of the lesson [Build a small receiver](/tutorials/build-a-receiver/). The lesson and this guide show the same file.
+
+Create this file. It keeps all data in memory, but a real service can apply the same rules with a database:
+
+<Code code={store} lang="ts" title="store.ts" />
+
+The schemas do not define what a receiver does with a revision, but the [requirements for a journal API](/journal-api/requirements/) do.
+This store follows the rules for entries, and the points below name the rules and the choices that this store made where the rules say nothing.
+
+1. Store the complete entry as one JSON document, without a change ([rule E1](/journal-api/requirements/#e1-submission)).
+   In the file, the field `entry` of each `StoredEntry` holds the entry as it came in, and in a database this is one JSON column.
+
+2. Copy a few properties to fields of their own, so that you can search on them.
+   These are `journal_id`, `entry_id`, `entry_type`, `entry_datetime`, `revision`, and `immutable`.
+   In a database table, each of them is a column next to the JSON column, and `entry_datetime` has no value for an entry that has no such property.
+
+3. Keep three things unique: two come from the rules, and one is a choice of this store.
+   The pair of `entry_id` and `revision` is unique ([rule E3](/journal-api/requirements/#e3-duplicate-revision)), so this store refuses a revision that has the same revision time as a revision that it holds for that `entry_id`.
+   Let a database key compare the revision as a time, because two texts with different offsets can name one instant.
+   A journal also holds at most one `vessel-registration` entry and one `equipment-inventory` entry ([rule E6](/journal-api/requirements/#e6-singleton-entry-types)).
+   This store refuses such an entry with another `entry_id` in the same journal, but it accepts a new revision of the existing entry.
+   The rules do not define an `entry_id` in two journals, so this store made a choice: it refuses an `entry_id` that it holds for another journal, with the reason `other-journal` and no rule.
+
+4. Add only. Do not update a stored revision and do not delete one ([rule E2](/journal-api/requirements/#e2-append-only-correction)).
+   This store refuses a revision that is older than the newest stored revision of the entry ([rule E4](/journal-api/requirements/#e4-no-back-dating)).
+   After any stored revision of an entry is immutable, this store refuses each new revision of that entry ([rule E5](/journal-api/requirements/#e5-immutability)).
+   It also refuses a `device-measurement` with `immutable` set to `false`, because a device measurement is always immutable.
+   Every time in a journal is in UTC, so the offset of an RFC 3339 time is `Z`. This store also reads a time with another offset, such as `+02:00`.
+   As a choice of its own, this store refuses a revision text that it cannot read as an RFC 3339 time with an offset, with the reason `unreadable-revision` and no rule.
+   `add` checks the revision time first, then the journal of the `entry_id`, and then the rules in the order E3, E5, E4, E6.
+   A refusal by a rule names the rule. The rules do not fix this order, but because this store checks E3 first, a second upload of a stored entry always counts as a duplicate here.
+
+5. Give three kinds of reads, and compare revisions as times and not as texts.
+   The method `latest` gives the revision of one `entry_id` with the latest time ([rule E2](/journal-api/requirements/#e2-append-only-correction)).
+   The method `list` gives every revision of a journal, in the order of acceptance ([rule Q2](/journal-api/recommended-capabilities/#q2-revision-semantics-in-reads)).
+   The method `revisions` gives the history of one entry, the oldest revision first.
+
+6. Consider keeping refused entries and their errors in a separate place.
+   The method `reject` keeps the entry, a reason, and the list of errors, so that an operator can process the entry again.
+   The list is empty when the refusal has no validation errors, for example a refusal by rule E5.
+   [Rule V4](/journal-api/requirements/#v4-rejected-payload-retention) is a recommendation, not a requirement: implementations should consider keeping an entry that fails validation, together with its errors.
+
+7. Keep the archive mark in the storage, for each `entry_id` ([rule E7](/journal-api/requirements/#e7-archiving)).
+   The method `archive` marks an entry with all its revisions. It removes nothing, and it does not change the entry document.
+   `list` leaves out archived entries unless the caller sets `includeArchived`, and `archive` refuses an entry that is already archived.
+   `latest` and `revisions` ignore the mark, so the caller checks `isArchived` first, as the receiver of the lesson does for the read of one entry.
+   In a database, the mark is a column or a table of its own. [Revisions and archiving](/explanation/revisions-and-archiving/) explains why it is not in the entry.
+   The rules do not define what happens to an archived entry later. This store still counts it for E3 to E6, and it stores a new revision of it, which stays archived.
+
+## Related pages
+
+- [Build a small receiver](/tutorials/build-a-receiver/) uses this store in a working service.
+- [Requirements](/journal-api/requirements/) gives the rules that this store follows.
+- [Revisions and archiving](/explanation/revisions-and-archiving/) explains `revision`, `immutable`, and `archived`.
+- [Base entry](/reference/core/base-entry/) lists the properties that each entry has.
+- [Validate an entry](/how-to/validate-an-entry/) shows how to validate an entry before you store it.
+- [Correct an entry](/how-to/correct-an-entry/) and [Remove an entry](/how-to/remove-an-entry/) send a correction and an archive request to the receiver of the lesson.
