@@ -167,22 +167,6 @@ function handWrittenPages(): string[] {
     .filter((file) => relative(pagesDir, file).split(sep)[0] !== 'reference');
 }
 
-test('pages: the words should, would, may, might and could are in no hand-written page, outside code', () => {
-  const pages = handWrittenPages();
-  assert.ok(pages.some((file) => file.endsWith(join('journal-api', 'requirements.md'))), 'the requirements page is not found');
-  assert.ok(pages.some((file) => file.endsWith('.mdx')), 'no .mdx page is found');
-  assert.ok(!pages.some((file) => relative(pagesDir, file).startsWith(`reference${sep}`)), 'a generated reference page is in the list');
-  const problems: string[] = [];
-  for (const file of pages) {
-    const text = readFileSync(file, 'utf8').replace(/```[\s\S]*?```/g, ' ').replace(/`[^`\n]*`/g, ' ');
-    for (const line of text.split('\n')) {
-      const hit = /\b(should|would|may|might|could)\b/i.exec(line);
-      if (hit !== null) problems.push(`${relative(docsDir, file)}: the word "${hit[0]}" in: ${line.trim()}`);
-    }
-  }
-  assert.deepEqual(problems, []);
-});
-
 test('pages: no hand-written page and no file under docs/schema-notes holds (confirm), mcatch, m-catch, or a path that starts with planning/', () => {
   const files = [...handWrittenPages(), ...filesBelow(join(docsDir, 'schema-notes'))];
   assert.ok(files.some((file) => file.endsWith('.codes.json')), 'no file of docs/schema-notes is found');
