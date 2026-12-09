@@ -43,7 +43,7 @@ The lesson takes about 40 minutes.
 
    <Code code={entryClasses} lang="ts" title="entry-classes.ts" />
 
-   The file maps each of the ten entry types to its class, and lessons 2 and 3 used six of these types.
+   The file maps each of the ten entry types to its class. Lessons 2 and 3 used six of these types.
    `entryFor` gives the class with the document in it, or `undefined` for an unknown type.
 
    The function reads `entry_type` before it creates the class, because the constructor replaces `entry_type`.
@@ -57,16 +57,16 @@ The lesson takes about 40 minutes.
 
    `add` first makes two checks, which are choices of this receiver. A refusal by one of these checks has a reason and no rule.
 
-   - The revision is an RFC 3339 time in UTC, and such a time has an offset, such as `Z` or `+02:00`.
-     The store refuses a revision text that it cannot read as such a time, with the reason `unreadable-revision`.
+   - Every time in a journal is in UTC, so the offset of an RFC 3339 time is `Z`. This store also reads a time with another offset, such as `+02:00`.
+     The store refuses a revision text that it cannot read as an RFC 3339 time with an offset, with the reason `unreadable-revision`.
    - The store refuses an `entry_id` that it already holds for another journal, with the reason `other-journal`.
 
    Then `add` applies four rules for a journal API, in an order that this store chose. The first rule that fails refuses the revision, and the result names the rule.
 
-   - [Rule E3](/journal-api/requirements/#e3-duplicate-revision) refuses a second revision with the same `entry_id` and the same revision time.
-   - [Rule E5](/journal-api/requirements/#e5-immutability) refuses each revision after an immutable revision. It also refuses a `device-measurement` with `immutable` set to `false`.
-   - [Rule E4](/journal-api/requirements/#e4-no-back-dating) refuses a revision that is older than the newest stored revision of the entry.
-   - [Rule E6](/journal-api/requirements/#e6-singleton-entry-types) refuses a second `vessel-registration` or `equipment-inventory` entry with another `entry_id` in the same journal.
+   - Under [rule E3](/journal-api/requirements/#e3-duplicate-revision), the store refuses a second revision with the same `entry_id` and the same revision time.
+   - Under [rule E5](/journal-api/requirements/#e5-immutability), the store refuses each revision after an immutable revision. It also refuses a `device-measurement` with `immutable` set to `false`.
+   - Under [rule E4](/journal-api/requirements/#e4-no-back-dating), the store refuses a revision that is older than the newest stored revision of the entry.
+   - Under [rule E6](/journal-api/requirements/#e6-singleton-entry-types), the store refuses a second `vessel-registration` or `equipment-inventory` entry with another `entry_id` in the same journal.
 
    The rules do not fix this order. This store checks E3 before E5, so in this store a second upload of a stored entry always counts as a duplicate.
    `add` compares revisions as times and not as text.
@@ -76,9 +76,7 @@ The lesson takes about 40 minutes.
    `latest` gives the revision of one entry with the latest time. It ignores the archive mark, so the server checks `isArchived` first.
    `reject` keeps each refused entry with the reason and the errors, so that an operator can process it again.
 
-   The rules do not define three cases, so this receiver made a choice for each one.
-   The store refuses an `entry_id` that it holds for another journal.
-   It still counts an archived entry for the rules E3 to E6, and it stores a new revision of an archived entry, which stays archived.
+   The rules do not define four cases, so this receiver made a choice for each one. Two are the checks at the start of `add`: the revision text that the store cannot read, and the `entry_id` that it holds for another journal. The store also still counts an archived entry for the rules E3 to E6, and it stores a new revision of an archived entry, which stays archived.
 
 3. In the same folder, create the file `server.ts`:
 
@@ -107,7 +105,7 @@ The lesson takes about 40 minutes.
    The statuses come from [the uploader contract](/journal-api/http-interface/#the-uploader-contract) of the recommended HTTP interface.
    A stored entry gets the status 200, and a refusal gets an answer with `code`, `message`, and `error`, where `code` repeats the HTTP status.
 
-   The [requirements](/journal-api/requirements/) say that a rejection identifies the rule that it breaks, so this receiver names the rule in `error.rule`.
+   The [requirements](/journal-api/requirements/) say that a rejection identifies the violated rule, so this receiver names the rule in `error.rule`.
    This key is a choice of this receiver, and the recommended HTTP interface does not define it.
    This receiver answers the two checks before the rules with the status 422, a reason, and no rule.
    It does not use the status 400 for them, because a buffered client reads 400 as "already delivered".
@@ -226,7 +224,7 @@ The lesson takes about 40 minutes.
    ```
 
    The list has every revision, in the order in which the receiver accepted them, and `total` is the number of revisions.
-   The fishing activity is in the list two times, with the weight `320` and with the corrected weight `302`, while the departure still has the port `NLURK`:
+   The fishing activity is in the list twice, with the weight `320` and with the corrected weight `302`, while the departure still has the port `NLURK`:
 
    <Code code={listOutput} lang="json" />
 
@@ -314,7 +312,7 @@ A test of this site checks this. The test puts the two journal documents of the 
 ## What you learned
 
 - A journal API must validate each entry against its schema before it applies the rules for the lifecycle of an entry. This receiver selects the schema through the class for `entry_type`.
-- A refusal identifies the rule that it breaks, and the HTTP status tells the kind of refusal. This receiver names the rule in `error.rule`.
+- A rejection identifies the violated rule, and a lifecycle rejection must be distinguishable from a validation rejection. This receiver names the rule in `error.rule` and uses the status codes of the recommended HTTP interface.
 - In this receiver, a second upload of a stored entry gets the status 400, so a vessel can send an entry again without risk.
 - A list gives every revision, and a read of one entry gives the latest revision.
 - Archiving marks an entry and removes nothing.

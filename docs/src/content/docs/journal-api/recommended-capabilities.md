@@ -17,11 +17,11 @@ Each rule has an identifier: Q for queries and A for access control.
 Entry listings are scoped to a single journal.
 Within that scope, the caller can filter by:
 
-- a time range on the activity time of the entry,
-- the entry type (every implemented entry type must be filterable),
-- the device identifier (for `device-measurement` entries),
+- a time range on the activity time of the entry
+- the entry type (every implemented entry type must be filterable)
+- the device identifier (for `device-measurement` entries)
 
-and can paginate and sort the results.
+The caller can also paginate and sort the results.
 Parameter names, pagination mechanics, and sort fields are the implementer's choice.
 The capabilities are what matters.
 

@@ -13,11 +13,11 @@ import listWithArchivedOutput from '../../../../samples/remove-an-entry/output/l
 import archiveAgainOutput from '../../../../samples/remove-an-entry/output/archive-again.txt?raw';
 
 In a journal API, deletion is archiving ([rule E7](/journal-api/requirements/#e7-archiving)): the delete operation marks all revisions of the entry as archived and removes nothing, and the entry document does not change.
-Archived entries are left out of reads and listings by default, but a caller can ask that listings and revision histories include them.
+Archived entries are left out of reads and listings by default, but a caller must be able to explicitly ask that listings and revision histories include them.
 A read of an archived entry must be distinguishable from a read of an entry that never existed, and in the recommended HTTP interface it answers with the status 410.
 
 The example archives the position of the guide [Log a GPS position](/how-to/log-a-gps-position/), with the receiver of the lesson [Build a small receiver](/tutorials/build-a-receiver/), in the folder `poseidat-journal`.
-That receiver has four routes of the [recommended HTTP interface](/journal-api/http-interface/) and no token, while a journal API with that interface also requires the header `Authorization: Bearer <token>` on every route except `GET /system/version`. [Authentication](/journal-api/http-interface/#authentication) explains the token.
+That receiver has four routes of the [recommended HTTP interface](/journal-api/http-interface/) and no token. A journal API with that interface also requires the header `Authorization: Bearer <token>` on every route except `GET /system/version`. [Authentication](/journal-api/http-interface/#authentication) explains the token.
 
 The receiver keeps the entries in memory, so if it still runs from a lesson or from another guide, stop it with Ctrl+C.
 Start the receiver with `node server.ts` in the folder `poseidat-journal`. After the start, the receiver holds no entries, so submit `measurements/position.json` first, with the `curl` command of step 5 of the guide Log a GPS position.
@@ -69,6 +69,8 @@ Start the receiver with `node server.ts` in the folder `poseidat-journal`. After
 </Steps>
 
 ## The answers to an archive request
+
+With the recommended HTTP interface, an archive request gets one of these answers:
 
 | Status | Cause |
 | --- | --- |

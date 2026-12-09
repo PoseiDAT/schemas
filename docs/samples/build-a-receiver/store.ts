@@ -53,7 +53,7 @@ export class EntryStore {
     };
     if (typeof entry.entry_datetime === 'string') item.entry_datetime = entry.entry_datetime;
 
-    // The revision is an RFC 3339 time in UTC. Such a time has an offset: Z, z, or an offset such as +02:00.
+    // Every time in a journal is in UTC, so the offset of an RFC 3339 time is Z. This store also reads z and an offset such as +02:00.
     // This store refuses a revision text that it cannot read as such a time.
     // Date.parse reads a time without an offset in the time zone of the computer, and it cannot read 2021-03-08T17:00:00+02.
     const offset = /([Zz]|[+-]\d{2}:\d{2})$/.test(item.revision);

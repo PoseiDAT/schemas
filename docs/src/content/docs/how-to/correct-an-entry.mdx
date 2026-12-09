@@ -12,18 +12,18 @@ import latestOutput from '../../../../samples/correct-an-entry-guide/output/late
 import departureRevision2Output from '../../../../samples/correct-an-entry-guide/output/departure-revision-2.txt?raw';
 
 A journal API has no in-place update operation.
-A correction is a resubmission of the same `entry_id` with a strictly newer `revision`, and all revisions are retained ([rule E2](/journal-api/requirements/#e2-append-only-correction)).
+A correction is a resubmission of the same `entry_id` with a strictly newer `revision`, and all revisions are retained permanently ([rule E2](/journal-api/requirements/#e2-append-only-correction)).
 The lesson [Correct an entry](/tutorials/correct-an-entry/) shows the idea step by step.
 
 The example corrects a catch weight of the trip of the lesson [Record a fishing trip](/tutorials/record-a-fishing-trip/), with the receiver of the lesson [Build a small receiver](/tutorials/build-a-receiver/) and the files in the folder `poseidat-journal`.
-That receiver has four routes of the [recommended HTTP interface](/journal-api/http-interface/) and no token, while a journal API with that interface also requires the header `Authorization: Bearer <token>` on every route except `GET /system/version`. [Authentication](/journal-api/http-interface/#authentication) explains the token.
+That receiver has four routes of the [recommended HTTP interface](/journal-api/http-interface/) and no token. A journal API with that interface also requires the header `Authorization: Bearer <token>` on every route except `GET /system/version`. [Authentication](/journal-api/http-interface/#authentication) explains the token.
 
 The receiver keeps the entries in memory, so if it still runs from the lesson Build a small receiver, stop it with Ctrl+C.
 Start the receiver with `node server.ts` in the folder `poseidat-journal`. After the start, the receiver holds no entries, so send the four entries of the trip first, as in the steps 4 and 5 of the lesson Build a small receiver.
 
 <Steps>
 
-1. Take the complete document of the latest revision of the entry, which the read of one entry gives: `GET /journals/entries/{entryId}`.
+1. Get the complete document of the latest revision with a read of the entry: `GET /journals/entries/{entryId}`.
    A revision is a complete entry document, not a list of changes.
 
 2. Change the values that are wrong. Keep `journal_id`, `entry_id`, and `entry_type`.
@@ -60,12 +60,14 @@ Start the receiver with `node server.ts` in the folder `poseidat-journal`. After
    curl -s "http://localhost:3000/journals/entries?journalId=6f1c2a52-8d3b-4a0e-9c1f-5b7e2d4a9c10"
    ```
 
-   The fishing activity is in the list two times: with the weight `320` and with the weight `302`.
+   The fishing activity is in the list twice: with the weight `320` and with the weight `302`.
    The recommended HTTP interface also has a route for the revision history of one entry, but the lesson receiver does not have that route.
 
 </Steps>
 
 ## The answers to a correction
+
+With the recommended HTTP interface, a correction gets one of these answers:
 
 | Status | Rule | Cause |
 | --- | --- | --- |

@@ -5,7 +5,7 @@ sidebar:
   order: 2
 ---
 
-A _[journal](/reference/core/journal/)_ is the single, permanent logbook of one vessel, which brings together the data of that vessel over its lifetime.
+A **[journal](/reference/core/journal/)** is the single, permanent logbook of one vessel, which brings together the data of that vessel over its lifetime.
 A journal belongs to exactly one vessel, and a vessel has exactly one journal.
 A journal holds this information:
 
@@ -34,7 +34,7 @@ The entry itself is a collection of events at that moment in time.
 
 An entry is a typed, timestamped record in the journal: a departure, an arrival, a fishing activity, a sensor measurement, and so on.
 Entries are never edited in place.
-A correction is a new revision of the same entry, so a read gives you the newest revision while the journal keeps every revision.
+A correction is a new revision of the same entry, so a read gives you the latest revision while the journal keeps every revision.
 [Revisions and archiving](/explanation/revisions-and-archiving/) explains how this works.
 
 Each entry must have:
@@ -140,7 +140,7 @@ A typical trip reads like this:
 4. an arrival
 
 A journal API does not check the order of the entries of a trip, for example that an arrival follows a departure.
-A consistent story of the trip is the concern of the producer of the data.
+A consistent trip narrative is the concern of the data producer.
 [Requirements](/journal-api/requirements/#what-is-deliberately-not-specified) lists this among the points that the rules deliberately leave out.
 
 ## Measurements
@@ -155,8 +155,7 @@ A measurement is always immutable, because it records a physical observation, wh
 So the journal API must reject a `device-measurement` entry with `immutable: false` ([rule E5](/journal-api/requirements/#e5-immutability)).
 
 The `device_id` of a measurement is a free-form string in the schema.
-By the [design principle](/explanation/design-principles/) to refer to an entity by its identifier, though, it should hold the `device_id` of a [device](/reference/core/equipment/device/) declared in the [equipment inventory](#equipment-inventory) of the journal.
-That way every measurement stays traceable to the hardware that produced it.
+Under the [design principle](/explanation/design-principles/) of reference by identifier, it should hold the `device_id` of a [device](/reference/core/equipment/device/) declared in the [equipment inventory](#equipment-inventory) of the journal, so that every measurement stays traceable to the hardware that produced it.
 Schema validation does not enforce this relation, so the producers and the consumers of the data should treat a `device_id` that names no device as a data-quality defect.
 
 A measurement value has one of these payloads:

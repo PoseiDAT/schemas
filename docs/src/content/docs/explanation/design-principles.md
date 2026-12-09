@@ -6,7 +6,7 @@ sidebar:
 ---
 
 These principles guide the PoseiDAT schemas, and they will evolve as the project continues.
-An implementation that consumes the data must respect them.
+An implementation that consumes the data must respect the principles that the data follows: JSON Schema draft 7, reference by identifier, referential integrity, the append-only journal, UTC times in the RFC 3339 format, UUIDs of version 4 for identifiers, and the unit in each property description.
 
 ## Rules
 
@@ -14,7 +14,7 @@ An implementation that consumes the data must respect them.
 - All dates and times must be in UTC, as strings in the RFC 3339 format.
 - All identifiers must be UUIDs of version 4.
 - All schema properties must have a description.
-  If a property has a unit of measurement, its description must give the unit, for example kg, meters, m/s, or minutes.
+  Where a property has a unit of measurement, its description states the unit, for example kg, meters, m/s, or minutes.
 - Unit tests must cover every schema.
 - Refer to an entity by its identifier, and never copy it: data is not duplicated between entries.
   For example, a [Device measurement](/reference/entry/device-measurement/) entry refers to its source device by an identifier, rather than holding a copy of the device details.

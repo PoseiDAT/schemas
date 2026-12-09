@@ -39,7 +39,7 @@ The lesson takes about 15 minutes.
 
    <Code code={journal} lang="json" title="journal.json" />
 
-   A journal is the record of one vessel, and the [vessel](/reference/core/vessel/) object here has a name, a flag state, and a hull number.
+   A journal is the record of one vessel. The [vessel](/reference/core/vessel/) object here has a name, a flag state, and a hull number.
 
    `journal_id` is a fixed identifier in this lesson. In real code, make a new identifier for each journal with `randomUUID` from `node:crypto`.
    In a journal API, journals are created through an administrative process, not by a client ([rule J1](/journal-api/requirements/#j1-administrative-provisioning)), and the vessel details of a journal come from the latest revision of its `vessel-registration` entry ([rule J3](/journal-api/requirements/#j3-derived-vessel-identity)).

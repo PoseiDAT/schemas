@@ -50,7 +50,7 @@ The lesson takes about 15 minutes.
    `journal_id` is the identifier of the journal from lesson 1, which ties the entry to that journal, and `entry_datetime` is the time when the entry was logged.
 
    An entry can have more than one version. Each version is a revision, and `revision` is its time.
-   All revisions of an entry share the same `entry_id`. A read of the entry gives the newest revision, while the journal keeps every revision.
+   All revisions of an entry share the same `entry_id`. A read of the entry gives the latest revision, while the journal keeps every revision.
    With `immutable` set to `true`, a journal accepts no later revision of the entry.
 
    `entry_datetime` and `revision` are times in UTC. The letter `Z` at the end of a time means UTC.
@@ -186,7 +186,7 @@ The lesson takes about 15 minutes.
 
 - The equipment inventory lists the equipment of the vessel and the devices of each piece of equipment. A journal holds at most one equipment inventory entry.
 - The `value` of a measurement has a `type` and exactly one payload that matches the type.
-- A read of an entry gives the newest revision, and the journal keeps every revision. With `immutable` set to `true`, a journal accepts no later revision of the entry.
+- A read of an entry gives the latest revision, and the journal keeps every revision. With `immutable` set to `true`, a journal accepts no later revision of the entry.
 - A device measurement is always immutable, and a journal API must reject one with `immutable` set to `false`.
 - The `device_id` of a measurement should name a device of the equipment inventory, so that the measurement stays traceable to its hardware. Schema validation does not check this, so the file of this lesson does.
 

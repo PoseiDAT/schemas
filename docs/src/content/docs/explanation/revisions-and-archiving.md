@@ -5,8 +5,7 @@ sidebar:
   order: 3
 ---
 
-A PoseiDAT [journal](/reference/core/journal/) is _append only_: you can add to it, but you cannot change what is already in it.
-So how do you fix a mistake, or get rid of an entry that is no longer valid?
+A PoseiDAT [journal](/reference/core/journal/) is **append only**: you can add to it, but you cannot change what is already in it.
 This page explains how you correct an [entry](/reference/core/base-entry/) with a new revision, and how you mark an entry as obsolete by archiving it.
 
 ## Revisions
@@ -23,7 +22,7 @@ A journal API has no operation that changes an entry in place ([rule E2](/journa
 To correct an entry, you submit it again with the same identifier and a newer revision.
 A read of the entry then gives the latest revision, and the full revision history of the entry must also be retrievable.
 
-The revision is a timestamp that the client sets, normally the time at which it created that revision, and a newer timestamp supersedes older ones.
+The revision is a time that the client sets, and a newer time supersedes older ones.
 The [Base entry](/reference/core/base-entry/) schema holds this time in the `revision` property, as a date and time in UTC in the RFC 3339 format.
 The entry identifier (`entry_id`) and the revision together identify one revision of an entry.
 
@@ -33,8 +32,7 @@ It must also reject a revision that it already has, whether the content is the s
 And because a journal holds at most one `vessel-registration` entry and at most one `equipment-inventory` entry, the journal API must reject a second entry of the same type with another `entry_id` ([rule E6](/journal-api/requirements/#e6-singleton-entry-types)).
 New revisions of that one entry are still allowed.
 
-Revisions based on time have two benefits.
-When several systems create revisions of the same entry, they reduce concurrency problems, and they give the revisions a natural sort order by time.
+Revisions based on time have two benefits: they reduce concurrency problems when several systems create revisions of the same entry, and they give the revisions a natural sort order.
 
 Note that a new revision does not change the original entry: it replaces it.
 The original entry always stays part of the journal.

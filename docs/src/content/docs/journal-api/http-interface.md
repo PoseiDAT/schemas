@@ -16,7 +16,7 @@ Response documents are described by their shape, and anything not listed here (h
 ## Conventions
 
 - All request and response bodies are JSON (`Content-Type: application/json`).
-- Query parameters are camelCase, and timestamps in queries and bodies are UTC, in the ISO 8601 (RFC 3339) format.
+- Query parameters are camelCase, and times in queries and bodies are in UTC, in the ISO 8601 (RFC 3339) format.
 - List routes paginate with `limit` (default 10) and `skip` (default 0) and respond with the envelope `{ "items": [...], "limit": n, "skip": n, "total": n }`.
 - Sorting uses `sortBy` plus `sortDirection` (`ascending` or `descending`, default `descending`).
 - Errors use the envelope `{ "code": <number>, "message": <string>, "error"?: <detail> }`, where `code` repeats the HTTP status.
@@ -31,8 +31,8 @@ Every route except `GET /system/version` requires a bearer token:
 Authorization: Bearer <token>
 ```
 
-The recommended approach is that the server operator issues one long-lived token per client, outside the API, for example a JSON Web Token (JWT).
-There is no route to log in, to get a token, or to refresh a token.
+The journal API that the PoseiDAT maintainers operate issues long-lived JSON Web Tokens (JWTs) outside the API, one per client.
+The interface has no route to log in, to get a token, or to refresh a token.
 
 The on-board uploader treats its token as an opaque configured string and never inspects it, so a server may accept any bearer credential that it can validate.
 Issuing and distributing tokens is an operational concern of the server operator.

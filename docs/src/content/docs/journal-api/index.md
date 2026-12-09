@@ -32,8 +32,7 @@ A team that builds a journal API can read the pages in this order:
 ## Rule strengths
 
 Each rule has an identifier and a fixed title, for example "E3. Duplicate revision".
-The rules use two strengths: **must** rules are required for conformance, and **should** rules are strong recommendations.
-The should rules are not required for conformance.
+The rules use two strengths: **must** rules are required for conformance, and **should** rules are strong recommendations that a journal API can conform without.
 
 ## Existing software
 

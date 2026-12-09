@@ -9,7 +9,7 @@ import { Code } from '@astrojs/starlight/components';
 import store from '../../../../samples/build-a-receiver/store.ts?raw';
 
 How do you keep [entries](/reference/core/base-entry/) so that you lose nothing and a reader gets the current state?
-This guide answers with the store of the lesson [Build a small receiver](/tutorials/build-a-receiver/), and the lesson and this guide show the same file.
+This guide answers with the store of the lesson [Build a small receiver](/tutorials/build-a-receiver/). The lesson and this guide show the same file.
 
 Create this file. It keeps all data in memory, but a real service can apply the same rules with a database:
 
@@ -27,7 +27,7 @@ This store follows the rules for entries, and the points below name the rules an
 
 3. Keep three things unique: two come from the rules, and one is a choice of this store.
    The pair of `entry_id` and `revision` is unique ([rule E3](/journal-api/requirements/#e3-duplicate-revision)), so this store refuses a revision that has the same revision time as a revision that it holds for that `entry_id`.
-   A database key should compare the revision as a time, because two texts with different offsets can name one instant.
+   Let a database key compare the revision as a time, because two texts with different offsets can name one instant.
    A journal also holds at most one `vessel-registration` entry and one `equipment-inventory` entry ([rule E6](/journal-api/requirements/#e6-singleton-entry-types)).
    This store refuses such an entry with another `entry_id` in the same journal, but it accepts a new revision of the existing entry.
    The rules do not define an `entry_id` in two journals, so this store made a choice: it refuses an `entry_id` that it holds for another journal, with the reason `other-journal` and no rule.
@@ -36,8 +36,8 @@ This store follows the rules for entries, and the points below name the rules an
    This store refuses a revision that is older than the newest stored revision of the entry ([rule E4](/journal-api/requirements/#e4-no-back-dating)).
    After any stored revision of an entry is immutable, this store refuses each new revision of that entry ([rule E5](/journal-api/requirements/#e5-immutability)).
    It also refuses a `device-measurement` with `immutable` set to `false`, because a device measurement is always immutable.
-   The revision is an RFC 3339 time in UTC, and such a time has an offset, such as `Z` or `+02:00`.
-   As a choice of its own, this store refuses a revision text that it cannot read as such a time, with the reason `unreadable-revision` and no rule.
+   Every time in a journal is in UTC, so the offset of an RFC 3339 time is `Z`. This store also reads a time with another offset, such as `+02:00`.
+   As a choice of its own, this store refuses a revision text that it cannot read as an RFC 3339 time with an offset, with the reason `unreadable-revision` and no rule.
    `add` checks the revision time first, then the journal of the `entry_id`, and then the rules in the order E3, E5, E4, E6.
    A refusal by a rule names the rule. The rules do not fix this order, but because this store checks E3 first, a second upload of a stored entry always counts as a duplicate here.
 

@@ -10,7 +10,7 @@ The second table lists the standards that PoseiDAT data follows.
 
 | Term | Meaning |
 | --- | --- |
-| [Archiving](/explanation/revisions-and-archiving/#archiving-entries) | Marking all revisions of an entry as withdrawn without deleting them. It is the only form of deletion of a journal API. |
+| [Archiving](/explanation/revisions-and-archiving/#archiving-entries) | Marking all revisions of an entry as withdrawn without deleting them. It is the only form of deletion in a journal API. |
 | [Catch on board](/reference/entry/departure/) | The fish present on the vessel at the moment of an event, declared in departure, zone, and arrival entries. |
 | [CFR](/reference/core/vessel/) | Community Fleet Register number: the EU-wide vessel identifier (a country code of 3 letters and 9 more characters). |
 | [Client](/journal-api/recommended-capabilities/#a1-authenticated-clients-with-per-journal-grants) | An authenticated system that consumes or produces journal data, such as a vessel system, an aggregator, or a research platform. |
@@ -35,7 +35,7 @@ PoseiDAT data leans on existing standards rather than inventing its own codes, a
 | Standard | Used for | Source |
 | --- | --- | --- |
 | JSON Schema draft-07 | The schema language of all PoseiDAT schemas | [json-schema.org](https://json-schema.org/specification-links#draft-7) |
-| RFC 3339 | All timestamps, always in UTC | [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339) |
+| RFC 3339 | All times, always in UTC | [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339) |
 | UUID version 4 | All identifiers | [RFC 4122](https://www.rfc-editor.org/rfc/rfc4122) |
 | FAO ISSCFG | The codes of the [fishing gear types](/reference/enum/fishing-gear-type/) | The FAO classification of fishing gear, in the FAO CWP handbook |
 | FAO Major Fishing Areas | The zone fields from `fao_area` to `fao_unit` of a [fishing zone](/reference/core/fishing-zone/) | [FAO area codes](https://www.fao.org/fishery/en/area/search) |

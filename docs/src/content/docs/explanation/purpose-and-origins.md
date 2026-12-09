@@ -5,7 +5,7 @@ sidebar:
   order: 1
 ---
 
-PoseiDAT is an open data-interchange format for fishing vessels, which systems use to exchange scientific, technical, and economic activity data that comes from the sea.
+PoseiDAT is an open data-interchange format for the scientific, technical, and economic activity data of fishing vessels.
 The format is a set of JSON Schemas with the MIT license, and the schemas are also available as the npm package `@poseidat/schemas`.
 
 ## The demand for data
@@ -33,10 +33,10 @@ A relational marker is a value that connects one record to other data.
 
 ## The vessel journal
 
-To bring this data together, PoseiDAT introduces the _[vessel journal](/reference/core/journal/)_.
+To bring this data together, PoseiDAT introduces the **[vessel journal](/reference/core/journal/)**.
 The journal is the superset of all the data from the lifetime of a vessel, and a vessel has exactly one journal.
 
-A journal consists of _[entries](/reference/core/base-entry/)_. An entry is a time-based log record, which can contain one or more _events_.
+A journal consists of **[entries](/reference/core/base-entry/)**. An entry is a time-based log record, which can contain one or more **events**.
 Systems can send and collect the entries one at a time, and the entries can come from the vessel itself or from a central location on land, run by the company that operates the vessel.
 
 The journal can then be a data source for scientific studies and for systems such as an ERS.

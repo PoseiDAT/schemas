@@ -16,7 +16,7 @@ This guide shows how to log one GPS position as a [device measurement](/referenc
 The lesson [Record a measurement](/tutorials/record-a-measurement/) explains measurements step by step.
 
 The guide works in the folder `poseidat-journal` of the lessons, and for the submission it uses the receiver of the lesson [Build a small receiver](/tutorials/build-a-receiver/).
-That receiver has four routes of the [recommended HTTP interface](/journal-api/http-interface/) and no token, while a journal API with that interface also requires the header `Authorization: Bearer <token>` on every route except `GET /system/version`. [Authentication](/journal-api/http-interface/#authentication) explains the token.
+That receiver has four routes of the [recommended HTTP interface](/journal-api/http-interface/) and no token. A journal API with that interface also requires the header `Authorization: Bearer <token>` on every route except `GET /system/version`. [Authentication](/journal-api/http-interface/#authentication) explains the token.
 
 ## What you need
 
@@ -46,7 +46,7 @@ That receiver has four routes of the [recommended HTTP interface](/journal-api/h
    | `speed_over_ground` | no | The speed over the ground, in meters per second (m/s) and not in knots |
    | `fix_quality` | no | A code of [GNSS fix quality](/reference/enum/gnss-fix-quality/): `INVALID`, `GPS_FIX`, or `DGPS_FIX` |
    | `fix_type` | no | A code of [GNSS fix type](/reference/enum/gnss-fix-type/): `NOT_AVAILABLE`, `2D_FIX`, or `3D_FIX` |
-   | `number_of_satellites` | no | The number of satellites that the receiver used for the position |
+   | `number_of_satellites` | no | The number of satellites that the GNSS receiver used for the position |
 
    The three codes of `fix_quality` are the NMEA fix qualities 0, 1, and 2.
    The [Position](/reference/core/measurement/position/) reference page lists five more optional fields, for example `hdop` and `antenna_altitude`, and the payload accepts no field that is not on that page.
@@ -59,7 +59,7 @@ That receiver has four routes of the [recommended HTTP interface](/journal-api/h
      In the example, the device is the GNSS receiver of the inventory of the lesson.
    - `immutable` is `true`, because a device measurement is always immutable.
      A journal API must reject a measurement with `immutable` set to `false` ([rule E5](/journal-api/requirements/#e5-immutability)).
-   - Each new measurement gets a new `entry_id`, a UUID version 4, and `entry_datetime` and `revision` are times in UTC.
+   - Each new measurement gets a new `entry_id`, a UUID of version 4, and `entry_datetime` and `revision` are times in UTC.
 
    In your code, make a new identifier and a time for each measurement, for example with `randomUUID` from `node:crypto` and `toISOString()`, which gives a time in UTC:
 
@@ -92,7 +92,7 @@ That receiver has four routes of the [recommended HTTP interface](/journal-api/h
    node server.ts
    ```
 
-   The receiver keeps the entries in memory, and the lesson already sent this position, so if the receiver still runs from the lesson, stop it with Ctrl+C and start it again.
+   The receiver keeps the entries in memory, and the lesson already sent this position. If the receiver still runs from the lesson, stop it with Ctrl+C and start it again.
 
    Keep the receiver running. In the first terminal, submit the entry to the route `POST /journals/entries`:
 
