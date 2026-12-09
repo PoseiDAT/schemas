@@ -14,7 +14,8 @@ export default defineConfig({
       disable404Route: true,
       description:
         'An open data-interchange format for the scientific, technical, and economic activity data of fishing vessels.',
-      logo: { src: './src/assets/logo.svg', replacesTitle: true },
+      // The dark logo has the letters "Posei" in white. The rest is the same.
+      logo: { light: './src/assets/logo.svg', dark: './src/assets/logo-dark.svg', replacesTitle: true },
       favicon: '/favicon.svg',
       social: [
         { icon: 'github', label: 'GitHub', href: 'https://github.com/PoseiDAT/schemas' },
