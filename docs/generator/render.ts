@@ -105,6 +105,8 @@ export function renderIndex(models: PageModel[]): string {
   const blocks = [
     ['---', 'title: "Reference"', 'description: "The reference of every PoseiDAT schema."', 'editUrl: false', '---'].join('\n'),
     'Every PoseiDAT schema has a page here. Each page lists its properties, or its codes, and the schemas that use it.',
+    // The Journal API pages are written by hand. They are in the same sidebar group as these pages.
+    'The rules for a service that stores journals are in [Journal API](/journal-api/).',
   ];
   for (const [heading, prefix] of groups) {
     const list = models.filter(m => m.slug.startsWith(prefix));

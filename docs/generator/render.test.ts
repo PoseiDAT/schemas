@@ -98,6 +98,12 @@ test('renderIndex lists every schema under Entries, Core and Enums', () => {
   assert.match(md, /\n## Enums\n\n- \[Color\]\(\/reference\/enum\/color\/\)/);
 });
 
+test('renderIndex points to the Journal API part before the schema lists', () => {
+  const md = renderIndex(models);
+  const sentence = 'The rules for a service that stores journals are in [Journal API](/journal-api/).';
+  assert.ok(md.includes(`\n\n${sentence}\n\n## `), md);
+});
+
 test('renderIndex fails for a schema outside entry, core and enum and names the file', () => {
   assert.throws(() => renderIndex([...models, { ...base, slug: 'extra/x' }]), /extra\/x\.json.*"extra"/);
 });
