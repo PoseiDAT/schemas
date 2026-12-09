@@ -73,15 +73,54 @@ test('buildPageModels builds the models of the fixtures', () => {
   assert.equal(base.notes, null);
 });
 
-test('a row that refers to an enum opens to the codes with their meanings', () => {
+test('a row that refers to a short enum lists the codes, and opens to their meanings', () => {
   const thing = buildPageModels(files, notes, examples)[1];
-  assert.deepEqual(rowOf(own(thing), 'color').child, {
+  const color = rowOf(own(thing), 'color');
+  assert.deepEqual(color.facts, [{ label: 'Allowed values', values: ['RED', 'GRN'], code: true }]);
+  assert.deepEqual(color.child, {
     kind: 'codes',
     link: { title: 'Color', slug: 'enum/color' },
     codes: [{ code: 'RED', meaning: 'Red' }, { code: 'GRN', meaning: '' }],
+    listed: true,
   });
   assert.equal(rowOf(own(thing), 'kind').child, null);
   assert.equal(rowOf(own(thing), 'tags').child, null);
+  // Without a meaning to show, the row does not open.
+  const bare = buildPageModels(files, NO_NOTES, NO_EXAMPLES)[1];
+  assert.deepEqual(rowOf(own(bare), 'color').facts, [{ label: 'Allowed values', values: ['RED', 'GRN'], code: true }]);
+  assert.equal(rowOf(own(bare), 'color').child, null);
+});
+
+test('a row that refers to an enum of more than 8 codes keeps the codes for the open part', () => {
+  const letters = 'ABCDEFGHI'.split('');
+  const build = (count: number) => buildPageModels([
+    schemaFile('enum/e', { type: 'string', enum: letters.slice(0, count) }),
+    schemaFile('entry/x', {
+      properties: {
+        one: { $ref: ID_PREFIX + 'enum/e.json', default: 'A' },
+        list: { type: 'array', items: { $ref: ID_PREFIX + 'enum/e.json' } },
+      },
+    }),
+  ], NO_NOTES, NO_EXAMPLES)[1];
+  const [short, shortList] = own(build(8));
+  assert.deepEqual(short.facts, [
+    { label: 'Allowed values', values: letters.slice(0, 8), code: true },
+    { label: 'Default', values: ['"A"'], code: true },
+  ]);
+  assert.equal(short.child, null);
+  assert.deepEqual(shortList.facts, [{ label: 'Allowed values', values: letters.slice(0, 8), code: true }]);
+  const [long, longList] = own(build(9));
+  assert.deepEqual(long.facts, [{ label: 'Default', values: ['"A"'], code: true }]);
+  assert.deepEqual(long.child, {
+    kind: 'codes',
+    link: { title: 'enum/e', slug: 'enum/e' },
+    codes: letters.map(code => ({ code, meaning: '' })),
+    listed: false,
+  });
+  assert.deepEqual(longList.facts, []);
+  assert.equal(longList.child?.kind, 'codes');
+  const [single] = own(build(1));
+  assert.equal(single.facts[0].label, 'Allowed value');
 });
 
 test('type labels and facts follow the table', () => {
@@ -96,7 +135,15 @@ test('type labels and facts follow the table', () => {
       when: { type: 'string', format: 'date-time' },
       flag: { type: 'boolean', default: false },
       empty: { type: 'string', default: '' },
-      loose: { enum: [1, 'x'] },
+      loose: { enum: [1, 'x', null] },
+      digits: { type: 'string', enum: ['1', 'false'], default: '1' },
+      count: { type: 'number', enum: [1, 2], default: 1 },
+      odd: { type: 'number', default: '1' },
+      fixed: { type: 'string', minLength: 3, maxLength: 3 },
+      one: { type: 'string', minLength: 1, maxLength: 1 },
+      upToOne: { type: 'string', maxLength: 1 },
+      fromOne: { type: 'string', minLength: 1 },
+      oneToTwo: { type: 'string', minLength: 1, maxLength: 2 },
     },
   })], NO_NOTES, NO_EXAMPLES);
   const row = (n: string) => rowOf(own(model), n);
@@ -118,7 +165,23 @@ test('type labels and facts follow the table', () => {
   assert.deepEqual(row('flag').facts, [{ label: 'Default', values: ['false'], code: true }]);
   assert.deepEqual(row('empty').facts, [{ label: 'Default', values: ['""'], code: true }]);
   assert.equal(label(row('loose')), 'enum');
-  assert.deepEqual(row('loose').facts, [{ label: 'Allowed values', values: ['1', 'x'], code: true }]);
+  // A text shows without quotes only if the property is of the type string. So "1" and 1 never look the same.
+  assert.deepEqual(row('loose').facts, [{ label: 'Allowed values', values: ['1', '"x"', 'null'], code: true }]);
+  assert.deepEqual(row('digits').facts, [
+    { label: 'Allowed values', values: ['1', 'false'], code: true },
+    { label: 'Default', values: ['1'], code: true },
+  ]);
+  assert.deepEqual(row('count').facts, [
+    { label: 'Allowed values', values: ['1', '2'], code: true },
+    { label: 'Default', values: ['1'], code: true },
+  ]);
+  assert.deepEqual(row('odd').facts, [{ label: 'Default', values: ['"1"'], code: true }]);
+  const length = (n: string) => fact(row(n), 'Length')?.values;
+  assert.deepEqual(length('fixed'), ['exactly 3 characters']);
+  assert.deepEqual(length('one'), ['exactly 1 character']);
+  assert.deepEqual(length('upToOne'), ['at most 1 character']);
+  assert.deepEqual(length('fromOne'), ['at least 1 character']);
+  assert.deepEqual(length('oneToTwo'), ['1 to 2 characters']);
 });
 
 test('a property without description takes the description of its $ref target', () => {
@@ -160,7 +223,8 @@ test('items $ref gives an array of a link, opens to the target, and counts as us
   ], NO_NOTES, NO_EXAMPLES);
   const [c, b] = own(models[3]);
   assert.deepEqual(c.type, [{ text: 'array of ' }, { text: 'string · ' }, { text: 'Color', slug: 'enum/color' }]);
-  assert.equal(c.child?.kind, 'codes');
+  assert.deepEqual(c.facts, [{ label: 'Allowed values', values: ['RED', 'GRN'], code: true }]);
+  assert.equal(c.child, null);
   assert.deepEqual(b.type, [{ text: 'array of ' }, { text: 'Base', slug: 'core/base' }]);
   assert.deepEqual(b.facts, [{ label: 'Items', values: ['at least 2'], code: false }]);
   assert.equal(b.child?.kind, 'object');
@@ -188,7 +252,7 @@ test('a row that refers to an object schema opens to the view of that schema, at
   assert.equal(leafChild.view.additionalProperties, false);
 });
 
-test('a schema never opens inside itself, and a schema without properties does not open', () => {
+test('a schema never opens inside itself, and a schema without properties opens to its rule', () => {
   const [a, , c] = buildPageModels([
     schemaFile('core/a', { properties: { self: { $ref: ID_PREFIX + 'core/a.json' }, b: { $ref: ID_PREFIX + 'core/b.json' } } }),
     schemaFile('core/b', { properties: { back: { $ref: ID_PREFIX + 'core/a.json' } } }),
@@ -203,8 +267,11 @@ test('a schema never opens inside itself, and a schema without properties does n
   // a → b → back to a: the link stays, the tree stops.
   assert.equal(bChild.view.groups[0].rows[0].name, 'back');
   assert.equal(bChild.view.groups[0].rows[0].child, null);
-  assert.equal(own(c)[0].child, null);
   assert.deepEqual(own(c)[0].type, [{ text: 'core/d', slug: 'core/d' }]);
+  const dChild = present(own(c)[0].child, 'the child of none');
+  if (dChild.kind !== 'object') assert.fail('the child of none is not an object');
+  assert.deepEqual(dChild.view.groups, [{ from: null, rows: [] }]);
+  assert.equal(dChild.view.additionalProperties, true);
 });
 
 test('a name that every oneOf element requires is required, and the other names are the choice', () => {
@@ -218,13 +285,50 @@ test('a name that every oneOf element requires is required, and the other names 
   ]);
 });
 
-test('oneOf elements keep all their names if one of them has only the shared names', () => {
-  const [model] = buildPageModels([schemaFile('core/v', {
+test('a oneOf of a form that the page cannot describe fails and names the file', () => {
+  const build = (oneOf: unknown) => () => buildPageModels([schemaFile('core/v', {
     properties: { a: { type: 'number' }, b: { type: 'number' } },
-    oneOf: [{ required: ['a'] }, { required: ['a', 'b'] }],
+    oneOf,
   })], NO_NOTES, NO_EXAMPLES);
-  assert.deepEqual(model.view.alternatives, [['a'], ['a', 'b']]);
-  assert.deepEqual(own(model).map(r => [r.name, r.required, r.choice]), [['a', false, true], ['b', false, true]]);
+  // "a" alone, or "a" and "b": the real rule is that "b" must be absent.
+  assert.throws(build([{ required: ['a'] }, { required: ['a', 'b'] }]), /core\/v\.json: an element of oneOf requires only names that every element requires/);
+  assert.throws(build([{ required: ['a'] }, { required: ['a'] }]), /core\/v\.json: an element of oneOf requires only names/);
+  assert.throws(build([{ required: ['a'] }]), /core\/v\.json: oneOf is not a list of at least two elements/);
+  assert.throws(build({ required: ['a'] }), /core\/v\.json: oneOf is not a list of at least two elements/);
+  assert.throws(build([{ required: ['a'] }, {}]), /core\/v\.json: element 2 of oneOf has no required list/);
+  assert.throws(build([{ required: 'a' }, { required: ['b'] }]), /core\/v\.json: element 1 of oneOf has no required list/);
+  assert.throws(build([{ required: [] }, { required: ['b'] }]), /core\/v\.json: element 1 of oneOf has no required list/);
+  assert.throws(build([{ required: ['a'] }, { required: [1] }]), /core\/v\.json: element 2 of oneOf has no required list/);
+  assert.doesNotThrow(build([{ required: ['a'] }, { required: ['b'] }]));
+});
+
+test('an extended schema with its own allOf or oneOf fails and names both files', () => {
+  const top = schemaFile('entry/x', { allOf: [{ $ref: ID_PREFIX + 'core/mid.json' }], properties: { a: { type: 'string' } } });
+  const mid = (more: JsonObject) => schemaFile('core/mid', { properties: { m: { type: 'string' }, n: { type: 'string' } }, ...more });
+  assert.throws(
+    () => buildPageModels([files[0], mid({ allOf: [{ $ref: ID_PREFIX + 'core/base.json' }] }), top], NO_NOTES, NO_EXAMPLES),
+    /entry\/x\.json: the extended schema core\/mid\.json has its own allOf/,
+  );
+  assert.throws(
+    () => buildPageModels([mid({ oneOf: [{ required: ['m'] }, { required: ['n'] }] }), top], NO_NOTES, NO_EXAMPLES),
+    /entry\/x\.json: the extended schema core\/mid\.json has its own oneOf/,
+  );
+  assert.doesNotThrow(() => buildPageModels([mid({}), top], NO_NOTES, NO_EXAMPLES));
+});
+
+test('two extended schemas with the same property fail and name the files and the property', () => {
+  const top = (properties: JsonObject) => schemaFile('entry/x', {
+    allOf: [{ $ref: ID_PREFIX + 'core/base.json' }, { $ref: ID_PREFIX + 'core/other.json' }],
+    properties,
+  });
+  const other = schemaFile('core/other', { properties: { id: { type: 'string' }, extra: { type: 'string' } } });
+  assert.throws(
+    () => buildPageModels([files[0], other, top({})], NO_NOTES, NO_EXAMPLES),
+    /entry\/x\.json: the extended schemas core\/base\.json and core\/other\.json both have the property "id"/,
+  );
+  // An own property of that name replaces both, so the page shows it one time.
+  const [, , model] = buildPageModels([files[0], other, top({ id: { type: 'string' } })], NO_NOTES, NO_EXAMPLES);
+  assert.deepEqual(model.view.groups.map(group => group.rows.map(row => row.name)), [['id'], ['note'], ['extra']]);
 });
 
 test('a required name marks an own row, an inherited row, or is kept without a property', () => {

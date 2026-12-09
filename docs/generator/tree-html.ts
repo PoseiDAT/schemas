@@ -1,27 +1,55 @@
-import type { Fact, ObjectView, RowChild, TreeRow, TypePart } from './types.ts';
+import type { Code, Fact, ObjectView, RowChild, TreeRow, TypePart } from './types.ts';
 
 /**
  * Renders the tree of properties as one block of HTML for a Markdown page.
  *
  * Markdown ends an HTML block at the first blank line, and it reads an indented
  * line as code. So every line of the block starts with a tag, and no line is blank.
- * Each text goes through `text`, which also puts it on one line.
+ * Each text goes through `text` or `code`, which also put it on one line.
+ *
+ * The text of the block must read well without the stylesheet, because the search
+ * of the site, a copy of the page and a screen reader all take the text as it is here.
+ * So each space and each colon between two parts is in the HTML and not in the stylesheet.
  */
 
 export function escapeHtml(value: string): string {
   return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-/** One line of escaped text. */
+/** One line of escaped words, for a description or a label. */
 const text = (value: string) => escapeHtml(value.replace(/\s+/g, ' ').trim());
 
-const code = (value: string) => `<code>${text(value)}</code>`;
+/**
+ * One line with a literal value of the data: a name, a code, a pattern, a default.
+ * It keeps every space of the value, and a line break shows as \n.
+ */
+const literal = (value: string) => escapeHtml(value.replace(/\r\n|\r|\n/g, '\\n'));
+
+const code = (value: string) => `<code>${literal(value)}</code>`;
 
 const pageOf = (slug: string) => `/reference/${slug}/`;
 
+/** A name as a part of an id: a character that is not a letter, a digit, _ or - becomes its code point between two ~. */
+const idPart = (name: string) =>
+  name.replace(/[^A-Za-z0-9_-]/g, char => `~${(char.codePointAt(0) ?? 0).toString(16)}~`);
+
 /** The id of a row. The path of names makes it unique on a page. */
 export function rowId(path: string[]): string {
-  return 'p-' + path.join('.');
+  return 'p-' + path.map(idPart).join('.');
+}
+
+/** The id of the label over the rows that a page inherits from the schema with this slug. */
+export function groupId(slug: string): string {
+  return 'inherited-' + slug.replace(/[^A-Za-z0-9_-]/g, '-');
+}
+
+/** Each id of the block that is in use, with a description of the element that has it. */
+type Ids = Map<string, string>;
+
+function claim(ids: Ids, id: string, what: string): void {
+  const earlier = ids.get(id);
+  if (earlier !== undefined) throw new Error(`The tree of properties has the id "${id}" two times: for ${earlier} and for ${what}`);
+  ids.set(id, what);
 }
 
 function partHtml(part: TypePart): string {
@@ -31,62 +59,69 @@ function partHtml(part: TypePart): string {
 
 function factHtml(fact: Fact): string {
   const values = fact.code ? fact.values.map(code).join(' ') : text(fact.values.join(', '));
-  return `<span class="st-fact"><span class="st-fact-label">${text(fact.label)}</span> <span class="st-fact-values">${values}</span></span>`;
+  return `<span class="st-fact"><span class="st-fact-label">${text(fact.label)}:</span> <span class="st-fact-values">${values}</span></span>`;
 }
 
 function flagHtml(row: TreeRow): string {
-  if (row.required) return '<span class="st-flag st-required">required</span>';
-  if (row.choice) return '<span class="st-flag st-choice">one of</span>';
+  if (row.required) return ' <span class="st-flag st-required">required</span>';
+  if (row.choice) return ' <span class="st-flag st-choice">one of</span>';
   return '';
 }
 
-/** The lines that describe a row: its head, its description and its facts. `tag` is `div` or, inside a summary, `span`. */
-function headLines(row: TreeRow, id: string, tag: 'div' | 'span'): string[] {
-  const type = `<span class="st-type">${row.type.map(partHtml).join('').trim()}</span>`;
-  const anchor = `<a class="st-anchor" href="#${escapeHtml(id)}" aria-label="Link to the property ${text(row.name)}">#</a>`;
-  const lines = [
-    `<${tag} class="st-head"><code class="st-name">${text(row.name)}</code> ${type} ${anchor}${flagHtml(row)}</${tag}>`,
-  ];
-  if (row.description.trim() !== '') lines.push(`<${tag} class="st-desc">${text(row.description)}</${tag}>`);
-  if (row.facts.length > 0) lines.push(`<${tag} class="st-facts">${row.facts.map(factHtml).join('')}</${tag}>`);
+/**
+ * The lines that describe a row: its head, its description and its facts.
+ * The link to the row is after the type, behind a no-break space, so that it never starts a line of its own.
+ * The search of the site does not index the link.
+ */
+function headLines(row: TreeRow, id: string): string[] {
+  const anchor = `<a class="st-anchor" href="#${escapeHtml(id)}" aria-label="Link to the property ${text(row.name)}" data-pagefind-ignore>#</a>`;
+  const type = `<span class="st-type">${row.type.map(partHtml).join('').trim()}&nbsp;${anchor}</span>`;
+  const lines = [`<div class="st-head"><code class="st-name">${literal(row.name)}</code> ${type}${flagHtml(row)}</div>`];
+  if (row.description.trim() !== '') lines.push(`<div class="st-desc">${text(row.description)}</div>`);
+  if (row.facts.length > 0) lines.push(`<div class="st-facts">${row.facts.map(factHtml).join(' ')}</div>`);
   return lines;
 }
 
-/**
- * What is under an open row. The search of the site (Pagefind) does not index it,
- * so a search for a property finds the page of the schema that defines the property,
- * and not every page that shows the property in a nested row.
- */
-const CHILDREN_OPEN = '<div class="st-children" data-pagefind-ignore>';
+const codeList = (codes: Code[]) => [
+  '<dl class="st-codes">',
+  ...codes.map(item => `<div><dt>${code(item.code)}</dt> <dd>${text(item.meaning)}</dd></div>`),
+  '</dl>',
+];
 
-function childLines(child: RowChild, path: string[]): string[] {
-  if (child.kind === 'object') return [CHILDREN_OPEN, ...viewLines(child.view, path), '</div>'];
-  const withMeaning = child.codes.some(item => item.meaning !== '');
-  if (!withMeaning) {
-    return [CHILDREN_OPEN, `<p class="st-chips">${child.codes.map(item => code(item.code)).join(' ')}</p>`, '</div>'];
+/**
+ * The codes of a referenced enum. If at least half of the codes have a meaning, each code gets a line.
+ * If not, the codes show side by side, and only the codes with a meaning get a line below them.
+ */
+function codesLines(child: RowChild & { kind: 'codes' }): string[] {
+  const withMeaning = child.codes.filter(item => item.meaning !== '');
+  if (withMeaning.length > 0 && withMeaning.length * 2 >= child.codes.length) return codeList(child.codes);
+  const lines: string[] = [];
+  if (!child.listed || withMeaning.length === 0) {
+    lines.push(`<p class="st-chips">${child.codes.map(item => code(item.code)).join(' ')}</p>`);
   }
-  return [
-    CHILDREN_OPEN,
-    '<dl class="st-codes">',
-    ...child.codes.map(item => `<div><dt>${code(item.code)}</dt><dd>${text(item.meaning)}</dd></div>`),
-    '</dl>',
-    '</div>',
-  ];
+  if (withMeaning.length > 0) lines.push(...codeList(withMeaning));
+  return lines;
 }
 
-function rowLines(row: TreeRow, parent: string[]): string[] {
+function rowLines(row: TreeRow, parent: string[], ids: Ids): string[] {
   const path = [...parent, row.name];
-  const id = escapeHtml(rowId(path));
-  if (row.child === null) {
-    return [`<li class="st-row" id="${id}">`, ...headLines(row, rowId(path), 'div'), '</li>'];
-  }
+  const id = rowId(path);
+  claim(ids, id, `the property ${path.join(' > ')}`);
+  const head = headLines(row, id);
+  if (row.child === null) return [`<li class="st-row" id="${escapeHtml(id)}">`, ...head, '</li>'];
+  // The switch of the row is a small button of its own, after the text of the row. So the links of the row
+  // are plain links, and the name of the button is short. The script lets a click on the head do the same.
+  // The search of the site (Pagefind) does not index what is under an open row. A search for a property
+  // then finds the page of the schema that defines the property, and not every page that shows it in a nested row.
+  const what = row.child.kind === 'object' ? 'Properties' : 'Codes';
   return [
-    `<li class="st-row st-branch" id="${id}">`,
-    '<details>',
-    '<summary>',
-    ...headLines(row, rowId(path), 'span'),
-    '</summary>',
-    ...childLines(row.child, path),
+    `<li class="st-row st-branch" id="${escapeHtml(id)}">`,
+    ...head,
+    '<details data-pagefind-ignore>',
+    `<summary><span class="st-sr">${what} of ${text(row.name)}</span></summary>`,
+    '<div class="st-children">',
+    ...(row.child.kind === 'object' ? viewLines(row.child.view, path, ids) : codesLines(row.child)),
+    '</div>',
     '</details>',
     '</li>',
   ];
@@ -100,7 +135,7 @@ function orList(items: string[]): string {
   return items.slice(0, -1).join(', ') + ', or ' + items[items.length - 1];
 }
 
-function viewLines(view: ObjectView, path: string[]): string[] {
+function viewLines(view: ObjectView, path: string[], ids: Ids): string[] {
   const lines: string[] = [];
   if (view.alternatives.length > 0) {
     const sets = view.alternatives.map(set => names(set).join(' and '));
@@ -114,9 +149,15 @@ function viewLines(view: ObjectView, path: string[]): string[] {
     for (const group of view.groups) {
       if (group.rows.length === 0) continue;
       if (group.from !== null) {
-        lines.push(`<li class="st-group">Inherited from <a href="${escapeHtml(pageOf(group.from.slug))}">${text(group.from.title)}</a></li>`);
+        // Only the label of the page itself has an id. The same schema can open under more than one row.
+        let id = '';
+        if (path.length === 0) {
+          claim(ids, groupId(group.from.slug), `the rows inherited from ${group.from.slug}`);
+          id = ` id="${escapeHtml(groupId(group.from.slug))}"`;
+        }
+        lines.push(`<li class="st-group"${id}>Inherited from <a href="${escapeHtml(pageOf(group.from.slug))}">${text(group.from.title)}</a></li>`);
       }
-      for (const row of group.rows) lines.push(...rowLines(row, path));
+      for (const row of group.rows) lines.push(...rowLines(row, path, ids));
     }
     lines.push('</ul>');
   }
@@ -125,11 +166,8 @@ function viewLines(view: ObjectView, path: string[]): string[] {
     const what = missing.length === 1 ? 'this name' : 'these names';
     lines.push(`<p class="st-note">Also required: ${names(missing).join(', ')}. The schema defines no property with ${what}.</p>`);
   }
-  // The page says the rule for its own schema in both cases. Under an open row, only the restriction is said:
-  // "allowed" is the rule of JSON Schema if a schema is silent, and the sentence at the end of every level is noise.
-  if (path.length === 0 || !view.additionalProperties) {
-    lines.push(`<p class="st-note">Additional properties are ${view.additionalProperties ? 'allowed' : 'not allowed'}.</p>`);
-  }
+  // Every object says its rule, the page itself and each object under an open row.
+  lines.push(`<p class="st-note">Additional properties are ${view.additionalProperties ? 'allowed' : 'not allowed'}.</p>`);
   return lines;
 }
 
@@ -141,17 +179,18 @@ function hasBranch(view: ObjectView): boolean {
 /**
  * The block for a page. The class `not-content` keeps the Markdown styles of Starlight off the tree.
  * The toolbar is hidden until the script of the site shows it, because its buttons need the script.
+ * Fails if two elements of the block get the same id.
  */
 export function renderTree(view: ObjectView): string {
   const lines = ['<div class="schema-tree not-content" data-schema-tree>'];
   if (hasBranch(view)) {
     lines.push(
-      '<div class="st-toolbar" hidden>'
-      + '<button type="button" data-st-action="expand">Expand all</button>'
+      '<div class="st-toolbar" hidden data-pagefind-ignore>'
+      + '<button type="button" data-st-action="expand">Expand all</button> '
       + '<button type="button" data-st-action="collapse">Collapse all</button>'
       + '</div>',
     );
   }
-  lines.push(...viewLines(view, []), '</div>');
+  lines.push(...viewLines(view, [], new Map()), '</div>');
   return lines.join('\n');
 }

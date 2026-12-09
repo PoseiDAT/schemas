@@ -8,6 +8,7 @@ import type { TestContext } from 'node:test';
 import { generate, summaryLines } from './generate.ts';
 import type { GenerateOptions } from './generate.ts';
 import { loadSchemas } from './schemas.ts';
+import { assertTreeBlock, idsOf } from './tree-checks.ts';
 
 const fixture = (name: string) => fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url));
 const REAL_SCHEMA_DIR = fileURLToPath(new URL('../../src/schema', import.meta.url));
@@ -97,7 +98,24 @@ test('generate accepts the real schemas', (t) => {
     outDir: join(tmp, 'out'),
     publicDir: join(tmp, 'public'),
   });
-  assert.equal(result.pages, loadSchemas(REAL_SCHEMA_DIR).length + 1);
+  const schemas = loadSchemas(REAL_SCHEMA_DIR);
+  assert.equal(result.pages, schemas.length + 1);
+  // The real schemas have shapes that the fixtures do not have: four levels, one schema under several rows.
+  let trees = 0;
+  for (const { slug } of schemas) {
+    const page = readFileSync(join(tmp, 'out', `${slug}.md`), 'utf8');
+    const block = /\n## Properties\n\n([^]*?)(?:\n\n|\n$)/.exec(page)?.[1];
+    if (block === undefined) {
+      assert.match(page, /\n## Codes\n/, `${slug} has no properties and no codes`);
+      continue;
+    }
+    trees += 1;
+    assertTreeBlock(block, slug);
+    assert.equal(page.split('class="schema-tree').length - 1, 1, `${slug}: the tree is more than one block`);
+    // A link from the Extends line needs its label in the tree.
+    for (const match of page.matchAll(/\]\(#([^)]+)\)/g)) assert.ok(idsOf(block).includes(match[1]), `${slug}: no element has the id ${match[1]}`);
+  }
+  assert.ok(trees > 40, `only ${trees} pages have a tree`);
   for (const slug of ['fishing-gear-loss', 'fishing-gear-retrieve', 'fishing-gear-shot']) {
     const page = readFileSync(join(tmp, 'out/core', `${slug}.md`), 'utf8');
     assert.ok(page.includes('Also required: <code>data</code>. The schema defines no property with this name.'), slug);

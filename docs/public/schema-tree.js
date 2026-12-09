@@ -1,14 +1,33 @@
 /* eslint-env browser */
 /*
  * Small additions to the tree of properties on a reference page (the element with data-schema-tree).
- * The tree works without this script. The script adds two things:
- * the buttons "Expand all" and "Collapse all", and a link to one property that opens the rows above it.
+ * The tree works without this script: the arrow of a row opens and closes it.
+ * The script adds four things:
+ * - the buttons "Expand all" and "Collapse all"
+ * - a click on the head of a row opens and closes the row, as its arrow does
+ * - a link to one property opens the rows above it
+ * - a print of the page shows every row open
  */
 (() => {
   const trees = document.querySelectorAll('[data-schema-tree]');
   if (trees.length === 0) return;
 
   for (const tree of trees) {
+    // The stylesheet shows a pointer on the heads only if the script is there.
+    tree.dataset.stReady = '';
+
+    tree.addEventListener('click', (event) => {
+      const head = event.target.closest('.st-head');
+      if (head === null || event.target.closest('a') !== null) return;
+      const row = head.parentElement;
+      if (!row.classList.contains('st-branch')) return;
+      // A drag over the name selects it for a copy. That is not a click on the row.
+      const selection = getSelection();
+      if (selection !== null && !selection.isCollapsed && head.contains(selection.anchorNode)) return;
+      const details = row.querySelector(':scope > details');
+      if (details !== null) details.open = !details.open;
+    });
+
     const toolbar = tree.querySelector('.st-toolbar');
     if (toolbar === null) continue;
     toolbar.hidden = false;
@@ -42,4 +61,18 @@
   };
   reveal();
   addEventListener('hashchange', reveal);
+
+  // Paper has no switch. Open every row for the print, and put each row back after it.
+  let before = null;
+  addEventListener('beforeprint', () => {
+    before = [];
+    for (const details of document.querySelectorAll('[data-schema-tree] details')) {
+      before.push([details, details.open]);
+      details.open = true;
+    }
+  });
+  addEventListener('afterprint', () => {
+    for (const [details, open] of before ?? []) details.open = open;
+    before = null;
+  });
 })();

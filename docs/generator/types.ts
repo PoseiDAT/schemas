@@ -37,10 +37,13 @@ export interface Code {
   meaning: string;
 }
 
-/** What opens under a row: the properties of a referenced object schema, or the codes of a referenced enum. */
+/**
+ * What opens under a row: the properties of a referenced object schema, or the codes of a referenced enum.
+ * `listed` is true if the row itself already shows the codes as allowed values. The open part then adds the meanings.
+ */
 export type RowChild =
   | { kind: 'object'; link: SchemaLink; view: ObjectView }
-  | { kind: 'codes'; link: SchemaLink; codes: Code[] };
+  | { kind: 'codes'; link: SchemaLink; codes: Code[]; listed: boolean };
 
 export interface TreeRow {
   name: string;

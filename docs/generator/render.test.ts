@@ -24,7 +24,8 @@ test('renderPage of an object schema', () => {
   assert.match(md, /\ndescription: "A thing that has a kind, a color and tags\."\n/);
   assert.match(md, /\neditUrl: false\n/);
   assert.match(md, /\[https:\/\/poseidat\.org\/schema\/entry\/thing\.json\]\(\/schema\/entry\/thing\.json\)/);
-  assert.match(md, /Extends: \[Base\]\(\/reference\/core\/base\/\)/);
+  assert.ok(md.includes('\n\nExtends: [Base](/reference/core/base/) ([inherited properties](#inherited-core-base))\n\n'));
+  assert.ok(md.includes('<li class="st-group" id="inherited-core-base">'));
   assert.match(md, /## Example: minimal\n\n`{3}json\n/);
   assert.match(md, /## Notes\n/);
   assert.ok(md.indexOf('## Properties') < md.indexOf('## Example: minimal'));
@@ -53,6 +54,13 @@ test('renderPage of an enum schema', () => {
   assert.match(md, /\| `GRN` \| {2}\|/);
   assert.match(md, /## Used by\n\n- \[Thing\]\(\/reference\/entry\/thing\/\)/);
   assert.doesNotMatch(md, /Additional properties/);
+});
+
+test('renderPage links to the inherited properties only if the tree shows them', () => {
+  const groups = [thing.view.groups[0], { ...thing.view.groups[1], rows: [] }];
+  const md = renderPage({ ...thing, view: { ...thing.view, groups } });
+  assert.ok(md.includes('\n\nExtends: [Base](/reference/core/base/)\n\n'));
+  assert.doesNotMatch(md, /inherited-core-base/);
 });
 
 test('renderPage leaves out empty sections and the description line', () => {

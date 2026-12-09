@@ -1,4 +1,4 @@
-import { renderTree } from './tree-html.ts';
+import { groupId, renderTree } from './tree-html.ts';
 import type { PageModel, SchemaLink } from './types.ts';
 
 /** Keeps a cell on one line and its pipes from ending the cell. */
@@ -41,7 +41,13 @@ export function renderPage(model: PageModel): string {
   // The frontmatter description feeds only the meta tag, so the body repeats it.
   if (model.description) blocks.push(escapeParagraph(model.description));
   blocks.push(`Schema: [${model.id}](/schema/${model.slug}.json)`);
-  if (model.extends.length > 0) blocks.push(`Extends: ${model.extends.map(linkTo).join(', ')}`);
+  if (model.extends.length > 0) {
+    // The inherited rows are in the tree, under a label. The link goes to that label.
+    const shown = new Set(model.view.groups.filter(group => group.rows.length > 0).map(group => group.from?.slug));
+    const parent = (link: SchemaLink) =>
+      linkTo(link) + (shown.has(link.slug) ? ` ([inherited properties](#${groupId(link.slug)}))` : '');
+    blocks.push(`Extends: ${model.extends.map(parent).join(', ')}`);
+  }
 
   if (model.kind === 'enum') {
     blocks.push(['## Codes', '', '| Code | Meaning |', '| --- | --- |',
