@@ -11,8 +11,7 @@ import validateJournal from '../../../../samples/first-journal/validate-journal.
 import validOutput from '../../../../samples/first-journal/output/valid.txt?raw';
 import missingHullNumberOutput from '../../../../samples/first-journal/output/missing-hull-number.txt?raw';
 
-In this lesson, you make a project folder with a [journal](/reference/core/journal/) for one vessel.
-You also write a file that validates the journal and prints the result.
+In this lesson, you make a project folder with a [journal](/reference/core/journal/) for one vessel, and a file that validates the journal and prints the result.
 The lesson takes about 15 minutes.
 
 ## What you need
@@ -34,24 +33,23 @@ The lesson takes about 15 minutes.
    npm install @poseidat/schemas
    ```
 
-   npm installs the package. It also installs [Ajv](https://ajv.js.org/), the library that validates the documents.
+   npm installs the package together with [Ajv](https://ajv.js.org/), the library that validates the documents.
 
 2. In the folder `poseidat-journal`, create the file `journal.json`:
 
    <Code code={journal} lang="json" title="journal.json" />
 
-   A journal is the record of one vessel. The [vessel](/reference/core/vessel/) object has a name, a flag state, and a hull number.
+   A journal is the record of one vessel, and the [vessel](/reference/core/vessel/) object here has a name, a flag state, and a hull number.
 
-   `journal_id` is a fixed identifier in this lesson.
-   In real code, make a new identifier for each journal with `randomUUID` from `node:crypto`.
-   A client cannot create a journal through a journal API ([rule J1](/journal-api/requirements/#j1-administrative-provisioning)). A journal API takes the vessel details of a journal from the latest revision of its `vessel-registration` entry ([rule J3](/journal-api/requirements/#j3-derived-vessel-identity)).
+   `journal_id` is a fixed identifier in this lesson. In real code, make a new identifier for each journal with `randomUUID` from `node:crypto`.
+   In a journal API, journals are created through an administrative process, not by a client ([rule J1](/journal-api/requirements/#j1-administrative-provisioning)), and the vessel details of a journal come from the latest revision of its `vessel-registration` entry ([rule J3](/journal-api/requirements/#j3-derived-vessel-identity)).
 
 3. In the same folder, create the file `validate-journal.ts`:
 
    <Code code={validateJournal} lang="ts" title="validate-journal.ts" />
 
    The file reads `journal.json` from its own folder and gives the data to the `Journal` class.
-   `validate()` returns a list of errors. An empty list means that the journal is valid.
+   `validate()` returns a list of errors, and an empty list means that the journal is valid.
 
 4. Run the file:
 
@@ -74,7 +72,7 @@ The lesson takes about 15 minutes.
 
    <Code code={missingHullNumberOutput} lang="text" />
 
-   `message` tells what is wrong. `params` gives the details. Here, `missingProperty` names the absent property.
+   `message` tells what is wrong and `params` gives the details: here, `missingProperty` names the absent property.
 
    Put the line and the comma back. Then run the file again:
 
@@ -92,7 +90,7 @@ The lesson takes about 15 minutes.
 
 - A journal is the record of one vessel.
 - The package validates a document against its schema.
-- Each error names the problem. `message` tells what is wrong, and `params` gives the details.
+- Each error names the problem: `message` tells what is wrong, and `params` gives the details.
 
 ## Next lesson
 

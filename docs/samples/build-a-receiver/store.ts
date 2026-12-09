@@ -41,7 +41,7 @@ export class EntryStore {
   private readonly refused: { entry: unknown; reason: string; errors: unknown[] }[] = [];
 
   // Adds one revision of an entry. The entry must be valid for its schema.
-  // The checks run in this order: the revision time, the journal, E3, E5, E4, E6.
+  // This store runs its checks in this order: the revision time, the journal, E3, E5, E4, E6.
   add(entry: Record<string, unknown>): AddResult {
     const item: StoredEntry = {
       journal_id: entry.journal_id as string,
@@ -80,7 +80,7 @@ export class EntryStore {
     const newest = revisions[revisions.length - 1];
     if (newest !== undefined && time(item) < time(newest)) return { stored: false, rule: 'E4' };
 
-    // E6. Singleton entry types: a journal holds one entry of such a type.
+    // E6. Singleton entry types: a journal holds at most one entry of such a type.
     // A new revision of that entry is allowed. An entry with another entry_id is refused.
     if (singletonTypes.includes(item.entry_type)) {
       const otherEntry = this.stored.some((stored) =>

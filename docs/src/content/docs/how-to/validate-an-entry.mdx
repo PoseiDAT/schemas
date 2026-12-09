@@ -23,11 +23,9 @@ The example is an [Arrival](/reference/entry/arrival/) entry, which records a re
 
    <Code code={arrival} lang="json" title="arrival.json" />
 
-   The `journal_id` property holds the identifier of the [journal](/reference/core/journal/) that the entry belongs to.
-   The [Arrival](/reference/entry/arrival/) reference page lists all the properties.
+   The `journal_id` property holds the identifier of the [journal](/reference/core/journal/) that the entry belongs to, and the [Arrival](/reference/entry/arrival/) reference page lists all the properties.
 
-   Each entry type has its own class and its own TypeScript interface.
-   For an arrival, they are `ArrivalEntry` and `IEntryArrival`.
+   Each entry type has its own class and its own TypeScript interface, which for an arrival are `ArrivalEntry` and `IEntryArrival`.
    Give the data to the class:
 
    ```ts
@@ -55,15 +53,14 @@ The example is an [Arrival](/reference/entry/arrival/) entry, which records a re
    const entry = new ArrivalEntry(data);
    ```
 
-3. Call `validate()`. It validates the data against the schema of the entry type.
+3. Call `validate()`, which validates the data against the schema of the entry type.
 
    ```ts
    const errors = entry.validate();
    ```
 
-4. Read the errors. `validate()` returns an array of [Ajv](https://ajv.js.org/) error objects.
-   An empty array means that the entry is valid.
-   In each error, `message` tells what is wrong. `params` gives the details, for example the name of a missing property.
+4. Read the errors. `validate()` returns an array of [Ajv](https://ajv.js.org/) error objects, and an empty array means that the entry is valid.
+   In each error, `message` tells what is wrong and `params` gives the details, for example the name of a missing property.
 
    ```ts
    if (errors.length > 0) {
@@ -77,8 +74,7 @@ The example is an [Arrival](/reference/entry/arrival/) entry, which records a re
 
 </Steps>
 
-For the other entry types, use the class and interface of that type.
-For example, use `DepartureEntry` and `IEntryDeparture` for a [Departure](/reference/entry/departure/) entry.
+For the other entry types, use the class and interface of that type, for example `DepartureEntry` and `IEntryDeparture` for a [Departure](/reference/entry/departure/) entry.
 
 ## Related pages
 

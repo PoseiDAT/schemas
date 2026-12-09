@@ -1,6 +1,6 @@
 ---
 title: Remove an entry
-description: Take an entry out of the normal reads of a journal API. A journal deletes nothing. It archives the entry.
+description: Take an entry out of the normal reads of a journal API. The delete operation archives the entry and removes nothing.
 sidebar:
   order: 4
 ---
@@ -12,19 +12,15 @@ import listOutput from '../../../../samples/remove-an-entry/output/list.txt?raw'
 import listWithArchivedOutput from '../../../../samples/remove-an-entry/output/list-with-archived.txt?raw';
 import archiveAgainOutput from '../../../../samples/remove-an-entry/output/archive-again.txt?raw';
 
-A journal has no deletion. To remove an entry, you archive it ([rule E7](/journal-api/requirements/#e7-archiving)).
-The delete operation of a journal API marks all revisions of the entry as archived. It removes nothing, and the entry document does not change.
-By default, reads and listings leave out archived entries.
-A caller can ask that listings and revision histories include archived entries. A read of one archived entry answers with the status 410.
+In a journal API, deletion is archiving ([rule E7](/journal-api/requirements/#e7-archiving)): the delete operation marks all revisions of the entry as archived and removes nothing, and the entry document does not change.
+Archived entries are left out of reads and listings by default, but a caller can ask that listings and revision histories include them.
+A read of an archived entry must be distinguishable from a read of an entry that never existed, and in the recommended HTTP interface it answers with the status 410.
 
-The example archives the position of the guide [Log a GPS position](/how-to/log-a-gps-position/).
-It uses the receiver of the lesson [Build a small receiver](/tutorials/build-a-receiver/), in the folder `poseidat-journal`.
-That receiver has four routes of the [recommended HTTP interface](/journal-api/http-interface/) and no token.
-A journal API with that interface also requires the header `Authorization: Bearer <token>` on every route except `GET /system/version`. [Authentication](/journal-api/http-interface/#authentication) explains the token.
+The example archives the position of the guide [Log a GPS position](/how-to/log-a-gps-position/), with the receiver of the lesson [Build a small receiver](/tutorials/build-a-receiver/), in the folder `poseidat-journal`.
+That receiver has four routes of the [recommended HTTP interface](/journal-api/http-interface/) and no token, while a journal API with that interface also requires the header `Authorization: Bearer <token>` on every route except `GET /system/version`. [Authentication](/journal-api/http-interface/#authentication) explains the token.
 
-The receiver keeps the entries in memory. If it still runs from a lesson or from another guide, stop it with Ctrl+C.
-Start the receiver with `node server.ts` in the folder `poseidat-journal`. After the start, the receiver holds no entries.
-Submit `measurements/position.json` first, with the `curl` command of step 5 of the guide Log a GPS position.
+The receiver keeps the entries in memory, so if it still runs from a lesson or from another guide, stop it with Ctrl+C.
+Start the receiver with `node server.ts` in the folder `poseidat-journal`. After the start, the receiver holds no entries, so submit `measurements/position.json` first, with the `curl` command of step 5 of the guide Log a GPS position.
 
 <Steps>
 
@@ -44,11 +40,11 @@ Submit `measurements/position.json` first, with the `curl` command of step 5 of 
    curl -s http://localhost:3000/journals/entries/6a5b0d7f-2c69-4e1a-8f8d-7b3c0e6f2a06
    ```
 
-   The journal API still holds the entry. For an archived entry, the read answers with the status 410:
+   The journal API still holds the entry, but for an archived entry the read answers with the status 410:
 
    <Code code={archivedOutput} lang="json" />
 
-   For an entry that never existed, the read answers with the status 404. A caller can thus tell the two cases apart.
+   For an entry that never existed, the read answers with the status 404, so a caller can tell the two cases apart.
 
 3. List the entries of the journal:
 
@@ -90,12 +86,12 @@ The journal API rejects the request with the status 410:
 
 <Code code={archiveAgainOutput} lang="json" />
 
-The key `error.rule` is a choice of the lesson receiver. The recommended HTTP interface does not define it.
+The key `error.rule` is a choice of the lesson receiver, and the recommended HTTP interface does not define it.
 
 ## What archiving does
 
-- Archiving covers every revision of the entry. For an entry with two revisions, the list leaves out both revisions.
-- A device measurement cannot be corrected. To take a wrong measurement out of the normal reads, archive it.
+- Archiving covers every revision of the entry, so for an entry with two revisions, the list leaves out both revisions.
+- A device measurement cannot be corrected, so to take a wrong measurement out of the normal reads, you archive it.
 - The archive mark belongs to the storage and not to the entry document. [Revisions and archiving](/explanation/revisions-and-archiving/#archiving-entries) explains why.
 - The rules define no operation that undoes archiving.
 

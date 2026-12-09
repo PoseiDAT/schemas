@@ -11,30 +11,26 @@ import storedOutput from '../../../../samples/correct-an-entry-guide/output/stor
 import latestOutput from '../../../../samples/correct-an-entry-guide/output/latest.txt?raw';
 import departureRevision2Output from '../../../../samples/correct-an-entry-guide/output/departure-revision-2.txt?raw';
 
-A journal API has no operation that changes an entry in place.
-A correction is a new revision of the entry: the same `entry_id` with a newer `revision` ([rule E2](/journal-api/requirements/#e2-append-only-correction)).
-The journal API keeps every revision.
+A journal API has no in-place update operation.
+A correction is a resubmission of the same `entry_id` with a strictly newer `revision`, and all revisions are retained ([rule E2](/journal-api/requirements/#e2-append-only-correction)).
 The lesson [Correct an entry](/tutorials/correct-an-entry/) shows the idea step by step.
 
-The example corrects a catch weight of the trip of the lesson [Record a fishing trip](/tutorials/record-a-fishing-trip/).
-It uses the receiver of the lesson [Build a small receiver](/tutorials/build-a-receiver/) and the files in the folder `poseidat-journal`.
-That receiver has four routes of the [recommended HTTP interface](/journal-api/http-interface/) and no token.
-A journal API with that interface also requires the header `Authorization: Bearer <token>` on every route except `GET /system/version`. [Authentication](/journal-api/http-interface/#authentication) explains the token.
+The example corrects a catch weight of the trip of the lesson [Record a fishing trip](/tutorials/record-a-fishing-trip/), with the receiver of the lesson [Build a small receiver](/tutorials/build-a-receiver/) and the files in the folder `poseidat-journal`.
+That receiver has four routes of the [recommended HTTP interface](/journal-api/http-interface/) and no token, while a journal API with that interface also requires the header `Authorization: Bearer <token>` on every route except `GET /system/version`. [Authentication](/journal-api/http-interface/#authentication) explains the token.
 
-The receiver keeps the entries in memory. If it still runs from the lesson Build a small receiver, stop it with Ctrl+C.
-Start the receiver with `node server.ts` in the folder `poseidat-journal`. After the start, the receiver holds no entries.
-Send the four entries of the trip first, as in the steps 4 and 5 of the lesson Build a small receiver.
+The receiver keeps the entries in memory, so if it still runs from the lesson Build a small receiver, stop it with Ctrl+C.
+Start the receiver with `node server.ts` in the folder `poseidat-journal`. After the start, the receiver holds no entries, so send the four entries of the trip first, as in the steps 4 and 5 of the lesson Build a small receiver.
 
 <Steps>
 
-1. Take the complete document of the latest revision of the entry. The read of one entry gives it: `GET /journals/entries/{entryId}`.
-   A revision is a complete entry document, and not a list of changes.
+1. Take the complete document of the latest revision of the entry, which the read of one entry gives: `GET /journals/entries/{entryId}`.
+   A revision is a complete entry document, not a list of changes.
 
 2. Change the values that are wrong. Keep `journal_id`, `entry_id`, and `entry_type`.
 
 3. Set `revision` to the current time in UTC. The new revision must be later than the newest stored revision of the entry.
 
-   This correction changes the weight of `PLE` from `320` to `302`. The `revision` changes from `11:30` to `15:00`:
+   This correction changes the weight of `PLE` from `320` to `302`, and the `revision` from `11:30` to `15:00`:
 
    <Code code={revision2} lang="json" title="trip/fishing-activity-revision-2.json" />
 
@@ -65,7 +61,7 @@ Send the four entries of the trip first, as in the steps 4 and 5 of the lesson B
    ```
 
    The fishing activity is in the list two times: with the weight `320` and with the weight `302`.
-   The recommended HTTP interface also has a route for the revision history of one entry. The lesson receiver does not have that route.
+   The recommended HTTP interface also has a route for the revision history of one entry, but the lesson receiver does not have that route.
 
 </Steps>
 
@@ -79,16 +75,15 @@ Send the four entries of the trip first, as in the steps 4 and 5 of the lesson B
 | 423 | [E5](/journal-api/requirements/#e5-immutability) | A stored revision of the entry is immutable. |
 | 409 | [E6](/journal-api/requirements/#e6-singleton-entry-types) | The entry is a `vessel-registration` or an `equipment-inventory`, and its `entry_id` differs from the stored entry of that type. |
 
-If you keep the `entry_id` and the `entry_type`, a correction never gets the status 409.
-A submission with another `entry_id` is a new entry and not a correction.
+If you keep the `entry_id` and the `entry_type`, a correction does not get the status 409, because a submission with another `entry_id` is a new entry and not a correction.
 
 If you change the values but not the `revision`, the journal API does not store the correction (rule E3).
-A buffered client, such as the on-board uploader, treats the status 400 as "already delivered". It does not send the entry again.
+A buffered client, such as the on-board uploader, treats the status 400 as "already delivered" and does not send the entry again.
 
 ## What you cannot correct
 
-- An entry with `immutable` set to `true`. After such a revision, the journal API rejects each further revision of the entry ([rule E5](/journal-api/requirements/#e5-immutability)).
-- A device measurement. A measurement is always immutable. To take a wrong measurement out of the normal reads, follow [Remove an entry](/how-to/remove-an-entry/).
+- An entry with `immutable` set to `true`. After such a revision, the journal API must reject each further submission for the entry ([rule E5](/journal-api/requirements/#e5-immutability)).
+- A device measurement, because a device measurement is always immutable. To take a wrong measurement out of the normal reads, follow [Remove an entry](/how-to/remove-an-entry/).
 
 The departure of the trip has `immutable` set to `true`. Send the later revision of the departure from the lesson Correct an entry:
 
@@ -100,7 +95,7 @@ The journal API rejects it with the status 423:
 
 <Code code={departureRevision2Output} lang="json" />
 
-The key `error.rule` is a choice of the lesson receiver. The recommended HTTP interface does not define it.
+The key `error.rule` is a choice of the lesson receiver, and the recommended HTTP interface does not define it.
 
 ## Related pages
 

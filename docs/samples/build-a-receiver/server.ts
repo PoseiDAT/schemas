@@ -116,7 +116,7 @@ async function receiveEntry(request: IncomingMessage, response: ServerResponse):
   const result = store.add(entry);
   if (result.stored) return send(response, 200, { code: 200, message: 'The entry is stored.', warning: [] });
   if (result.rule === null) {
-    // A refusal with a reason and no rule. The status 422 tells a client that the entry is not delivered.
+    // A refusal with a reason and no rule. This receiver chose the status 422 for it, so that a client knows that the entry is not stored.
     const message = result.reason === 'other-journal' ? 'The entry_id is stored in another journal.' : 'This receiver cannot read the revision time.';
     return refuse(response, 422, message, entry, { reason: result.reason });
   }

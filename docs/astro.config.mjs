@@ -13,7 +13,7 @@ export default defineConfig({
       title: 'PoseiDAT',
       disable404Route: true,
       description:
-        'An open data format to exchange scientific, technical and economic activity data of fishing vessels.',
+        'An open data-interchange format for the scientific, technical, and economic activity data of fishing vessels.',
       logo: { src: './src/assets/logo.svg', replacesTitle: true },
       favicon: '/favicon.svg',
       social: [

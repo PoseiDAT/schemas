@@ -15,8 +15,7 @@ import departureOnlyOutput from '../../../../samples/record-a-fishing-trip/outpu
 import validOutput from '../../../../samples/record-a-fishing-trip/output/valid.txt?raw';
 import unknownTypeOutput from '../../../../samples/record-a-fishing-trip/output/unknown-type.txt?raw';
 
-In this lesson, you write the four entries of one fishing trip of the vessel `SeaDragon`.
-You also write a file that validates the complete trip and prints one line for each entry.
+In this lesson, you write the four entries of one fishing trip of the vessel `SeaDragon`, and a file that validates the complete trip and prints one line for each entry.
 The lesson takes about 20 minutes.
 
 ## What you need
@@ -40,12 +39,12 @@ The lesson takes about 20 minutes.
 
    Each entry has five required base properties: `journal_id`, `entry_id`, `entry_type`, `revision`, and `immutable`.
    The [base entry](/reference/core/base-entry/) page describes them.
-   `journal_id` is the identifier of the journal from lesson 1. It ties the entry to that journal.
+   `journal_id` is the identifier of the journal from lesson 1, which ties the entry to that journal.
 
-   The `trip` object names the trip. Each entry of this trip has the `trip_nr` `2021-011` and its own `record_nr`.
+   The `trip` object names the trip: each entry of this trip has the `trip_nr` `2021-011` and its own `record_nr`.
 
-   The departure has `immutable` set to `true`. As in lesson 2, this means that a journal accepts no later revision of the entry.
-   Lesson 4 uses this property. The page [Revisions and archiving](/explanation/revisions-and-archiving/) explains it.
+   The departure has `immutable` set to `true`, which means, as in lesson 2, that a journal accepts no later revision of the entry.
+   Lesson 4 uses this property, and the page [Revisions and archiving](/explanation/revisions-and-archiving/) explains it.
 
    The [Departure](/reference/entry/departure/) schema also has `anticipated_activity`. The code `FIS` means fishing.
 
@@ -53,10 +52,9 @@ The lesson takes about 20 minutes.
 
    <Code code={validateTrip} lang="ts" title="validate-trip.ts" />
 
-   The file reads each `.json` file in the folder `trip`. It selects an entry class from `entry_type`.
-   Each entry type has its own class and its own schema.
+   The file reads each `.json` file in the folder `trip` and selects an entry class from `entry_type`, because each entry type has its own class and its own schema.
 
-   The file reads `entry_type` before it creates the class. The constructor of a class writes its own type into `data.entry_type`.
+   The file reads `entry_type` before it creates the class, because the constructor of a class writes its own type into `data.entry_type`.
 
    The folder `trip` holds only the departure now. Run the file:
 
@@ -73,10 +71,9 @@ The lesson takes about 20 minutes.
    <Code code={fishingActivity} lang="json" title="trip/fishing-activity.json" />
 
    A [Fishing activity](/reference/entry/fishing-activity/) entry holds one tow.
-   The tow has a start time and an end time. It has a zone in the southern North Sea, the gear `TBB` (beam trawl), and two catches.
-   Each catch has a species code and a weight in kilograms.
+   This tow has a start time and an end time, a zone in the southern North Sea, the gear `TBB` (beam trawl), and two catches, each with a species code and a weight in kilograms.
 
-   This entry has `immutable` set to `false`. In lesson 4, you correct it with a new revision. The journal keeps both revisions.
+   This entry has `immutable` set to `false`, because in lesson 4 you correct it with a new revision. The journal then keeps both revisions.
 
 4. In the folder `trip`, create the file `end-of-fishing.json`:
 
@@ -124,8 +121,7 @@ The lesson takes about 20 minutes.
 ## What you learned
 
 - Each entry belongs to a journal through `journal_id`.
-- Each entry type has its own class and its own schema.
-- The value of `entry_type` selects the class.
+- Each entry type has its own class and its own schema, and the file of this lesson selects the class from the value of `entry_type`.
 - A journal accepts no later revision of an entry with `immutable` set to `true`.
 
 ## Next lesson

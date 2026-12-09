@@ -15,10 +15,8 @@ import againOutput from '../../../../samples/log-a-gps-position/output/again.txt
 This guide shows how to log one GPS position as a [device measurement](/reference/entry/device-measurement/) entry and submit it to a journal API.
 The lesson [Record a measurement](/tutorials/record-a-measurement/) explains measurements step by step.
 
-The guide works in the folder `poseidat-journal` of the lessons.
-For the submission, it uses the receiver of the lesson [Build a small receiver](/tutorials/build-a-receiver/).
-That receiver has four routes of the [recommended HTTP interface](/journal-api/http-interface/) and no token.
-A journal API with that interface also requires the header `Authorization: Bearer <token>` on every route except `GET /system/version`. [Authentication](/journal-api/http-interface/#authentication) explains the token.
+The guide works in the folder `poseidat-journal` of the lessons, and for the submission it uses the receiver of the lesson [Build a small receiver](/tutorials/build-a-receiver/).
+That receiver has four routes of the [recommended HTTP interface](/journal-api/http-interface/) and no token, while a journal API with that interface also requires the header `Authorization: Bearer <token>` on every route except `GET /system/version`. [Authentication](/journal-api/http-interface/#authentication) explains the token.
 
 ## What you need
 
@@ -34,11 +32,9 @@ A journal API with that interface also requires the header `Authorization: Beare
 
    <Code code={position} lang="json" title="measurements/position.json" />
 
-   A position measurement has the `entry_type` `device-measurement`.
-   Its `value` has the `type` `POSITION` and exactly one payload: `position`.
-   The `journal_id` must name a journal that the operator of the journal API created.
-   A client cannot create a journal through the API ([rule J1](/journal-api/requirements/#j1-administrative-provisioning)).
-   Here, it is the journal of the lessons. The lesson receiver reads that journal from its folder `journals`.
+   A position measurement has the `entry_type` `device-measurement`, and its `value` has the `type` `POSITION` and exactly one payload: `position`.
+   The `journal_id` must name a journal that the operator of the journal API created, because a client cannot create a journal through the API ([rule J1](/journal-api/requirements/#j1-administrative-provisioning)).
+   Here, it is the journal of the lessons, which the lesson receiver reads from its folder `journals`.
 
 2. Fill in the `position` payload. Only `latitude` and `longitude` are required:
 
@@ -53,21 +49,19 @@ A journal API with that interface also requires the header `Authorization: Beare
    | `number_of_satellites` | no | The number of satellites that the receiver used for the position |
 
    The three codes of `fix_quality` are the NMEA fix qualities 0, 1, and 2.
-   The [Position](/reference/core/measurement/position/) reference page lists five more optional fields, for example `hdop` and `antenna_altitude`.
-   The payload accepts no field that is not on that page.
+   The [Position](/reference/core/measurement/position/) reference page lists five more optional fields, for example `hdop` and `antenna_altitude`, and the payload accepts no field that is not on that page.
 
-3. Keep three rules for each measurement:
+3. Check three points for each measurement:
 
    - `device_id` names the device that made the measurement.
-     By convention, it is the `device_id` of a device in the [equipment inventory](/reference/entry/equipment-inventory/) of the journal.
-     This convention is for the producer of the data. The rules do not ask a journal API to check it.
+     It should hold the `device_id` of a device in the [equipment inventory](/reference/entry/equipment-inventory/) of the journal, so that the measurement stays traceable to its hardware.
+     Schema validation does not check this, and the rules do not ask a journal API to check it, but producers and consumers of the data should treat a `device_id` that names no device as a data-quality defect.
      In the example, the device is the GNSS receiver of the inventory of the lesson.
-   - `immutable` is `true`. A measurement is always immutable.
+   - `immutable` is `true`, because a device measurement is always immutable.
      A journal API must reject a measurement with `immutable` set to `false` ([rule E5](/journal-api/requirements/#e5-immutability)).
-   - Each new measurement gets a new `entry_id`, a UUID version 4. `entry_datetime` and `revision` are times in UTC.
+   - Each new measurement gets a new `entry_id`, a UUID version 4, and `entry_datetime` and `revision` are times in UTC.
 
-   In your code, make a new identifier and a time for each measurement.
-   For example, use `randomUUID` from `node:crypto`. `toISOString()` gives a time in UTC:
+   In your code, make a new identifier and a time for each measurement, for example with `randomUUID` from `node:crypto` and `toISOString()`, which gives a time in UTC:
 
    ```ts
    import { randomUUID } from 'node:crypto';
@@ -90,8 +84,7 @@ A journal API with that interface also requires the header `Authorization: Beare
 
    <Code code={validOutput} lang="text" />
 
-   An empty array means that the entry is valid for its schema.
-   [Validate an entry](/how-to/validate-an-entry/) explains the errors.
+   An empty array means that the entry is valid for its schema, and [Validate an entry](/how-to/validate-an-entry/) explains the errors.
 
 5. Open a second terminal, go to the folder `poseidat-journal`, and start the receiver:
 
@@ -99,8 +92,7 @@ A journal API with that interface also requires the header `Authorization: Beare
    node server.ts
    ```
 
-   The receiver keeps the entries in memory. If it still runs from the lesson, stop it with Ctrl+C and start it again.
-   The lesson already sent this position.
+   The receiver keeps the entries in memory, and the lesson already sent this position, so if the receiver still runs from the lesson, stop it with Ctrl+C and start it again.
 
    Keep the receiver running. In the first terminal, submit the entry to the route `POST /journals/entries`:
 
@@ -116,20 +108,18 @@ A journal API with that interface also requires the header `Authorization: Beare
 
 ## Submit the same measurement again
 
-Sometimes a journal API stores an entry, but the answer gets lost. The client then submits the entry again:
+Sometimes a journal API stores an entry, but the answer gets lost, and the client submits the entry again:
 
 ```bash
 curl -s -X POST -H "Content-Type: application/json" --data @measurements/position.json http://localhost:3000/journals/entries
 ```
 
-The journal API already holds this `entry_id` with this `revision`.
-It rejects the entry with the status 400 ([rule E3](/journal-api/requirements/#e3-duplicate-revision)):
+The journal API already holds this `entry_id` with this `revision`, so it rejects the entry with the status 400 ([rule E3](/journal-api/requirements/#e3-duplicate-revision)):
 
 <Code code={againOutput} lang="json" />
 
-The key `error.rule` is a choice of the lesson receiver. The recommended HTTP interface does not define it.
-A buffered client, such as the on-board uploader, treats the status 400 as "already delivered".
-The measurement thus counts as delivered. [Retry behavior for buffered clients](/journal-api/http-interface/#retry-behavior-for-buffered-clients) explains this.
+The key `error.rule` is a choice of the lesson receiver, and the recommended HTTP interface does not define it.
+A buffered client, such as the on-board uploader, treats the status 400 as "already delivered", so the measurement counts as delivered. [Retry behavior for buffered clients](/journal-api/http-interface/#retry-behavior-for-buffered-clients) explains this.
 
 ## Related pages
 

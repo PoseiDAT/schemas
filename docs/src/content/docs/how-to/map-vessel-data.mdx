@@ -10,15 +10,14 @@ import toJournal from '../../../../samples/map-vessel-data/to-journal.ts?raw';
 import vesselRecord from '../../../../samples/map-vessel-data/vessel-record.json?raw';
 import journalOutput from '../../../../samples/map-vessel-data/output/journal.txt?raw';
 
-Your system has a vessel record with its own field names. This guide shows how to make a valid [journal](/reference/core/journal/) from it.
+Your system has a vessel record with its own field names, and this guide shows how to make a valid [journal](/reference/core/journal/) from it.
 It assumes that you know how to [create a journal](/how-to/create-a-journal/).
 
 The example record is an invented record of an invented system:
 
 <Code code={vesselRecord} lang="json" title="vessel-record.json" />
 
-It differs from the [Vessel](/reference/core/vessel/) schema in five ways. The names differ, `grossTonnage` is a text, and `registeredOn` has a time.
-`callSign` is `null`, and `costCentre` has no property in the schema.
+It differs from the [Vessel](/reference/core/vessel/) schema in five ways: the names differ, `grossTonnage` is a text, `registeredOn` has a time, `callSign` is `null`, and `costCentre` has no property in the schema.
 
 <Steps>
 
@@ -35,11 +34,10 @@ It differs from the [Vessel](/reference/core/vessel/) schema in five ways. The n
    | `registeredOn` | `registration_date` | date |
    | `costCentre` | none | not used |
 
-   The schema requires `name`, `hull_number`, and `flag_state`. Your record must have a value for each of them.
+   The schema requires `name`, `hull_number`, and `flag_state`, so your record must have a value for each of them.
 
 2. Remove each property that has no value.
-   The schema does not accept `null` for any property. It does not accept a property that it does not define.
-   For this reason, the mapping skips `callSign` and does not copy `costCentre`.
+   The schema does not accept `null` for any property, nor a property that it does not define, so the mapping skips `callSign` and does not copy `costCentre`.
    The sample also skips an empty text and a text of spaces.
 
 3. Convert the types.
@@ -56,7 +54,7 @@ It differs from the [Vessel](/reference/core/vessel/) schema in five ways. The n
    const journalId = randomUUID();
    ```
 
-   Do not make a new identifier each time that you give the journal document to the operator of the journal API. A new identifier makes a new journal.
+   Do not make a new identifier each time that you give the journal document to the operator of the journal API, because a new identifier makes a new journal.
    The sample uses the fixed identifier of the other guides, so that its output stays the same.
 
 5. Validate the journal before you give the journal document to the operator of the journal API.
@@ -78,8 +76,8 @@ It differs from the [Vessel](/reference/core/vessel/) schema in five ways. The n
 If `validate()` returns errors, fix the mapping or the data and run it again.
 If the list of errors is empty, give the journal document to the operator of the journal API.
 
-A client cannot create a journal through a journal API ([rule J1](/journal-api/requirements/#j1-administrative-provisioning)). The operator creates it with an administrative process.
-A journal API takes the vessel details of a journal from the latest revision of its `vessel-registration` entry ([rule J3](/journal-api/requirements/#j3-derived-vessel-identity)).
+A client cannot create a journal through a journal API ([rule J1](/journal-api/requirements/#j1-administrative-provisioning)), so the operator creates it with an administrative process.
+After that, the journal API takes the vessel details of the journal from the latest revision of its `vessel-registration` entry ([rule J3](/journal-api/requirements/#j3-derived-vessel-identity)).
 
 ## Related pages
 

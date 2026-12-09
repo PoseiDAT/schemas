@@ -16,7 +16,7 @@ import unknownDeviceOutput from '../../../../samples/record-a-measurement/output
 import mutableOutput from '../../../../samples/record-a-measurement/output/mutable.txt?raw';
 
 In this lesson, you record two measurements on the vessel `SeaDragon`: a position and an engine temperature.
-First you write the equipment inventory. It lists the devices that make the measurements.
+First you write the equipment inventory, which lists the devices that make the measurements.
 You also write a file that validates the entries and checks the basics of a measurement.
 The lesson takes about 15 minutes.
 
@@ -35,10 +35,10 @@ The lesson takes about 15 minutes.
    mkdir measurements
    ```
 
-   A measurement comes from a device on board. Before you record a measurement, you list the devices in an equipment inventory.
+   A measurement comes from a device on board, so this lesson first lists the devices in an equipment inventory.
 
    Equipment is a system that is installed on the vessel, for example the GNSS (satellite navigation) or the main engine.
-   Each piece of equipment is made of devices. A device is one part of the equipment, for example a receiver, a display, or a sensor.
+   Each piece of equipment is made of devices, and a device is one part of the equipment, for example a receiver, a display, or a sensor.
    The pages [Equipment](/reference/core/equipment/equipment/) and [Device](/reference/core/equipment/device/) list their properties.
 
    In the folder `measurements`, create the file `equipment-inventory.json`:
@@ -47,11 +47,10 @@ The lesson takes about 15 minutes.
 
    This file is an entry of the journal. Each entry has five required base properties: `journal_id`, `entry_id`, `entry_type`, `revision`, and `immutable`.
    The [base entry](/reference/core/base-entry/) page describes them.
-   `journal_id` is the identifier of the journal from lesson 1. It ties the entry to that journal.
-   `entry_datetime` is the time when the entry was logged.
+   `journal_id` is the identifier of the journal from lesson 1, which ties the entry to that journal, and `entry_datetime` is the time when the entry was logged.
 
    An entry can have more than one version. Each version is a revision, and `revision` is its time.
-   All revisions of an entry have the same `entry_id`. A read of the entry gives the newest revision. The journal keeps every revision.
+   All revisions of an entry share the same `entry_id`. A read of the entry gives the newest revision, while the journal keeps every revision.
    With `immutable` set to `true`, a journal accepts no later revision of the entry.
 
    `entry_datetime` and `revision` are times in UTC. The letter `Z` at the end of a time means UTC.
@@ -59,20 +58,18 @@ The lesson takes about 15 minutes.
    The [Equipment inventory](/reference/entry/equipment-inventory/) entry lists two pieces of equipment.
    The GNSS has a receiver and a chart display. The main engine has a coolant temperature sensor and a fuel econometer.
    Each piece of equipment has an `equipment_id`, and each device has a `device_id`.
-   The [Equipment](/reference/core/equipment/equipment/) schema requires at least two devices in `devices` for each piece of equipment. With one device, the validation gives an error.
+   The [Equipment](/reference/core/equipment/equipment/) schema requires at least two devices in `devices` for each piece of equipment, so with one device the validation gives an error.
 
-   A journal holds at most one equipment inventory entry ([rule E6](/journal-api/requirements/#e6-singleton-entry-types)).
-   When the equipment changes, a new revision of this entry gives the update. For that reason, the inventory has `immutable` set to `false`.
+   A journal holds at most one equipment inventory entry ([rule E6](/journal-api/requirements/#e6-singleton-entry-types)), but the entry is still revisable: an equipment change is a new revision of the existing entry. For that reason, the inventory has `immutable` set to `false`.
 
 2. In the folder `measurements`, create the file `position.json`:
 
    <Code code={position} lang="json" title="measurements/position.json" />
 
-   A [device measurement](/reference/entry/device-measurement/) records one physical observation of one device.
-   This entry records the position of the vessel at 09:15 UTC.
+   A [device measurement](/reference/entry/device-measurement/) records one physical observation of one device. This entry records the position of the vessel at 09:15 UTC.
 
    The `device_id` is the `device_id` of the GNSS receiver in the inventory.
-   By convention, `device_id` names a device of the equipment inventory. Each measurement then stays traceable to its hardware.
+   The schema accepts any text in `device_id`, but it should hold the `device_id` of a device in the equipment inventory, so that every measurement stays traceable to the hardware that produced it.
 
    In the folder `poseidat-journal`, create the file `validate-measurements.ts`:
 
@@ -80,15 +77,12 @@ The lesson takes about 15 minutes.
 
    The file reads each `.json` file in the folder `measurements`, in the order of the file names.
    If a file is not valid JSON, the file prints a line for it and goes on with the next file.
-   It selects an entry class from `entry_type`.
-   The class `EquipmentInventoryEntry` validates the inventory. The class `DeviceMeasurementEntry` validates a measurement.
-   The file reads `entry_type` before it creates the class. The constructor of a class writes its own type into `data.entry_type`.
+   It selects an entry class from `entry_type`: the class `EquipmentInventoryEntry` validates the inventory, and the class `DeviceMeasurementEntry` validates a measurement.
+   The file reads `entry_type` before it creates the class, because the constructor of a class writes its own type into `data.entry_type`.
 
-   The file keeps the devices of a valid inventory. It expects one inventory file in the folder.
-   If the folder holds more than one valid inventory, the file keeps the devices of the last one.
+   The file keeps the devices of a valid inventory. It expects one inventory file in the folder, and if the folder holds more than one valid inventory, it keeps the devices of the last one.
 
-   After the line for each file, the file checks each valid device measurement.
-   It checks that `immutable` is `true`. It also checks that `device_id` names a device of the inventory.
+   After the line for each file, the file checks each valid device measurement: `immutable` is `true`, and `device_id` names a device of the inventory.
    If the folder holds no valid inventory, the file prints one line that says so.
 
    Run the file:
@@ -105,15 +99,15 @@ The lesson takes about 15 minutes.
 
    <Code code={temperature} lang="json" title="measurements/temperature.json" />
 
-   This entry records the coolant temperature of the main engine. Its `device_id` names the coolant temperature sensor of the inventory.
+   This entry records the coolant temperature of the main engine, and its `device_id` names the coolant temperature sensor of the inventory.
 
-   The `value` of each measurement is a [measurement value](/reference/core/measurement/measurement-value/). It has two parts:
+   The `value` of each measurement is a [measurement value](/reference/core/measurement/measurement-value/), which has two parts:
 
    - `type` is a code from the [measurement types](/reference/enum/measurement-type/), for example `POSITION` or `TEMPERATURE`.
-   - Exactly one payload holds the data of the measurement. The payload must match the type.
+   - Exactly one matching payload holds the data of the measurement.
 
-   The position has the type `POSITION` and the payload `position`. The payload holds the latitude, the longitude, and the data of the GNSS fix.
-   The temperature has the type `TEMPERATURE` and the payload `numeric`. A `numeric` payload holds one number in `value`.
+   The position has the type `POSITION` and the payload `position`, which holds the latitude, the longitude, and the data of the GNSS fix.
+   The temperature has the type `TEMPERATURE` and the payload `numeric`, which holds one number in `value`.
 
    A measurement value has one of these payloads:
 
@@ -146,12 +140,12 @@ The lesson takes about 15 minutes.
    node validate-measurements.ts
    ```
 
-   The entry is still valid for its schema. The GNSS is equipment and not a device, so the file prints one more line at the end, for the position:
+   The entry is still valid for its schema. But the GNSS is equipment and not a device, so the file prints one more line at the end, for the position:
 
    <Code code={unknownDeviceOutput} lang="text" />
 
-   The file makes this check so that your data follows the convention.
-   A `device_id` that names no device breaks the link between the measurement and its hardware.
+   Schema validation does not check this relation, which is why the file checks it.
+   A `device_id` that names no device breaks the link between the measurement and its hardware, and producers and consumers of the data should treat it as a data-quality defect.
 
    Change the value of `device_id` back to the receiver: `a2f5d8a3-7c4a-4e96-8d1f-3a8b6c9e2d12`. Then run the file again:
 
@@ -169,11 +163,11 @@ The lesson takes about 15 minutes.
    node validate-measurements.ts
    ```
 
-   The entry is valid for its schema. The file prints one more line at the end, for the temperature:
+   The entry is valid for its schema, but the file prints one more line at the end, for the temperature:
 
    <Code code={mutableOutput} lang="text" />
 
-   A measurement records a physical observation. A physical observation cannot be corrected afterwards, so a measurement is always immutable.
+   A device measurement is always immutable, because it records a physical observation, which cannot be corrected after the fact.
    A journal API must reject a device measurement with `immutable` set to `false` ([rule E5](/journal-api/requirements/#e5-immutability)).
 
    Change the value of `immutable` back to `true`. Then run the file again:
@@ -193,8 +187,8 @@ The lesson takes about 15 minutes.
 - The equipment inventory lists the equipment of the vessel and the devices of each piece of equipment. A journal holds at most one equipment inventory entry.
 - The `value` of a measurement has a `type` and exactly one payload that matches the type.
 - A read of an entry gives the newest revision, and the journal keeps every revision. With `immutable` set to `true`, a journal accepts no later revision of the entry.
-- A measurement is always immutable. A journal API must reject a device measurement with `immutable` set to `false`.
-- By convention, `device_id` names a device of the equipment inventory. Each measurement then stays traceable to its hardware.
+- A device measurement is always immutable, and a journal API must reject one with `immutable` set to `false`.
+- The `device_id` of a measurement should name a device of the equipment inventory, so that the measurement stays traceable to its hardware. Schema validation does not check this, so the file of this lesson does.
 
 ## Next lesson
 

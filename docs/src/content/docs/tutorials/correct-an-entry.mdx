@@ -12,8 +12,7 @@ import departureRevision2 from '../../../../samples/correct-an-entry/departure-r
 import afterCorrectionOutput from '../../../../samples/correct-an-entry/output/after-correction.txt?raw';
 import afterRefusedOutput from '../../../../samples/correct-an-entry/output/after-refused-revision.txt?raw';
 
-In this lesson, you correct a catch weight of the fishing trip with a second revision of the fishing activity entry.
-You also write a file that prints the current state of the journal.
+In this lesson, you correct a catch weight of the fishing trip with a second revision of the fishing activity entry, and you write a file that prints the current state of the journal.
 The lesson takes about 15 minutes.
 
 ## What you need
@@ -25,27 +24,24 @@ The lesson takes about 15 minutes.
 
 <Steps>
 
-1. A journal never changes a stored entry. A correction is a new revision of the entry.
+1. Entries are never edited in place: a correction is a new revision of the same entry.
    In the folder `trip`, create the file `fishing-activity-revision-2.json`:
 
    <Code code={revision2} lang="json" title="trip/fishing-activity-revision-2.json" />
 
-   The file has the same `entry_id` as `trip/fishing-activity.json`. This ties it to the same entry.
-   The `revision` is later, and the weight of `PLE` is `302` and no longer `320`.
+   The file has the same `entry_id` as `trip/fishing-activity.json`, which ties it to the same entry.
+   The `revision` is later, and the weight of `PLE` is now `302` instead of `320`.
    You change no file of lesson 3.
 
 2. In the folder `poseidat-journal`, create the file `journal-view.ts`:
 
    <Code code={journalView} lang="ts" title="journal-view.ts" />
 
-   The file reads each `.json` file in the folder `trip`. It groups the files by `entry_id`.
-   Each group holds the revisions of one entry.
+   The file reads each `.json` file in the folder `trip` and groups the files by `entry_id`, so each group holds the revisions of one entry.
 
-   The file compares revisions as times and not as text.
-   Two texts with different time offsets, such as `Z` and `+02:00`, do not sort correctly as text.
+   The file compares revisions as times and not as text, because two texts with different time offsets, such as `Z` and `+02:00`, do not sort correctly as text.
 
-   The latest revision of an entry is the current revision.
-   This file counts no revision after an immutable revision.
+   The latest revision of an entry is the current revision, and this file counts no revision after an immutable revision.
 
 3. Run the file:
 
@@ -54,7 +50,7 @@ The lesson takes about 15 minutes.
    ```
 
    The file prints one line for each entry, in the order of the first revision of the entry.
-   The journal has four entries. The fishing activity has two revisions and the corrected weight:
+   The journal has four entries, and the fishing activity has two revisions and the corrected weight:
 
    <Code code={afterCorrectionOutput} lang="text" />
 
@@ -63,8 +59,8 @@ The lesson takes about 15 minutes.
 
    <Code code={departureRevision2} lang="json" title="trip/departure-revision-2.json" />
 
-   The file has the same `entry_id` as `trip/departure.json`. It has a later `revision` and a different port, `NLHAR`.
-   The file is valid for the [Departure](/reference/entry/departure/) schema.
+   The file has the same `entry_id` as `trip/departure.json`, a later `revision`, and a different port, `NLHAR`.
+   It is valid for the [Departure](/reference/entry/departure/) schema.
 
 5. Run the file again:
 
@@ -72,22 +68,22 @@ The lesson takes about 15 minutes.
    node journal-view.ts
    ```
 
-   The departure still shows one revision. This file ignores the new revision and prints a line about it:
+   The departure still shows one revision, because this file ignores the new revision and prints a line about it:
 
    <Code code={afterRefusedOutput} lang="text" />
 
    This line shows what this file does with a revision of an immutable entry.
-   A journal API must reject such a revision ([rule E5](/journal-api/requirements/#e5-immutability)). The receiver of the next lesson does so.
+   A journal API must reject such a revision ([rule E5](/journal-api/requirements/#e5-immutability)), and the receiver of the next lesson does so.
    The page [Revisions and archiving](/explanation/revisions-and-archiving/) explains `revision` and `immutable`.
 
 </Steps>
 
 ## What you learned
 
-- Nothing in a journal changes. A correction is a new file with the same `entry_id`.
-- A read of the entry gives the newest revision. The journal keeps every revision.
-- Revisions compare as times and not as text.
-- A journal accepts no later revision of an immutable entry. This file ignores such a revision.
+- An entry is not edited in place. A correction is a new revision with the same `entry_id`, here in a new file.
+- The latest revision of an entry is its current state, and the earlier revisions stay.
+- This file compares revisions as times and not as text.
+- A journal accepts no later revision of an immutable entry, and this file ignores such a revision.
 
 ## Next lesson
 

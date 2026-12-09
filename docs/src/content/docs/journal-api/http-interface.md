@@ -1,29 +1,26 @@
 ---
 title: Recommended HTTP interface
-description: The routes, status codes, and retry behavior that we recommend for a journal API over HTTP.
+description: The recommended routes, status codes, and retry behavior for a journal API over HTTP.
 ---
 
 This interface is a recommendation, not a requirement.
-The rules on the [Requirements](/journal-api/requirements/) page do not ask for specific routes, verbs, or status codes.
-This page gives the recommended way to offer a journal API over HTTP.
+The rules on the [Requirements](/journal-api/requirements/) page are transport-neutral: conformance does not require any particular routes, verbs, or status codes.
+This page describes the recommended way to offer a journal API over HTTP.
 
-If your journal API follows this interface, existing client software works with it without a change.
-For example, the on-board uploader then needs only a base URL and a token to use your server.
-The on-board uploader is the client software on vessels.
-It buffers entries and submits them to the route `POST /journals/entries` with bearer authorization.
+A journal API that follows this interface works unchanged with client tooling built for it, in particular the on-board uploader: the buffered journal uploader installed on vessels, which submits entries to the route `POST /journals/entries` with bearer authorization.
+Mirror the contract on this page, and that tooling needs only a base URL and a token to point at your server.
 
 This page is a summary of the interface, not a full API specification.
-It describes the response documents by their shape.
-Anything that is not on this page is not part of the interface, for example header details, the wording of error messages, and documentation endpoints.
+Response documents are described by their shape, and anything not listed here (header details, the wording of error messages, documentation endpoints) is not part of the interface.
 
 ## Conventions
 
-- All request bodies and response bodies are JSON (`Content-Type: application/json`).
-- Query parameters are in camelCase. Times in queries and in bodies are in UTC, in the ISO 8601 (RFC 3339) format.
-- List routes paginate with `limit` (default 10) and `skip` (default 0). They respond with the envelope `{ "items": [...], "limit": n, "skip": n, "total": n }`.
-- Sorting uses `sortBy` together with `sortDirection`. The values of `sortDirection` are `ascending` and `descending`, and the default is `descending`.
-- Errors use the envelope `{ "code": <number>, "message": <string>, "error"?: <detail> }`. The `code` repeats the HTTP status.
-- The `message` of a 401 response is always `"Unauthorized"`. The `error` field carries structured detail, such as validation issues, and it can be absent.
+- All request and response bodies are JSON (`Content-Type: application/json`).
+- Query parameters are camelCase, and timestamps in queries and bodies are UTC, in the ISO 8601 (RFC 3339) format.
+- List routes paginate with `limit` (default 10) and `skip` (default 0) and respond with the envelope `{ "items": [...], "limit": n, "skip": n, "total": n }`.
+- Sorting uses `sortBy` plus `sortDirection` (`ascending` or `descending`, default `descending`).
+- Errors use the envelope `{ "code": <number>, "message": <string>, "error"?: <detail> }`, where `code` repeats the HTTP status.
+- The `message` for 401 responses is always `"Unauthorized"`. The `error` field carries structured detail such as validation issues, and it may be absent.
 - The exact wording of a message is not part of the interface.
 
 ## Authentication
@@ -34,13 +31,11 @@ Every route except `GET /system/version` requires a bearer token:
 Authorization: Bearer <token>
 ```
 
-The operator of the server issues one long-lived token for each client, outside the API.
-An example of such a token is a JSON Web Token (JWT).
-The interface has no route to log in, no route to get a token, and no route to refresh a token.
+The recommended approach is that the server operator issues one long-lived token per client, outside the API, for example a JSON Web Token (JWT).
+There is no route to log in, to get a token, or to refresh a token.
 
-The on-board uploader treats its token as an opaque string from its configuration, and it never inspects the token.
-A server can thus accept any bearer credential that it can validate.
-The issue and the distribution of tokens are an operational task of the server operator.
+The on-board uploader treats its token as an opaque configured string and never inspects it, so a server may accept any bearer credential that it can validate.
+Issuing and distributing tokens is an operational concern of the server operator.
 
 ## Routes
 
@@ -57,47 +52,39 @@ The issue and the distribution of tokens are an operational task of the server o
 
 ## The uploader contract
 
-Vessel systems buffer entries locally, because the connection at sea is intermittent.
-When a link is available, they upload the entries one at a time.
-To accept these uploads, follow the contract of the route `POST /journals/entries`.
+Vessel systems buffer entries locally (the connection at sea is intermittent) and upload them one at a time when a link is available.
+To accept these uploads, a server follows this contract for the route `POST /journals/entries`:
 
-- Request: `POST /journals/entries` with a JSON body that holds exactly one PoseiDAT entry document. The document is the [entry envelope](/reference/core/base-entry/) plus the fields of its entry type. The request has the authorization of [Authentication](#authentication).
-- Success: status 200 with `{ "code": 200, "message": <string>, "warning": <string[]> }`. The `warning` array carries notices that are not fatal, and it can be empty.
-  The array exists for notices of older services about lenient behavior.
-  The rules do not permit lenient behavior (see [What is deliberately not specified](/journal-api/requirements/#what-is-deliberately-not-specified)). A server that follows them can return an empty array each time.
-- Failure: the error envelope of [Conventions](#conventions), with the status codes of this table.
+- Request: `POST /journals/entries` with a JSON body containing exactly one PoseiDAT entry document, which is the [entry envelope](/reference/core/base-entry/) plus the fields of its entry type. The request is authorized as in [Authentication](#authentication).
+- Success: status 200 with `{ "code": 200, "message": <string>, "warning": <string[]> }`. The `warning` array carries non-fatal notices and may be empty.
+  Older services use it for legacy lenient behavior that is outside the rules (see [What is deliberately not specified](/journal-api/requirements/#what-is-deliberately-not-specified)), so a server that follows the rules can always return an empty array.
+- Failure: the error envelope of [Conventions](#conventions), with these status codes:
 
 | Status | Meaning | Rule |
 | --- | --- | --- |
-| 400 | A duplicate revision, or a revision that is older than the newest stored revision | [E3](/journal-api/requirements/#e3-duplicate-revision), [E4](/journal-api/requirements/#e4-no-back-dating) |
+| 400 | A duplicate revision, or a revision older than the newest stored one | [E3](/journal-api/requirements/#e3-duplicate-revision), [E4](/journal-api/requirements/#e4-no-back-dating) |
 | 401 | A missing or invalid token | |
 | 403 | The client has no write grant for this entry type | [A2](/journal-api/recommended-capabilities/#a2-entry-type-allowlists) |
-| 404 | The journal is unknown, or this client has no access to it | [A1](/journal-api/recommended-capabilities/#a1-authenticated-clients-with-per-journal-grants), [J1](/journal-api/requirements/#j1-administrative-provisioning) |
+| 404 | The journal is unknown or not accessible to this client | [A1](/journal-api/recommended-capabilities/#a1-authenticated-clients-with-per-journal-grants), [J1](/journal-api/requirements/#j1-administrative-provisioning) |
 | 409 | A second singleton entry (`vessel-registration`, `equipment-inventory`) | [E6](/journal-api/requirements/#e6-singleton-entry-types) |
-| 422 | Schema validation failed. The field `error.issues` lists the offending fields. | [V1](/journal-api/requirements/#v1-schema-validation), [V2](/journal-api/requirements/#v2-structured-validation-errors) |
-| 423 | The entry is immutable. The journal API accepts no further revisions of it. | [E5](/journal-api/requirements/#e5-immutability) |
+| 422 | Schema validation failed, and `error.issues` lists the offending fields | [V1](/journal-api/requirements/#v1-schema-validation), [V2](/journal-api/requirements/#v2-structured-validation-errors) |
+| 423 | The entry is immutable, and no further revisions are accepted | [E5](/journal-api/requirements/#e5-immutability) |
 | 500 | An unexpected server error | |
 
 ## Retry behavior for buffered clients
 
-Each 4xx status in the table above is permanent for that payload.
-If a client submits the same payload again without a change, the submission fails in the same way.
-A buffered client thus parks or drops such an entry. It does not retry the entry.
+Every 4xx status in the table above is permanent for that payload: resubmitting it unchanged fails in the same way, so buffered clients park or drop such entries rather than retry them.
+Network failures and 5xx responses are transient and are retried with backoff.
 
-Network failures and 5xx statuses are transient.
-A buffered client retries the entry later, with backoff.
-
-The journal API detects a duplicate by the pair of `entry_id` and `revision` ([rule E3](/journal-api/requirements/#e3-duplicate-revision)).
-An upload of the same entry one or more times (at-least-once upload) is thus safe.
-Sometimes the journal API stores an entry, but the response gets lost.
-The retry of that entry then gets status 400, and a buffered client treats the entry as already delivered.
+Because duplicates are detected on the pair of `entry_id` and `revision` ([rule E3](/journal-api/requirements/#e3-duplicate-revision)), at-least-once upload (sending the same entry one or more times) is safe.
+An entry that was stored but whose response was lost is answered with status 400 on retry, which a buffered client treats as already delivered.
 
 ## What your server does not need to copy
 
 - Interactive API documentation endpoints.
-- The texts of error messages and warning messages. Clients use the status codes, not the wording.
-- The internals of a token, such as JWT claims and signing. See [Authentication](#authentication).
-- CORS behavior and the formatting of responses.
+- The texts of error and warning messages: clients rely on the status codes, not on the wording.
+- Token internals, such as JWT claims and signing (see [Authentication](#authentication)).
+- CORS and response-formatting behavior.
 
 ## Related pages
 
