@@ -1,15 +1,15 @@
 ---
 title: Validate an entry
-description: Create a PoseiDAT entry with the npm package and validate it against its schema.
+description: Validate a PoseiDAT entry in TypeScript and use the error details to fix missing or invalid fields.
 sidebar:
-  order: 3
+  order: 4
 ---
 
 import { Code, Steps } from '@astrojs/starlight/components';
 import arrival from '../../../../examples/entry/arrival/minimal.json?raw';
 
-This guide shows how to create an [entry](/reference/core/base-entry/) with the npm package and validate it.
-The example is an [Arrival](/reference/entry/arrival/) entry, which records a return to port.
+Use `@poseidat/schemas` to check an [entry](/reference/core/base-entry/) before you submit it to a journal API.
+Each entry type has its own schema. Here you’ll validate an [Arrival](/reference/entry/arrival/) entry, which records a vessel’s return to port.
 
 <Steps>
 
@@ -19,14 +19,16 @@ The example is an [Arrival](/reference/entry/arrival/) entry, which records a re
    npm install @poseidat/schemas
    ```
 
-2. Create the entry object. This minimal arrival entry has only the required properties:
+2. Create the entry. This example includes only the required fields:
 
    <Code code={arrival} lang="json" title="arrival.json" />
 
-   The `journal_id` property holds the identifier of the [journal](/reference/core/journal/) that the entry belongs to, and the [Arrival](/reference/entry/arrival/) reference page lists all the properties.
+   Set `journal_id` to the ID of the [journal](/reference/core/journal/) the entry belongs to.
+   See the [Arrival](/reference/entry/arrival/) reference for optional fields.
 
-   Each entry type has its own class and its own TypeScript interface, which for an arrival are `ArrivalEntry` and `IEntryArrival`.
-   Give the data to the class:
+   In TypeScript, use `IEntryArrival` to describe the data and pass it to `ArrivalEntry`.
+   If you’re reading JSON, check that `entry_type` is `arrival` **before** calling `new ArrivalEntry(data)`.
+   The constructor overwrites `entry_type` on the input object, so `validate()` won’t catch a missing or incorrect value for that field.
 
    ```ts
    import { ArrivalEntry } from '@poseidat/schemas';
@@ -53,14 +55,15 @@ The example is an [Arrival](/reference/entry/arrival/) entry, which records a re
    const entry = new ArrivalEntry(data);
    ```
 
-3. Call `validate()`, which validates the data against the schema of the entry type.
+3. Call `validate()` to check the entry against the Arrival schema.
 
    ```ts
    const errors = entry.validate();
    ```
 
-4. Read the errors. `validate()` returns an array of [Ajv](https://ajv.js.org/) error objects, and an empty array means that the entry is valid.
-   In each error, `message` tells what is wrong and `params` gives the details, for example the name of a missing property.
+4. Check the result. An empty array means the entry passed schema validation.
+   Otherwise, `validate()` returns an array of [Ajv](https://ajv.js.org/) errors.
+   Each error’s `message` describes the problem, and `params` provides details such as the name of a missing field.
 
    ```ts
    if (errors.length > 0) {
@@ -74,12 +77,12 @@ The example is an [Arrival](/reference/entry/arrival/) entry, which records a re
 
 </Steps>
 
-For the other entry types, use the class and interface of that type, for example `DepartureEntry` and `IEntryDeparture` for a [Departure](/reference/entry/departure/) entry.
+For other entry types, choose the matching class and interface. For example, use `DepartureEntry` and `IEntryDeparture` for a [Departure](/reference/entry/departure/) entry.
 
 ## Related pages
 
-- [Log a GPS position](/how-to/log-a-gps-position/) validates a device measurement and submits it to a journal API.
-- [Create a journal](/how-to/create-a-journal/) shows the same steps for a journal.
-- [The journal and its entries](/explanation/journal-and-entries/) explains the entry types.
-- [Record a fishing trip](/tutorials/record-a-fishing-trip/) is a lesson that validates the four entries of one trip.
-- [Revisions and archiving](/explanation/revisions-and-archiving/) explains `revision` and `immutable`.
+- [Log a GPS position](/how-to/log-a-gps-position/) shows how to validate a device measurement and submit it to a journal API.
+- [Create a journal](/how-to/create-a-journal/) applies the same steps to a journal.
+- [The journal and its entries](/explanation/journal-and-entries/) introduces the different entry types.
+- [Record a fishing trip](/tutorials/record-a-fishing-trip/) walks you through validating four entries for one trip.
+- [Revisions and archiving](/explanation/revisions-and-archiving/) explains how `revision` and `immutable` affect later changes.

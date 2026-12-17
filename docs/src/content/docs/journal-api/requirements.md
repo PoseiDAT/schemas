@@ -1,120 +1,108 @@
 ---
 title: Requirements
-description: The behavior that a journal API must implement to conform, in rules for journals, the entry lifecycle, and validation.
+description: Rules for managing journals, accepting and revising entries, archiving records, and reporting validation errors.
 ---
 
-This page defines the behavior that a journal API must implement to conform.
-The requirements are transport- and technology-neutral: they define operations and rules, not routes, verbs, status codes, or storage designs.
-Each rule has an identifier (J for journals, E for the entry lifecycle, V for validation), which the [conformance samples](/journal-api/conformance-samples/) refer to.
+These rules define how a conforming journal API behaves. They apply regardless of how clients connect or where you store the data.
 
-Terminology: **must** rules are required for conformance; **should** rules are strong recommendations.
-"Reject" means that the operation has no effect on stored data and that the caller receives an error that identifies the violated rule.
+The [conformance samples](/journal-api/conformance-samples/) refer to rules by ID. The first letter tells you which section to look in: [journals](#journals) (J), [entry lifecycle](#entry-lifecycle) (E), or [validation](#validation) (V).
+
+- **Must** marks a requirement for conformance.
+- **Should** marks a strong recommendation.
+- **Reject** means the operation leaves the stored journal data unchanged and the caller receives an error identifying the rule that failed.
 
 ## Journals
 
 ### J1. Administrative provisioning
 
-Journals are created, modified, and removed only through administrative processes outside the client-facing API.
-A client must be able to retrieve the journals that it has access to, and must not be able to create, modify, or delete a journal through the API.
+Only administrative processes outside the client-facing API can create, modify, or remove journals.
+Clients must be able to retrieve the journals they have access to. They must not be able to create, modify, or delete journals through the API.
 
 ### J2. Journal identity
 
-Each journal is identified by a UUID that never changes and is never reused.
+Each journal has a permanent UUID. Never change it or reuse it for another journal.
 
 ### J3. Derived vessel identity
 
-The vessel details of a journal are derived from the latest revision of the [`vessel-registration`](/reference/entry/vessel-registration/) entry of that journal.
-They are not stored as separate journal attributes.
+Use the latest revision of the journal’s [`vessel-registration`](/reference/entry/vessel-registration/) entry as the source of vessel details. Don’t store those details separately on the journal.
 
-When a journal has no `vessel-registration` entry yet, the journal API must represent the vessel details as explicitly unavailable (a defined placeholder).
-It must not represent them as an error, and not as empty strings that could pass for real values.
+Until the first registration arrives, the API must use a defined placeholder that explicitly marks the vessel details as unavailable. It must not return an error or substitute empty strings that a client could mistake for real values.
 
 ## Entry lifecycle
 
 ### E1. Submission
 
-A single write operation accepts an entry of any implemented entry type.
-[The journal and its entries](/explanation/journal-and-entries/) lists the entry types.
+The API provides a single write operation for all [implemented entry types](/explanation/journal-and-entries/#entry-schemas-in-the-package).
+The client supplies the complete entry document, including `entry_id` (a version 4 UUID) and `revision` (an RFC 3339 timestamp in UTC).
 
-The client supplies the full entry document, including `entry_id` (a UUID of version 4) and `revision` (a UTC time in the RFC 3339 format).
-The journal API must not silently modify any submitted value: an entry is stored as submitted, or it is rejected.
+The API must either store the document exactly as submitted or reject it. It must not convert values, repair invalid data, or fill in defaults. For example, if the client omits the optional `entry_datetime` field, the stored entry must omit it too.
 
 ### E2. Append-only correction
 
-There is no operation that updates an entry in place.
-A correction is a resubmission of the same `entry_id` with a strictly newer `revision`.
-All revisions are retained permanently.
-A read of a single entry returns its latest revision, and the full revision history of an entry must also be retrievable.
+The API has no operation for updating an entry in place. To correct an entry, the client submits a complete document with the same `entry_id` and a strictly later `revision` timestamp.
+
+The API must retain every revision permanently. A request for a single entry returns its latest revision. Clients must also be able to retrieve the entry’s full revision history.
 
 ### E3. Duplicate revision
 
-A submission whose `entry_id` and `revision` pair already exists must be rejected, regardless of whether the payload differs.
+If the API already has a revision with the same `entry_id` and `revision`, it must reject the submission. This applies even if the client changed other fields.
 
 ### E4. No back-dating
 
-A submission whose `revision` is older than the newest stored revision of that `entry_id` must be rejected.
+The API must reject a submission if its `revision` is earlier than the latest stored revision for that `entry_id`. Compare revisions of the same entry, not timestamps across the whole journal.
 
 ### E5. Immutability
 
-Once any stored revision of an entry has `immutable: true`, every further submission for that `entry_id` must be rejected.
+Once the API stores a revision with `immutable: true`, it must reject every subsequent submission for that `entry_id`.
 
-Entries of the type [`device-measurement`](/reference/entry/device-measurement/) are always immutable: a `device-measurement` submission with `immutable: false` must be rejected.
-Measurements record physical observations and are never corrected.
+A [`device-measurement`](/reference/entry/device-measurement/) records what a device reported at a particular moment. It’s always immutable. The API must reject a `device-measurement` with `immutable: false`, even on the first submission.
 
 ### E6. Singleton entry types
 
-A journal holds at most one `equipment-inventory` entry and at most one `vessel-registration` entry.
-A submission of one of these types whose `entry_id` differs from an existing entry of the same type in the same journal must be rejected.
+A journal can have at most one `equipment-inventory` entry and one `vessel-registration` entry. If the journal already has an entry of either type, the API must reject a submission of that same type with a different `entry_id`.
 
-New revisions of the existing entry remain allowed, subject to the rules [E2](#e2-append-only-correction) to [E5](#e5-immutability).
+The limit applies to entries, not revisions. Clients can submit new revisions of the existing entry under [E2](#e2-append-only-correction) through [E5](#e5-immutability).
 
 ### E7. Archiving
 
-The delete operation archives: it marks all revisions of the entry as archived and removes nothing.
+Deleting an entry archives all its revisions without removing any data. The API must reject a second request to archive the same entry.
 
-Archived entries are excluded from reads and listings by default.
-A read of an archived entry must be distinguishable from a read of an entry that never existed.
-A caller must be able to explicitly request that archived entries be included in listings and revision history.
-Archiving an entry that is already archived must be rejected.
+By default, reads and listings exclude archived entries. Clients must be able to:
+
+- Distinguish a response for an archived entry from one for an entry that never existed.
+- Explicitly include archived entries in listings and revision histories.
 
 ## Validation
 
 ### V1. Schema validation
 
-Every submitted entry must validate against the [published PoseiDAT JSON Schema](/reference/) (draft-07) for its `entry_type` before any lifecycle rule is applied.
-A submission with an unknown `entry_type` must be rejected.
-Any validator technology is acceptable, as long as the outcome matches validation against the published schemas.
+Before applying any lifecycle rule, the API must validate the submitted document against the [published PoseiDAT JSON Schema](/reference/) (draft-07) for its `entry_type`. It must reject unknown entry types and documents that fail validation.
+
+You can use any validator that produces the same results as the published schemas.
 
 ### V2. Structured validation errors
 
-A schema-validation rejection must report enough structured detail for the caller to locate every offending field, not just a generic failure message.
-At minimum, the detail must give the path of the field and the violated constraint.
+When schema validation fails, the API must return structured details for every offending field. At a minimum, include the field’s path and the constraint it violated. A generic error message isn’t enough.
 
 ### V3. Distinguishable failures
 
-Lifecycle and authorization rejections must be distinguishable from schema-validation rejections ([V1](#v1-schema-validation)) in the error reporting.
-The lifecycle rejections are those of the rules [E3](#e3-duplicate-revision) to [E7](#e7-archiving).
-The authorization rejections are those of the access rules on the [Recommended capabilities](/journal-api/recommended-capabilities/) page, when a journal API implements them.
+Clients must be able to distinguish a schema validation error ([V1](#v1-schema-validation)) from either of these failures:
+
+- A lifecycle rule prevented the operation ([E3](#e3-duplicate-revision) through [E7](#e7-archiving)).
+- The client lacked permission, if the API implements the [recommended access controls](/journal-api/recommended-capabilities/#access-control).
 
 ### V4. Rejected-payload retention
 
-This rule is a recommendation.
-The journal API that the PoseiDAT maintainers operate retains schema-rejected payloads together with their validation errors, for diagnostics.
-A journal API should consider doing the same; it is not required for conformance.
+You should consider keeping submissions that fail schema validation alongside their validation errors. The PoseiDAT maintainers do this so they can inspect the exact document that failed. Retaining rejected submissions is optional.
 
 ## What is deliberately not specified
 
-- Transport and representation: routes, verbs, status codes, envelopes, pagination mechanics, and content negotiation are the implementer's choice.
-  A journal API that additionally wants the routes of the [Recommended HTTP interface](/journal-api/http-interface/), for example to support the on-board uploader, follows that page.
-- Trip state: the journal API stores entries. It does not enforce the sequence of a trip, for example that an arrival follows a departure.
-  The consistency of the trip narrative is the concern of the data producer.
-- Regulatory reporting: submitting data to the authorities (ERS) is outside the journal API.
-- Leniency: the journal API must not convert submitted values or fill in default values.
-  If a client omits an optional field such as `entry_datetime`, the entry is stored without it.
-  If a submitted value violates a rule, the submission is rejected rather than repaired.
+- **Transport and representation.** You choose the routes, methods, status codes, response envelopes, pagination, and content negotiation. For compatibility with the on-board uploader, follow the [Recommended HTTP interface](/journal-api/http-interface/).
+- **Trip sequence.** The API stores entries without enforcing the order of events. The data producer is responsible for keeping the trip consistent, for example by checking that arrival follows departure.
+- **Regulatory reporting.** Submitting reports to the authorities through the Electronic Recording and Reporting System (ERS) is outside the scope of a journal API.
 
 ## Related pages
 
-- [Recommended capabilities](/journal-api/recommended-capabilities/) gives the rules for queries and access control.
-- [Conformance samples](/journal-api/conformance-samples/) gives sample entries with their expected outcomes.
-- [Revisions and archiving](/explanation/revisions-and-archiving/) explains revisions and archiving.
+- Review the [recommended capabilities](/journal-api/recommended-capabilities/) for queries and access control.
+- Test your implementation with the [conformance samples](/journal-api/conformance-samples/).
+- See [Revisions and archiving](/explanation/revisions-and-archiving/) for examples of corrections and archived entries.

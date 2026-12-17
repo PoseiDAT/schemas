@@ -1,46 +1,42 @@
 ---
 title: Purpose and origins
-description: Why PoseiDAT exists and which problem the vessel journal solves.
+description: How a vessel journal connects catch records with what happened on board.
 sidebar:
   order: 1
 ---
 
-PoseiDAT is an open data-interchange format for the scientific, technical, and economic activity data of fishing vessels.
-The format is a set of JSON Schemas with the MIT license, and the schemas are also available as the npm package `@poseidat/schemas`.
+A catch record tells you a vessel caught 300 kg of plaice. How long did the tow take, and how much fuel did it use?
+With a PoseiDAT vessel journal, you can use the tow’s start and end times to find the fuel readings for that stretch of the trip.
+
+PoseiDAT is an open format for exchanging scientific, technical, and economic data about fishing vessel operations.
+The npm package [`@poseidat/schemas`](https://www.npmjs.com/package/@poseidat/schemas) contains the MIT-licensed JSON Schemas that define the format.
 
 ## The demand for data
 
-There is a growing demand for data collection and analysis in commercial fishing.
-Governments and scientists want the data for preservation, inspection, and law enforcement, while commercial companies want it for operational efficiency and to meet their legal requirements.
+Different people need different details about the same trip.
+Scientists study the impact of fishing on fish stocks. Authorities use catch data for conservation, inspections, and enforcement.
+Vessel operators need to meet reporting requirements, but they also want to know how efficiently they’re fishing.
 
 ## The existing data sources
 
-Many studies already exist, but each one works on a part of the available data, and the data sets have different formats and data ranges.
+Much of the data already exists, but it’s spread across systems that use different formats and cover different periods.
 
-These studies often use the Electronic Recording and Reporting System (ERS) as a source.
-The ERS records, reports, processes, stores, and sends fisheries data: catch, landing, sales, and transshipment.
-It serves government control, so it records what was caught, where, and with which gear, but it captures little of the lower-level operational detail around those events.
-New data sets also appear, for example sensor data, which has no place in an ERS.
+In Europe, many fishing vessels use electronic logbooks (e-logbooks) to report catches to authorities through the Electronic Recording and Reporting System (ERS).
+ERS also covers landings, sales, and transshipments.
+A catch report may tell you what the crew caught, where they caught it, and which gear they used. It typically won’t include a stream of sensor readings from the tow.
 
-European fishing vessels already report their catch events to the authorities through ERS e-logbooks.
-An e-logbook is an electronic logbook, the digital replacement of the paper logbook of a fishing vessel.
-PoseiDAT complements the ERS by recording the operational details around those events in one journal for each vessel: sensor readings, the state of the equipment, planned routes, and the positions of each tow.
-Its field mappings stay traceable to the ERS dialects that the industry already knows, as [The standards behind PoseiDAT](/explanation/standards/#ers-dialects) explains.
-
-At the other end, organizations such as [ICES](http://www.ices.dk) collect surveys for science and data analysis.
-Each survey focuses on one subject, and it may not have enough relational markers for commercial business analysis.
-A relational marker is a value that connects one record to other data.
+Scientific surveys, such as those coordinated by [ICES](https://www.ices.dk/), often focus on a particular research question.
+The results may lack the identifiers you’d need to match an observation to a specific vessel or trip.
 
 ## The vessel journal
 
-To bring this data together, PoseiDAT introduces the **[vessel journal](/reference/core/journal/)**.
-The journal is the superset of all the data from the lifetime of a vessel, and a vessel has exactly one journal.
+Each vessel has one [journal](/reference/core/journal/) for its entire working life.
+It brings together catch records, planned routes, positions along each tow, equipment inventories, and sensor readings.
 
-A journal consists of **[entries](/reference/core/base-entry/)**. An entry is a time-based log record, which can contain one or more **events**.
-Systems can send and collect the entries one at a time, and the entries can come from the vessel itself or from a central location on land, run by the company that operates the vessel.
+Systems on board and ashore can send [entries](/reference/core/base-entry/) one at a time.
+Each entry type has its own schema, whether it describes a tow, a temperature reading, or the vessel itself.
+The data owner can filter an export by type to share just the records a study needs, such as fishing activities and device measurements.
 
-The journal can then be a data source for scientific studies and for systems such as an ERS.
-Each entry type has a standard schema, in the hope that more systems can exchange their data that way.
-And because each entry has a type, an export can filter on that type, so the owner of the data can share with another system only the types of data that they want to share.
+The journal can also supply data for ERS reports. Some property descriptions include [ERS field mappings](/explanation/standards/#ers-dialects) to help you match journal data to reporting fields.
 
-[The journal and its entries](/explanation/journal-and-entries/) describes the parts of a journal, and the [Journal](/reference/core/journal/) reference page lists the properties of the journal object.
+See [The journal and its entries](/explanation/journal-and-entries/) for how entries fit together and the [Journal reference](/reference/core/journal/) for the properties of the journal object itself.

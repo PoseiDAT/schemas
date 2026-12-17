@@ -1,75 +1,69 @@
 ---
 title: Conformance samples
-description: Sample journals and entries with their expected outcomes, to test a journal API against the rules.
+description: Test your journal API with a fishing trip, a short example of each entry type, and submissions the API must reject.
 ---
 
-The conformance samples are fully synthetic journal entries with expected outcomes.
-They serve as an informal conformance check: a journal API that accepts and rejects these submissions as stated here follows the [requirements](/journal-api/requirements/) for the rules that the samples cover.
-All vessel data is fictional, while the port and species codes are real codes, used realistically.
+Use these samples to check whether your journal API accepts and rejects entries for the right reasons. For example, the first submission of a departure should succeed. Submitting the same revision again must fail, even though the document still passes schema validation.
 
-You can download each file from this site, and each published version of the site holds the samples that passed the tests of that version.
+1. Set up the [two test journals](#the-journal-documents) with no entries.
+2. Submit the [trip](#the-trip-narrative) and [minimal entries](#minimal-entries) in the order shown.
+3. Submit the [rejection samples](#rejection-samples) and compare each error with the expected rule.
+
+The samples cover specific [requirements](/journal-api/requirements/). Passing them doesn’t establish full conformance. The vessel data is fictional, but the port and species codes are real. Each published version of this site includes the sample files tested with that version.
 
 ## The manifest
 
-The file [`manifest.json`](/conformance/manifest.json) is the machine-readable version of the expectations on this page.
-It has three keys:
+To automate these checks, download [`manifest.json`](/conformance/manifest.json). It contains three keys:
 
-- `description` explains the keys of the manifest in words.
-- `journals` lists the journal documents that a journal API must hold before it accepts the samples.
-- `samples` lists each sample file with its expected outcome.
+- `description` explains how to read the manifest.
+- `journals` lists the documents to load before you submit any entries.
+- `samples` lists the submissions in order, along with their expected results.
 
-Each item of `samples` has these keys:
+Each item in `samples` describes one submission:
 
-- `file` is the path of the sample below `/conformance/`, for example `trip/03-departure.json`.
-- `schema` is `valid` or `invalid`. It states whether the file validates against the published PoseiDAT JSON Schemas.
-- `outcome` is `accepted` or `rejected`. It states what a conforming journal API does with the submission.
-- `rule` is the identifier of a rule on the [Requirements](/journal-api/requirements/) page. Only a rejected sample has it.
-- `after` names a sample that the journal API must accept first, before the outcome applies. Only some rejected samples have it.
+- `file`: The path relative to `/conformance/`, such as `trip/03-departure.json`.
+- `schema`: Whether the document passes schema validation (`valid` or `invalid`).
+- `outcome`: How the API handles the submission (`accepted` or `rejected`).
+- `rule`: For rejected submissions only, the [rule](/journal-api/requirements/) that explains the rejection.
+- `after`: For rejections that depend on an earlier entry, the file the API must accept first.
 
-Every sample with the `schema` value `valid` validates against the [published PoseiDAT JSON Schemas](/reference/) (draft-07).
-You can verify this with any draft-07 validator, using the schema that matches the `entry_type` of the sample.
+To check `schema` independently of the API, use a draft-07 validator with the [published schema](/reference/) for the document’s `entry_type`.
 
 ## The journal documents
 
-[Rule J1](/journal-api/requirements/#j1-administrative-provisioning) says that journals come from administrative processes, not from the API, so a client cannot create one.
-Before you submit the samples, load the two journal documents into your journal API with your administrative process.
+Use your administrative process to load both [Journal](/reference/core/journal/) documents. Clients can’t create journals through the API ([J1](/journal-api/requirements/#j1-administrative-provisioning)).
 
-- [`journals/trip.json`](/conformance/journals/trip.json) is the journal of the trip samples and the rejection samples, `b7e2d1f0-3c4a-4b5d-8e6f-7a8b9c0d1e2f`.
-- [`journals/minimal.json`](/conformance/journals/minimal.json) is the journal of the minimal samples, `f0e1d2c3-b4a5-4687-9899-aabbccddeeff`.
+- [`journals/trip.json`](/conformance/journals/trip.json) uses `b7e2d1f0-3c4a-4b5d-8e6f-7a8b9c0d1e2f` for the trip and rejection samples.
+- [`journals/minimal.json`](/conformance/journals/minimal.json) uses `f0e1d2c3-b4a5-4687-9899-aabbccddeeff` for the minimal entries.
 
-Each document holds the `journal_id` of its sample group and the vessel of that group.
-Each document validates against the [Journal](/reference/core/journal/) schema.
+Both documents use the fictional vessel `Nautilus`. Keep the two test datasets separate by `journal_id`. Otherwise, the second registration and inventory would conflict with the first pair.
 
 ## The trip narrative
 
-The folder `trip/` holds one complete trip of the fictional vessel Nautilus (journal `b7e2d1f0-3c4a-4b5d-8e6f-7a8b9c0d1e2f`), submitted in file order.
+The `trip/` samples follow `Nautilus` from Urk to the fishing grounds and back. Submit the files in numerical order to the empty trip journal. Expect the API to accept all 12 submissions.
 
-| Number | File | What it tells |
+| Number | File | What the entry records |
 | --- | --- | --- |
-| 01 | [`01-vessel-registration.json`](/conformance/trip/01-vessel-registration.json) | The identity of the vessel (a singleton entry) |
-| 02 | [`02-equipment-inventory.json`](/conformance/trip/02-equipment-inventory.json) | The GNSS receiver, fish-hold scale, and main engine installed (a singleton entry) |
-| 03 | [`03-departure.json`](/conformance/trip/03-departure.json) | Departure from Urk (`NLURK`) to go fishing, with beam trawls on board |
-| 04 | [`04-zone-enter.json`](/conformance/trip/04-zone-enter.json) | Entering the fishing zone (FAO 27.4.b, ICES rectangle 37F4) |
-| 05 | [`05-device-measurement-temperature.json`](/conformance/trip/05-device-measurement-temperature.json) | Engine coolant temperature from the engine sensor declared in sample 02 |
-| 06 | [`06-device-measurement-position.json`](/conformance/trip/06-device-measurement-position.json) | A GNSS position mid-tow, from the receiver declared in sample 02 |
-| 07 | [`07-fishing-activity.json`](/conformance/trip/07-fishing-activity.json) | A two-hour beam-trawl tow with catches of sole and plaice |
-| 08 | [`08-device-measurement-scale.json`](/conformance/trip/08-device-measurement-scale.json) | A scale weighing from haul 1, by the scale sensor declared in sample 02 |
-| 09 | [`09-zone-exit.json`](/conformance/trip/09-zone-exit.json) | Leaving the fishing zone |
-| 10 | [`10-end-of-fishing.json`](/conformance/trip/10-end-of-fishing.json) | Declaration that fishing has ceased for the trip |
-| 11 | [`11-arrival.json`](/conformance/trip/11-arrival.json) | Arrival at Urk to land the catch, with the catch on board declared |
-| 12 | [`12-route.json`](/conformance/trip/12-route.json) | A route planned by the ECS, independent of the trip sequence |
+| 01 | [`01-vessel-registration.json`](/conformance/trip/01-vessel-registration.json) | Vessel registration details |
+| 02 | [`02-equipment-inventory.json`](/conformance/trip/02-equipment-inventory.json) | The navigation system, fish hold scale, main engine, and their devices |
+| 03 | [`03-departure.json`](/conformance/trip/03-departure.json) | Departure from Urk (`NLURK`) with two beam trawls on board |
+| 04 | [`04-zone-enter.json`](/conformance/trip/04-zone-enter.json) | Entry into the fishing zone (FAO 27.4.b, ICES rectangle 37F4) |
+| 05 | [`05-device-measurement-temperature.json`](/conformance/trip/05-device-measurement-temperature.json) | Engine coolant temperature |
+| 06 | [`06-device-measurement-position.json`](/conformance/trip/06-device-measurement-position.json) | The vessel’s position halfway through the tow |
+| 07 | [`07-fishing-activity.json`](/conformance/trip/07-fishing-activity.json) | A two-hour tow with a beam trawl and the estimated catch of sole and plaice |
+| 08 | [`08-device-measurement-scale.json`](/conformance/trip/08-device-measurement-scale.json) | A scale reading for sole from the first haul |
+| 09 | [`09-zone-exit.json`](/conformance/trip/09-zone-exit.json) | Exit from the fishing zone |
+| 10 | [`10-end-of-fishing.json`](/conformance/trip/10-end-of-fishing.json) | The end of fishing for this trip |
+| 11 | [`11-arrival.json`](/conformance/trip/11-arrival.json) | Return to Urk for landing, with the weight of each species on board |
+| 12 | [`12-route.json`](/conformance/trip/12-route.json) | A route planned in the electronic chart system, independent of the trip sequence |
 
-Every trip submission is expected to be accepted when the samples are applied in order to an empty journal.
-
-The three device measurements deliberately cover three measurement types (a numeric temperature, a position, and a scale weighing), and every `device_id` that they carry resolves to a device declared in the equipment inventory of sample 02.
-This is the traceability convention that [The journal and its entries](/explanation/journal-and-entries/#measurements) describes.
-In real use, measurements make up most of the data volume, so this relation is worth mirroring in test data.
+To trace the readings back to their devices, compare `device_id` in samples 05, 06, and 08 with the inventory in sample 02. Each ID identifies a specific sensor or receiver. See [Measurements](/explanation/journal-and-entries/#measurements) for why this matters.
 
 ## Minimal entries
 
-The folder `minimal/` holds one example for each entry type, carrying only the required fields, in a separate journal (`f0e1d2c3-b4a5-4687-9899-aabbccddeeff`).
-They show the smallest schema-valid document for each type.
-Each one is expected to be accepted into an empty journal, as far as the singleton rule ([E6](/journal-api/requirements/#e6-singleton-entry-types)) and the measurement rule ([E5](/journal-api/requirements/#e5-immutability)) permit.
+The `minimal/` folder contains a short example of each entry type. These files focus on the required fields, though some also include optional fields such as `entry_datetime`.
+
+Start with the empty minimal journal. Expect the API to accept all ten entries. The device measurement is [immutable](/journal-api/requirements/#e5-immutability), and the journal receives only [one registration and one inventory](/journal-api/requirements/#e6-singleton-entry-types).
 
 | File | Entry type |
 | --- | --- |
@@ -81,36 +75,34 @@ Each one is expected to be accepted into an empty journal, as far as the singlet
 | [`fishing-activity.json`](/conformance/minimal/fishing-activity.json) | [Fishing activity](/reference/entry/fishing-activity/) |
 | [`route.json`](/conformance/minimal/route.json) | [Route](/reference/entry/route/) |
 | [`vessel-registration.json`](/conformance/minimal/vessel-registration.json) | [Vessel registration](/reference/entry/vessel-registration/) |
-| [`zone-enter.json`](/conformance/minimal/zone-enter.json) | [ZoneEnter](/reference/entry/zone-enter/) |
-| [`zone-exit.json`](/conformance/minimal/zone-exit.json) | [ZoneExit](/reference/entry/zone-exit/) |
+| [`zone-enter.json`](/conformance/minimal/zone-enter.json) | [Zone entry](/reference/entry/zone-enter/) |
+| [`zone-exit.json`](/conformance/minimal/zone-exit.json) | [Zone exit](/reference/entry/zone-exit/) |
 
 ## Rejection samples
 
-The folder `invalid/` holds submissions that a conforming journal API must reject, and the column Rule names the violated rule.
-The column After names the trip sample that must have been accepted first; an empty After cell means that the sample needs no earlier sample.
+The API must reject every submission in `invalid/`. Use the trip journal without clearing its entries. If you’re testing just one rejection, submit the file in the **After** column first. A blank cell means there’s no prerequisite.
 
 | File | Rule | After | Why the journal API rejects it |
 | --- | --- | --- | --- |
-| [`schema-violation.json`](/conformance/invalid/schema-violation.json) | [V1](/journal-api/requirements/#v1-schema-validation) | | A departure without its required `trip` and `port` fields |
-| [`duplicate-revision.json`](/conformance/invalid/duplicate-revision.json) | [E3](/journal-api/requirements/#e3-duplicate-revision) | [trip 03](/conformance/trip/03-departure.json) | The same `entry_id` and the same `revision` as the stored departure |
-| [`backdated-revision.json`](/conformance/invalid/backdated-revision.json) | [E4](/journal-api/requirements/#e4-no-back-dating) | [trip 01](/conformance/trip/01-vessel-registration.json) | A `revision` older than the stored vessel-registration revision |
-| [`immutable-revision.json`](/conformance/invalid/immutable-revision.json) | [E5](/journal-api/requirements/#e5-immutability) | [trip 08](/conformance/trip/08-device-measurement-scale.json) | A new revision of an entry stored as immutable |
-| [`mutable-device-measurement.json`](/conformance/invalid/mutable-device-measurement.json) | [E5](/journal-api/requirements/#e5-immutability) | | A `device-measurement` submitted with `immutable: false` |
-| [`duplicate-singleton.json`](/conformance/invalid/duplicate-singleton.json) | [E6](/journal-api/requirements/#e6-singleton-entry-types) | [trip 01](/conformance/trip/01-vessel-registration.json) | A second `vessel-registration` with a new `entry_id` in the same journal |
+| [`schema-violation.json`](/conformance/invalid/schema-violation.json) | [V1](/journal-api/requirements/#v1-schema-validation) | | The departure is missing `trip` and `port`. |
+| [`duplicate-revision.json`](/conformance/invalid/duplicate-revision.json) | [E3](/journal-api/requirements/#e3-duplicate-revision) | [trip 03](/conformance/trip/03-departure.json) | The departure repeats the stored `entry_id` and `revision`. |
+| [`backdated-revision.json`](/conformance/invalid/backdated-revision.json) | [E4](/journal-api/requirements/#e4-no-back-dating) | [trip 01](/conformance/trip/01-vessel-registration.json) | The registration predates the stored revision. |
+| [`immutable-revision.json`](/conformance/invalid/immutable-revision.json) | [E5](/journal-api/requirements/#e5-immutability) | [trip 08](/conformance/trip/08-device-measurement-scale.json) | The submission tries to revise an immutable scale reading. |
+| [`mutable-device-measurement.json`](/conformance/invalid/mutable-device-measurement.json) | [E5](/journal-api/requirements/#e5-immutability) | | The device measurement sets `immutable` to `false`. |
+| [`duplicate-singleton.json`](/conformance/invalid/duplicate-singleton.json) | [E6](/journal-api/requirements/#e6-singleton-entry-types) | [trip 01](/conformance/trip/01-vessel-registration.json) | The journal already has a registration with a different `entry_id`. |
 
-Every rejection sample except `schema-violation.json` is schema-valid: these submissions fail lifecycle rules, not validation.
-Under [rule V3](/journal-api/requirements/#v3-distinguishable-failures), the two kinds of failure must be distinguishable.
+Only `schema-violation.json` fails schema validation. The other five documents pass validation but violate lifecycle rules. Clients must be able to tell these failures apart ([V3](/journal-api/requirements/#v3-distinguishable-failures)).
 
 ## Access control scenario
 
-For a journal API that provides the access control of the [Recommended capabilities](/journal-api/recommended-capabilities/) page, no sample file is needed, because the scenario is behavioral.
+If your API implements the [recommended access controls](/journal-api/recommended-capabilities/#access-control), run this scenario separately in a fresh test environment. Start with the trip journal but no entries, so the API won’t reject either submission as a duplicate.
 
-1. Give a client a grant for the Nautilus journal. Restrict the writable entry types of the grant to `["device-measurement"]`.
-2. As that client, submit [`trip/08-device-measurement-scale.json`](/conformance/trip/08-device-measurement-scale.json). The journal API accepts it ([rule A2](/journal-api/recommended-capabilities/#a2-entry-type-allowlists)).
-3. As that client, submit [`trip/03-departure.json`](/conformance/trip/03-departure.json). The journal API rejects it as an authorization failure, distinguishable from a validation failure ([rules A2](/journal-api/recommended-capabilities/#a2-entry-type-allowlists) and [V3](/journal-api/requirements/#v3-distinguishable-failures)).
-4. Deactivate the client. Every later operation of the client then fails ([rule A3](/journal-api/recommended-capabilities/#a3-mechanism-is-free-revocation-is-not)).
+1. Grant a client access to the trip journal. Set its write allowlist to `["device-measurement"]`.
+2. As that client, submit [`trip/08-device-measurement-scale.json`](/conformance/trip/08-device-measurement-scale.json). The API accepts the reading ([A2](/journal-api/recommended-capabilities/#a2-entry-type-allowlists)).
+3. Using the same client, submit [`trip/03-departure.json`](/conformance/trip/03-departure.json). The API rejects the departure because the client lacks permission. The response must distinguish this from a validation error ([A2](/journal-api/recommended-capabilities/#a2-entry-type-allowlists) and [V3](/journal-api/requirements/#v3-distinguishable-failures)).
+4. Deactivate the client. All subsequent attempts to access journal data as that client fail ([A3](/journal-api/recommended-capabilities/#a3-mechanism-is-free-revocation-is-not)).
 
 ## Related pages
 
-- [Requirements](/journal-api/requirements/) gives the rules that the samples test.
-- [Recommended HTTP interface](/journal-api/http-interface/) gives the status code for each rejection over HTTP.
+- Look up the [requirements](/journal-api/requirements/) each sample tests.
+- Compare HTTP responses with the [recommended status codes](/journal-api/http-interface/#the-uploader-contract).

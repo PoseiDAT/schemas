@@ -1,19 +1,20 @@
 ---
 title: Tutorials
-description: Five lessons that take a new reader from a first journal to a small receiver.
+description: Create a journal for SeaDragon, record a fishing trip, and send the entries to an in-memory HTTP receiver.
 sidebar:
   order: 0
   label: Overview
 ---
 
-A tutorial is a lesson with fixed steps: you follow each step and get the result that the lesson shows.
-You need Node.js 24 or later and some basic TypeScript.
+Build a journal for `SeaDragon`, a fishing vessel, and follow a trip from departure to landing.
+In the first four lessons, you’ll work on the sender side: writing, validating, and correcting entries.
+In the fifth, you’ll build a receiver that accepts those entries over HTTP.
 
-Lessons 1 to 4 are about software that writes entries (a sender), and lesson 5 is about software that accepts entries (a receiver).
-Each lesson starts in the folder of the lesson before it.
+You’ll need Node.js 24 or later and a basic understanding of TypeScript.
+Work through the lessons in order, using the same project folder throughout. Each lesson shows the output to expect as you go.
 
-1. [Your first journal](/tutorials/first-journal/) ends with a project folder, a journal for one vessel, and a file that validates it. It takes about 15 minutes.
-2. [Record a measurement](/tutorials/record-a-measurement/) ends with an equipment inventory, a position and a temperature measurement, and a file that validates them. It takes about 15 minutes.
-3. [Record a fishing trip](/tutorials/record-a-fishing-trip/) ends with the four entries of one trip and a file that validates the whole trip. It takes about 20 minutes.
-4. [Correct an entry](/tutorials/correct-an-entry/) ends with a second revision of an entry and a file that prints the current state of the journal. It takes about 15 minutes.
-5. [Build a small receiver](/tutorials/build-a-receiver/) ends with an HTTP service that follows the rules of a journal API for entries and for validation, and that stores the entries and gives them back. It takes about 40 minutes.
+1. [Your first journal](/tutorials/first-journal/) (15 minutes). Set up the project, create a journal for `SeaDragon`, and write a script to validate it.
+2. [Record a measurement](/tutorials/record-a-measurement/) (15 minutes). List the equipment on board, then record a position and an engine temperature. Write a script to validate the entries and check which devices produced the readings.
+3. [Record a fishing trip](/tutorials/record-a-fishing-trip/) (20 minutes). Write four entries for one trip and validate each one against its own schema.
+4. [Correct an entry](/tutorials/correct-an-entry/) (15 minutes). Fix a catch weight in a second revision and write a script that shows the latest revision of each entry in the `trip` folder.
+5. [Build a small receiver](/tutorials/build-a-receiver/) (40 minutes). Build an HTTP service that applies selected journal API rules, stores accepted entries in memory, and returns them on request.

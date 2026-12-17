@@ -1,165 +1,103 @@
 ---
 title: The journal and its entries
-description: What a PoseiDAT journal holds, and which types of entries it contains.
+description: How a vessel’s journal connects equipment, sensor readings, and the events of a fishing trip.
 sidebar:
   order: 2
 ---
 
-A **[journal](/reference/core/journal/)** is the single, permanent logbook of one vessel, which brings together the data of that vessel over its lifetime.
-A journal belongs to exactly one vessel, and a vessel has exactly one journal.
-A journal holds this information:
+Each vessel has one journal for its entire working life. A new trip, a change of name, or a replacement engine all belong in the same journal.
 
-- the journal identifier
-- information about the [vessel](/reference/core/vessel/)
-- the [equipment](/reference/core/equipment/equipment/) installed on the vessel
-- the service history of the vessel (one or more records)
-- events (one or more)
-
-In the schemas, though, the [Journal](/reference/core/journal/) object is a minimal container: it holds only the journal identifier (`journal_id`) and the [Vessel](/reference/core/vessel/) details.
-Everything else is recorded as [entries](/reference/core/base-entry/), and each entry names its journal in its own `journal_id` property, so the journal document does not contain the entries.
-A client cannot create a journal through a journal API ([rule J1](/journal-api/requirements/#j1-administrative-provisioning)), and the vessel details of a journal come from the latest revision of its `vessel-registration` entry ([rule J3](/journal-api/requirements/#j3-derived-vessel-identity)).
-
-A journal is append only: its history only grows.
-A correction is a new revision of an entry, and a removal is archiving, as [Revisions and archiving](/explanation/revisions-and-archiving/) explains.
+If you open a [Journal](/reference/core/journal/) document, you’ll find just two fields: `journal_id` and `vessel`. Where are the trips and sensor readings?
+They’re separate [entries](/reference/core/base-entry/). Each one carries the same `journal_id`, so a vessel can send a single reading without sending its entire history.
 
 ## The journal as a paper book
 
-You can think of the journal much like its paper equivalent.
-The cover shows the name of the vessel, and the first pages describe the vessel and list the equipment on board.
-Some pages log the service work on the vessel, much like the maintenance booklet of a car.
-Then the entries begin, each with a header that gives the exact date and time of the entry.
-The entry itself is a collection of events at that moment in time.
+Think of the journal document as the cover of a logbook. It identifies the [vessel](/reference/core/vessel/). Inside, the crew records departures, fishing activities, and arrivals. Instruments on board contribute their own entries throughout the voyage.
+
+If the crew spots a mistake in yesterday’s catch weight, they add a correction on a new page. They don’t erase the original figure. That’s what **append-only** means in PoseiDAT.
 
 ## Entries
 
-An entry is a typed, timestamped record in the journal: a departure, an arrival, a fishing activity, a sensor measurement, and so on.
-Entries are never edited in place.
-A correction is a new revision of the same entry, so a read gives you the latest revision while the journal keeps every revision.
-[Revisions and archiving](/explanation/revisions-and-archiving/) explains how this works.
+An entry is a record with a type and one or more versions, called **revisions**. The original catch report and its correction are two revisions of the same entry.
+When you request that entry, the journal API returns the latest revision. You can still retrieve the original from the revision history.
 
-Each entry must have:
-
-- the identifier of its journal (`journal_id`)
-- a unique identifier (`entry_id`)
-- its entry type (`entry_type`)
-- a revision identifier (`revision`)
-- the `immutable` flag, which is `false` by default
-- data that is specific to the entry type
-
-An entry can also carry its log time (`entry_datetime`), the date and time at which the entry was logged. This field is optional.
-
-Every identifier is a UUID of version 4, and every time is in UTC in the RFC 3339 format, for example `2026-04-07T05:30:00Z`.
+[Revisions and archiving](/explanation/revisions-and-archiving/) explains how to correct an entry or take it out of the default results without losing its history.
 
 ### The entry envelope
 
-The [Base entry](/reference/core/base-entry/) schema defines the properties that all entries share, which together form the envelope of the entry.
-Note that the client supplies every property of the envelope, `entry_id` and `revision` included.
-The journal API stores the entry as the client submitted it, or it rejects the entry ([rule E1](/journal-api/requirements/#e1-submission)).
+Every entry has five required fields in addition to the data specific to its type. These shared fields form the **envelope** defined by the [Base entry](/reference/core/base-entry/) schema:
 
-Because the client makes `entry_id` and `revision` itself, a vessel system can work without a connection.
-At sea it creates entries without a server, and it submits them when a connection is available.
-This also makes a resubmission harmless.
-Sometimes the answer to a submission is lost and the vessel submits the same revision again, but the stored data does not change, because the journal API rejects the second copy ([rule E3](/journal-api/requirements/#e3-duplicate-revision)).
+- `journal_id` identifies the vessel’s journal.
+- `entry_id` identifies the entry and stays the same across revisions.
+- `entry_type` determines which schema applies to the document.
+- `revision` is the timestamp of this version of the entry.
+- `immutable` determines whether the API can accept another revision. Set it to `false` for an entry you plan to correct. You must supply it even though the schema lists `false` as the default.
+
+The optional `entry_datetime` records when the system logged the entry. That can differ from the time of a correction or the event itself. Use UUIDs of version 4 for journal and entry IDs, and RFC 3339 timestamps in UTC, such as `2026-04-07T05:30:00Z`.
+
+The client supplies the entire document, including `entry_id` and `revision`. The API either stores it as submitted or rejects it ([rule E1](/journal-api/requirements/#e1-submission)).
+This lets a vessel record entries offline and upload them when it reconnects. If the API stores an entry but the response gets lost, the client can resend the same document. The API recognizes the duplicate by its `entry_id` and `revision` and rejects it without storing a second copy ([rule E3](/journal-api/requirements/#e3-duplicate-revision)).
 
 ## Entry types
 
-PoseiDAT has these entry types:
+Two entry types describe the vessel itself: its equipment inventory and its registration. A journal can have at most one entry of each type, but each can have many revisions ([rule E6](/journal-api/requirements/#e6-singleton-entry-types)).
 
-| Entry type | Number in one journal | Reference page or status |
-| --- | --- | --- |
-| Equipment inventory | At most 1 | [Equipment inventory](/reference/entry/equipment-inventory/) |
-| Vessel registration | At most 1 | [Vessel registration](/reference/entry/vessel-registration/) |
-| Service history | 1 or more | Not implemented yet |
-| Personal roster | 1 | Not implemented yet |
-| Events | 1 or more | See [Events](#events) |
+Other entries describe [events](#events), measurements, or planned routes. See [Entry schemas in the package](#entry-schemas-in-the-package) for the full list of supported types.
 
 ### Equipment inventory
 
-A journal holds at most one `equipment-inventory` entry, and the journal API must reject a second `equipment-inventory` entry with another `entry_id` ([rule E6](/journal-api/requirements/#e6-singleton-entry-types)).
-The one entry is still revisable: when equipment is installed, replaced, or decommissioned, a new revision of the entry records the change, and the latest revision is the current equipment of the vessel.
-Event entries can refer to equipment, for example for sensor data.
-For that reason, equipment should never be removed from the inventory, but marked with a status instead, for example installed or replaced.
-The guide [Create the equipment inventory](/how-to/create-the-equipment-inventory/) shows how to write, submit, and change the inventory.
+The `equipment-inventory` entry lists the vessel’s [equipment](/reference/core/equipment/equipment/) and the devices that make up each system. For example, the navigation system might include a satellite receiver and a chart display. A position measurement identifies the receiver, not the whole system.
+
+When you replace the receiver, submit a new revision of the inventory with the same `entry_id`. Give the new receiver its own `device_id` and keep the old device in the inventory so you can trace earlier readings back to it.
+Neither the equipment nor the device schema has a status field. If you need to distinguish active devices from retired ones, track that separately.
+
+See [Create the equipment inventory](/how-to/create-the-equipment-inventory/) for a worked example.
 
 ### Vessel registration
 
-A journal also holds at most one `vessel-registration` entry, and the journal API must reject a second `vessel-registration` entry with another `entry_id` ([rule E6](/journal-api/requirements/#e6-singleton-entry-types)).
-When the registration details of the vessel change, for example its name, a new revision of the entry records the update.
+An administrator creates the journal outside the client-facing API ([rule J1](/journal-api/requirements/#j1-administrative-provisioning)). Until the first `vessel-registration` entry arrives, the API reports the vessel details as unavailable.
 
-The registration details identify the [vessel](/reference/core/vessel/): for example its name, its hull (side) number, its flag state, and its CFR number (EU Community Fleet Register).
-The latest revision is the current state of the vessel, and the journal takes its vessel details from that revision ([rule J3](/journal-api/requirements/#j3-derived-vessel-identity)).
+From then on, the API takes the vessel’s name, hull number, flag state, and other details from the latest registration revision ([rule J3](/journal-api/requirements/#j3-derived-vessel-identity)). These can include the vessel’s EU Community Fleet Register (CFR) number.
+If the vessel changes its name, submit a new revision of the registration. The journal ID stays the same.
 
 ### Service history
 
-:::note
-Not implemented yet.
-:::
-
-Each time somebody does maintenance on the vessel or on its equipment, a `ServiceHistory` entry should be added to the journal.
-The entry refers to the equipment and devices that were part of the work, and to who did the work.
-It can also give the next maintenance interval, if there is one.
+The package doesn’t yet define a service history entry. The idea is to record each maintenance job, who did the work, which equipment and devices were involved, and when the next service is due.
 
 ### Personal roster
 
-:::note
-Not implemented yet.
-:::
-
-The personal roster lists the people who are involved with the vessel now, in any role, from captain to passenger.
-A journal should hold only one `PersonalRoster` entry, and a new revision of that entry records a change in the involvement of a person.
+The package doesn’t yet define a roster entry either. A roster would list everyone involved with the vessel, from captain to passenger. Each change would be a new revision of the same roster.
 
 ### Events
 
-The flexibility of PoseiDAT lies in its event types.
-Because the event schemas are structured and well defined, other systems can read and interpret the events.
-The list of event types will grow as the project continues.
-Here are examples of events that a journal entry can contain:
-
-- [DeviceMeasurement](/reference/entry/device-measurement/)
-- DeviceNotification (warning, error, failure)
-- Navigational
-- [Departure](/reference/entry/departure/)
-- [Arrival](/reference/entry/arrival/)
-- Landing
-- ZoneCrossing
-- TowStart
-- TowEnd
-- FishingHaul
-- ProductionBatch
+An event can mark a moment, such as a departure, or cover a period of time. For example, a single fishing activity entry describes a tow from the moment the crew deploys the gear until they retrieve it. The entry also records the fishing zone, gear, and catch.
 
 ## Trips
 
-A trip is one voyage from the departure from a port to the arrival in a port.
-A journal does not store a trip as an object.
-Instead, the entries of the journal tell the story of the trip, and they share the same [trip details](/reference/core/trip-entry/), for example the trip number and the record number.
+A trip begins when the vessel leaves port and ends when it arrives in port. There’s no separate document for the trip as a whole. Instead, each trip entry includes a [trip object](/reference/core/trip-entry/) with a shared `trip_nr` and its own `record_nr`.
 
-A typical trip reads like this:
+In [Record a fishing trip](/tutorials/record-a-fishing-trip/), `SeaDragon` makes trip `2021-011`. The four records are:
 
-1. a departure
-2. zone entries and zone exits, and fishing activities, with device measurements during the whole trip
-3. the end of fishing
-4. an arrival
+1. Departure from Urk.
+2. A tow with a beam trawl.
+3. The end of fishing for the trip.
+4. Arrival back in Urk to land the catch.
 
-A journal API does not check the order of the entries of a trip, for example that an arrival follows a departure.
-A consistent trip narrative is the concern of the data producer.
-[Requirements](/journal-api/requirements/#what-is-deliberately-not-specified) lists this among the points that the rules deliberately leave out.
+A longer account might include more tows, zone entries, and zone exits. You can also use timestamps to match sensor readings to a tow. A device measurement doesn’t carry a trip number.
+
+The journal API validates individual entries. It doesn’t check that an arrival follows a departure or that all the events of a trip are present. The [data producer is responsible for that consistency](/journal-api/requirements/#what-is-deliberately-not-specified).
 
 ## Measurements
 
-A [device measurement](/reference/entry/device-measurement/) is one reading of a sensor or another device, for example a temperature, a scale weight, or a position.
-In practice, device measurements make up most of the data in a journal, because sensor streams produce orders of magnitude more entries than the events of a trip.
+A [device measurement](/reference/entry/device-measurement/) records one observation, such as a position, a temperature, or a weight. A receiver can report thousands of positions during a single tow, so measurements often account for most of the entries in a journal.
 
-The `value` of a measurement is a [measurement value](/reference/core/measurement/measurement-value/): a `type` from the [measurement types](/reference/enum/measurement-type/) plus exactly one payload that matches the type.
-A temperature, for example, has the type `TEMPERATURE` and a `numeric` payload.
+Unlike a catch report, a measurement records what the instrument reported at that moment. It’s always immutable. A journal API must reject a `device-measurement` with `immutable: false` ([rule E5](/journal-api/requirements/#e5-immutability)).
 
-A measurement is always immutable, because it records a physical observation, which cannot be corrected after the fact.
-So the journal API must reject a `device-measurement` entry with `immutable: false` ([rule E5](/journal-api/requirements/#e5-immutability)).
+To trace a reading back to its source, look up its `device_id` in the journal’s [equipment inventory](#equipment-inventory). The schema accepts any string here. If you can’t find the [device](/reference/core/equipment/device/), flag the reading for review. [Design principles](/explanation/design-principles/) explains why these links matter.
 
-The `device_id` of a measurement is a free-form string in the schema.
-Under the [design principle](/explanation/design-principles/) of reference by identifier, it should hold the `device_id` of a [device](/reference/core/equipment/device/) declared in the [equipment inventory](#equipment-inventory) of the journal, so that every measurement stays traceable to the hardware that produced it.
-Schema validation does not enforce this relation, so the producers and the consumers of the data should treat a `device_id` that names no device as a data-quality defect.
+The [measurement value](/reference/core/measurement/measurement-value/) combines a [type code](/reference/enum/measurement-type/) with exactly one payload. The schema checks the code and the number of payloads, but your application needs to match the two. For example, a `POSITION` with a `numeric` payload can pass validation even though it has no coordinates.
 
-A measurement value has one of these payloads:
+Use these pairings when you write a measurement:
 
 | Payload | Measurement type |
 | --- | --- |
@@ -175,7 +113,7 @@ A measurement value has one of these payloads:
 
 Other numeric types include `CURRENT`, `POWER`, `ENERGY_CONSUMPTION`, `HUMIDITY`, `MAGNETISM`, `FORCE`, `ACCELERATION`, and `ANGULAR_VELOCITY`.
 
-Here is a position measurement of a GNSS receiver, taken from the [conformance samples](/journal-api/conformance-samples/):
+In this [conformance sample](/journal-api/conformance-samples/), a satellite navigation (GNSS) receiver reports a position. Notice how `device_id` identifies the receiver and `value.position` contains the coordinates and details of the fix:
 
 ```json
 {
@@ -201,25 +139,25 @@ Here is a position measurement of a GNSS receiver, taken from the [conformance s
 }
 ```
 
-[Log a GPS position](/how-to/log-a-gps-position/) shows how to write such an entry and submit it to a journal API.
+To submit a reading like this one, follow [Log a GPS position](/how-to/log-a-gps-position/).
 
 ## Entry schemas in the package
 
-The npm package has a schema for each of these ten entry types:
+The npm package supports ten values for `entry_type`. Follow a link to see the fields for that type:
 
-- [Arrival](/reference/entry/arrival/)
-- [Departure](/reference/entry/departure/)
-- [Device measurement](/reference/entry/device-measurement/)
-- [End of fishing activity](/reference/entry/end-of-fishing/)
-- [Equipment inventory](/reference/entry/equipment-inventory/)
-- [Fishing activity](/reference/entry/fishing-activity/)
-- [Route](/reference/entry/route/)
-- [Vessel registration](/reference/entry/vessel-registration/)
-- [ZoneEnter](/reference/entry/zone-enter/)
-- [ZoneExit](/reference/entry/zone-exit/)
+- [`arrival`](/reference/entry/arrival/)
+- [`departure`](/reference/entry/departure/)
+- [`device-measurement`](/reference/entry/device-measurement/)
+- [`end-of-fishing`](/reference/entry/end-of-fishing/)
+- [`equipment-inventory`](/reference/entry/equipment-inventory/)
+- [`fishing-activity`](/reference/entry/fishing-activity/)
+- [`route`](/reference/entry/route/)
+- [`vessel-registration`](/reference/entry/vessel-registration/)
+- [`zone-enter`](/reference/entry/zone-enter/)
+- [`zone-exit`](/reference/entry/zone-exit/)
 
 ## Related pages
 
-- [Tutorials](/tutorials/) are lessons that build a journal and a receiver step by step.
-- [Requirements](/journal-api/requirements/) gives the required behavior of a journal API for entries.
-- [Glossary and standards](/glossary/) explains the terms in a few words.
+- [Tutorials](/tutorials/): Create a journal and build a receiver for its entries.
+- [Requirements](/journal-api/requirements/): Find the rules for accepting, revising, and archiving entries.
+- [Glossary and standards](/glossary/): Look up a term or a standard.

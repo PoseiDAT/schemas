@@ -1,66 +1,68 @@
 ---
 title: The standards behind PoseiDAT
-description: The existing standards that PoseiDAT data uses for its codes, its identifiers, and its times.
+description: How to interpret PoseiDAT codes, ERS field mappings, position data, identifiers, and timestamps.
 sidebar:
   order: 5
 ---
 
-PoseiDAT data leans on existing standards rather than inventing its own codes.
-This page explains where each standard shows up in the data.
-The [Glossary and standards](/glossary/#standards) page has the index of the standards, with a link to each source.
+When you record a tow, you might use one coding system for the gear, another for the species, and several for the fishing grounds.
+For links to the original specifications, see [Glossary and standards](/glossary/#standards).
 
 ## ERS dialects
 
-Each member state of the EU runs its own implementation of the ERS (Electronic Recording and Reporting System), and the field codes of these implementations differ a little.
-Each implementation is called a dialect.
+Field codes in the Electronic Recording and Reporting System (ERS) can vary by country and version.
+PoseiDAT calls these variants *dialects*.
 
-The description of a schema property carries the mapping to each dialect, with a prefix for the dialect:
+Some property descriptions map PoseiDAT fields to ERS fields. Common prefixes include:
 
 - `NLD:` for the Netherlands
 - `GBR:` for the United Kingdom
 - `EU3:` for ERS version 3
 
-For example, the catch weight is `WT` in both the NLD and the GBR dialect, as the [Fishing catch](/reference/core/fishing-catch/) reference page shows.
+For example, the [Fishing catch](/reference/core/fishing-catch/) description for `weight` says `NLD: WT, GBR: WT`. Both dialects use `WT` for catch weight.
+For `landing_weight`, the codes differ: `NLD: WT, GBR: GBRLWT, EU3: WL`.
+You’ll also see version-specific prefixes such as `NLD3.3:`. The mappings don’t cover every field or dialect.
 
 ## Fishing gear
 
-The codes of the [fishing gear types](/reference/enum/fishing-gear-type/) follow the FAO International Standard Statistical Classification of Fishing Gear (ISSCFG).
-For example, `TBB` is a beam trawl and `OTB` is a bottom otter trawl.
+PoseiDAT uses the FAO International Standard Statistical Classification of Fishing Gear (ISSCFG) for [gear types](/reference/enum/fishing-gear-type/).
+For example, `TBB` means beam trawl and `OTB` means bottom otter trawl.
 
 ## Fishing areas and zones
 
-A [fishing zone](/reference/core/fishing-zone/) places a position at sea in more than one system at once:
+A [fishing zone](/reference/core/fishing-zone/) can describe the same location in several ways:
 
-- The FAO fishing areas are a hierarchy of area, subarea, division, subdivision, and unit.
-  For example, `27.4.b` is the southern North Sea, and the fields `fao_area` to `fao_unit` hold the levels.
-- The ICES statistical rectangles are a grid of 0.5 degree latitude by 1 degree longitude, used in the reporting of the North-East Atlantic.
-  An example is the rectangle `37F4`.
-- The EU effort zones are the areas of the fishing-effort regime that EU regulations define.
-  Each zone has one letter from `A` to `Y`, without `I`. For example, `A` covers the ICES areas V and VI.
-  The [Effort zone](/reference/enum/effort-zone/) reference page lists the letters.
+- **FAO fishing areas** range from broad areas to smaller subareas, divisions, subdivisions, and units. The fields `fao_area` through `fao_unit` store each level separately. For the Central North Sea (`27.4.b`), the area is `27`, the subarea is `4`, and the division is `b`.
+- **ICES statistical rectangles** divide the North-East Atlantic into a grid of 0.5° latitude by 1° longitude. The `ices_rectangle` field holds the grid reference. For example, [ICES lists](https://intercatch.ices.dk/CS/Data/Reports/StrataDefinitionAreaList.aspx) `37F4` in the Central North Sea (`27.4.b`) and `33F2` in the Southern North Sea (`27.4.c`).
+- **EU effort zones** define where particular rules on fishing effort apply. The [Effort zone](/reference/enum/effort-zone/) codes run from `A` to `Y`, excluding `I`. For example, `A` covers ICES areas V and VI.
 
 ## Ports
 
-A [port](/reference/core/port/) code has 5 letters: a country code of 2 letters and a port code of 3 letters, following the UN/LOCODE convention.
-For example, `NLURK` is Urk and `BEANR` is Antwerp.
+Use [UN/LOCODE](https://unlocode.unece.org/recommendation16/) for [port](/reference/core/port/) codes: a two-letter country code followed by a three-character location code.
+For example, `NLURK` identifies Urk and `BEANR` identifies Antwerp. The location part can also include digits from `2` to `9`.
+
+The schema only checks that `code` is a five-character string. It doesn’t check the characters or look up the port.
 
 ## Species
 
-The species code of a catch is free text in the schemas, and the alpha-3 species codes of the FAO ASFIS list are the recommended vocabulary.
-For example, `SOL` is common sole and `PLE` is European plaice.
-[Design principles](/explanation/design-principles/#species-codes) explains why.
+The catch schema accepts any string for the species code.
+We [recommend FAO ASFIS alpha-3 codes](/explanation/design-principles/#species-codes), such as `SOL` for common sole and `PLE` for European plaice.
 
 ## Positions
 
-A [position](/reference/core/measurement/position/) carries the quality data that a marine GNSS receiver reports: the fix quality, the fix type, the number of satellites, and the HDOP.
-The HDOP gives the relative accuracy of the horizontal position.
-The NMEA 0183 standard gives the meaning of the fix quality, the fix type, and the HDOP, and the [GNSS fix quality](/reference/enum/gnss-fix-quality/) and [GNSS fix type](/reference/enum/gnss-fix-type/) reference pages list the codes.
+Alongside latitude and longitude, a [position](/reference/core/measurement/position/) can include details from a marine GNSS receiver: [fix quality](/reference/enum/gnss-fix-quality/), [fix type](/reference/enum/gnss-fix-type/), the number of satellites used, and horizontal dilution of precision (HDOP).
+These fields follow NMEA 0183 conventions.
+
+HDOP describes how the positions of the satellites relative to the receiver affect horizontal precision.
+A lower value indicates better satellite geometry. It doesn’t tell you the position error in meters.
 
 ## Identifiers and times
 
-Every identifier is a UUID of version 4, and every time is in UTC in the RFC 3339 format, for example `2026-04-07T05:30:00Z`.
+Use UUID v4 for PoseiDAT identifiers such as `journal_id` and `entry_id`.
+Write timestamps in UTC using RFC 3339, for example `2026-04-07T05:30:00Z`.
+The `uuid` and `date-time` formats alone don’t enforce the UUID version or require UTC.
 
 ## Related pages
 
-- [Glossary and standards](/glossary/) explains the terms and lists the sources of the standards.
-- [Design principles](/explanation/design-principles/) gives the rules that the schemas follow.
+- [Glossary and standards](/glossary/) defines the terms used here and links to the standards.
+- [Design principles](/explanation/design-principles/) explains which conventions your application needs to enforce.

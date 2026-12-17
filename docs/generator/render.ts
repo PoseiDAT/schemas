@@ -90,10 +90,14 @@ export function renderIndex(models: PageModel[]): string {
     }
   }
   const blocks = [
-    ['---', 'title: "Reference"', 'description: "The reference of every PoseiDAT schema."', 'editUrl: false', '---'].join('\n'),
-    'Every PoseiDAT schema has a page here. Each page lists its properties, or its codes, and the schemas that use it.',
-    // The Journal API pages are written by hand. They are in the same sidebar group as these pages.
-    'The rules for a service that stores journals are in [Journal API](/journal-api/).',
+    ['---', 'title: "Reference"', 'description: "Look up PoseiDAT schemas, field definitions, allowed codes, and journal API rules."', 'editUrl: false', '---'].join('\n'),
+    'Each schema page lists the fields or codes you can use, links to the JSON Schema, and shows which other schemas reference it.',
+    [
+      '- [Entries](#entries): Find the fields for a departure, a device measurement, or another entry type.',
+      '- [Core](#core): Look up the journal itself and shared objects such as vessels, ports, and positions.',
+      '- [Enums](#enums): Find the allowed codes for fields such as fishing gear type and GNSS fix quality.',
+    ].join('\n'),
+    'See [Journal API](/journal-api/) for the rules on accepting, storing, and retrieving entries.',
   ];
   for (const [heading, prefix] of groups) {
     const list = models.filter(m => m.slug.startsWith(prefix));

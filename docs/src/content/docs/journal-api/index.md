@@ -1,42 +1,42 @@
 ---
 title: Journal API
-description: What a journal API is, who these pages are for, and an order in which to read them.
+description: Learn which rules a PoseiDAT journal API must follow, which features are optional, and how to test your implementation.
 sidebar:
   label: Overview
 ---
 
-A **journal API** is a service that stores and serves PoseiDAT journals.
-These pages are for teams that build their own journal API, without access to the source code of another journal API and without any assumption about their technology stack.
-The PoseiDAT schemas are the data contract; these pages specify the behavior around them.
-They deliberately do not prescribe a transport, a framework, a storage technology, or an authentication technology.
+A **journal API** lets clients submit entries, retrieve a vessel’s records, and inspect the history of a correction.
 
-The rules are the measure: a journal API that follows the rules on the [Requirements](/journal-api/requirements/) page conforms.
+The [schemas](/reference/) tell you whether a document is valid. The API rules tell you what to do with it. For example, a corrected catch report can pass schema validation and still be too old to accept if the journal already has a newer revision.
+
+To conform, your API must meet the [requirements](/journal-api/requirements/). You can choose your own transport, framework, storage system, and authentication method.
 
 ## Device measurements
 
-In practice, device measurements make up most of the data in a journal, because sensor streams produce orders of magnitude more entries than trip events.
-A [device measurement](/reference/entry/device-measurement/) records a physical observation of one device, for example a temperature or a position, and it is always immutable ([rule E5](/journal-api/requirements/#e5-immutability)).
-[Measurements](/explanation/journal-and-entries/#measurements) explains the basics of a measurement.
-The lesson [Record a measurement](/tutorials/record-a-measurement/) writes and validates two measurements, and the guide [Log a GPS position](/how-to/log-a-gps-position/) writes one position and submits it to a journal API.
-The guide [Create the equipment inventory](/how-to/create-the-equipment-inventory/) writes the inventory that lists the devices of the measurements.
+A single trip can generate thousands of position reports but only one departure and one arrival. That’s why [device measurements](/reference/entry/device-measurement/) often account for most of the entries your API handles.
+
+Each measurement records what a device reported at a particular moment. Unlike a catch report, it’s always immutable ([rule E5](/journal-api/requirements/#e5-immutability)).
+
+See [Measurements](/explanation/journal-and-entries/#measurements) for how a reading links to a device. To try it yourself, follow [Record a measurement](/tutorials/record-a-measurement/) or go straight to the guides [Create the equipment inventory](/how-to/create-the-equipment-inventory/) and [Log a GPS position](/how-to/log-a-gps-position/).
 
 ## Reading order
 
-A team that builds a journal API can read the pages in this order:
+If you’re building a journal API, start with the data model and work through the rules before choosing an interface:
 
-1. The data model: [The journal and its entries](/explanation/journal-and-entries/), [Revisions and archiving](/explanation/revisions-and-archiving/), and the [Reference](/reference/) of each schema.
-2. [Requirements](/journal-api/requirements/): the required behavior, in rules for journals, the entry lifecycle, and validation.
-3. [Recommended capabilities](/journal-api/recommended-capabilities/): the query and access-control capabilities that are recommended for a journal API with external consumers.
-4. [Conformance samples](/journal-api/conformance-samples/): synthetic journals and entries with their expected outcomes.
-5. [Recommended HTTP interface](/journal-api/http-interface/): the recommended routes and status codes for a journal API over HTTP.
+1. Read [The journal and its entries](/explanation/journal-and-entries/) and [Revisions and archiving](/explanation/revisions-and-archiving/) to see how the journal preserves earlier versions.
+2. Use the [Requirements](/journal-api/requirements/) to implement journal access, the entry lifecycle, and validation.
+3. Review the [Recommended capabilities](/journal-api/recommended-capabilities/) if you plan to offer filtering or give external clients access to journals.
+4. Run the [Conformance samples](/journal-api/conformance-samples/) to check which submissions your API accepts and rejects.
+5. Follow the [Recommended HTTP interface](/journal-api/http-interface/) if you need compatibility with the on-board uploader.
 
 ## Rule strengths
 
-Each rule has an identifier and a fixed title, for example "E3. Duplicate revision".
-The rules use two strengths: **must** rules are required for conformance, and **should** rules are strong recommendations that a journal API can conform without.
+Each rule has a stable identifier and title, such as [E3. Duplicate revision](/journal-api/requirements/#e3-duplicate-revision). The samples use these identifiers to explain rejections.
+
+In the requirements, **must** marks a condition for conformance. **Should** marks a strong recommendation. Your API can still conform without implementing a recommendation.
 
 ## Existing software
 
-The PoseiDAT maintainers operate a journal API. Its source is not public, so these pages use the rules as the measure and not that service.
-The **on-board uploader** is the client software that vessels use with that service.
-It buffers entries on board, because the connection at sea is intermittent, and submits them when a connection is available.
+The PoseiDAT maintainers run a journal API. Its source code isn’t public, and you don’t need access to it to build or test your own implementation. The published requirements define conformance.
+
+Vessels use a client called the **on-board uploader** to send entries to that service. When the connection drops at sea, the uploader queues entries locally and sends them one at a time when the vessel reconnects.
