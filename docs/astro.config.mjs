@@ -22,7 +22,10 @@ export default defineConfig({
       ],
       editLink: { baseUrl: 'https://github.com/PoseiDAT/schemas/edit/master/docs/' },
       customCss: ['./src/styles/custom.css', './src/styles/schema-tree.css'],
-      components: { ThemeSelect: './src/components/ThemeSelect.astro' },
+      components: {
+        ThemeSelect: './src/components/ThemeSelect.astro',
+        Sidebar: './src/components/Sidebar.astro',
+      },
       head: [
         // The script for the tree of properties on the reference pages. The tree works without it.
         { tag: 'script', attrs: { src: `${variant.base}schema-tree.js`, defer: true } },
