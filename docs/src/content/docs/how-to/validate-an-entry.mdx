@@ -1,0 +1,88 @@
+---
+title: Validate an entry
+description: Validate a PoseiDAT entry in TypeScript and use the error details to fix missing or invalid fields.
+sidebar:
+  order: 4
+---
+
+import { Code, Steps } from '@astrojs/starlight/components';
+import arrival from '../../../../examples/entry/arrival/minimal.json?raw';
+
+Use `@poseidat/schemas` to check an [entry](/reference/core/base-entry/) before you submit it to a journal API.
+Each entry type has its own schema. Here you’ll validate an [Arrival](/reference/entry/arrival/) entry, which records a vessel’s return to port.
+
+<Steps>
+
+1. Install the package.
+
+   ```bash
+   npm install @poseidat/schemas
+   ```
+
+2. Create the entry. This example includes only the required fields:
+
+   <Code code={arrival} lang="json" title="arrival.json" />
+
+   Set `journal_id` to the ID of the [journal](/reference/core/journal/) the entry belongs to.
+   See the [Arrival](/reference/entry/arrival/) reference for optional fields.
+
+   In TypeScript, use `IEntryArrival` to describe the data and pass it to `ArrivalEntry`.
+   If you’re reading JSON, check that `entry_type` is `arrival` **before** calling `new ArrivalEntry(data)`.
+   The constructor overwrites `entry_type` on the input object, so `validate()` won’t catch a missing or incorrect value for that field.
+
+   ```ts
+   import { ArrivalEntry } from '@poseidat/schemas';
+   import type { IEntryArrival } from '@poseidat/schemas';
+
+   const data: IEntryArrival = {
+     journal_id: '6f1c2a52-8d3b-4a0e-9c1f-5b7e2d4a9c10',
+     entry_id: 'b3a8e1d4-2f6c-4b79-8a15-0c9d7e3f1a22',
+     entry_type: 'arrival',
+     revision: '2021-01-01T01:00:00Z',
+     immutable: false,
+     activity_date: '2021-01-01T01:00:00Z',
+     trip: {
+       date: '2021-01-01T01:00:00Z',
+       trip_nr: 'NLD',
+       record_nr: 'NLD',
+     },
+     port: {
+       code: 'NLURK',
+     },
+     reason_arrival: 'LAN',
+   };
+
+   const entry = new ArrivalEntry(data);
+   ```
+
+3. Call `validate()` to check the entry against the Arrival schema.
+
+   ```ts
+   const errors = entry.validate();
+   ```
+
+4. Check the result. An empty array means the entry passed schema validation.
+   Otherwise, `validate()` returns an array of [Ajv](https://ajv.js.org/) errors.
+   Each error’s `message` describes the problem, and `params` provides details such as the name of a missing field.
+
+   ```ts
+   if (errors.length > 0) {
+     for (const error of errors) {
+       console.log(error.message, error.params);
+     }
+   } else {
+     console.log('The entry is valid.');
+   }
+   ```
+
+</Steps>
+
+For other entry types, choose the matching class and interface. For example, use `DepartureEntry` and `IEntryDeparture` for a [Departure](/reference/entry/departure/) entry.
+
+## Related pages
+
+- [Log a GPS position](/how-to/log-a-gps-position/) shows how to validate a device measurement and submit it to a journal API.
+- [Create a journal](/how-to/create-a-journal/) applies the same steps to a journal.
+- [The journal and its entries](/explanation/journal-and-entries/) introduces the different entry types.
+- [Record a fishing trip](/tutorials/record-a-fishing-trip/) walks you through validating four entries for one trip.
+- [Revisions and archiving](/explanation/revisions-and-archiving/) explains how `revision` and `immutable` affect later changes.

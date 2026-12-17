@@ -1,0 +1,71 @@
+---
+import Default from '@astrojs/starlight/components/Sidebar.astro';
+
+/*
+ * Starlight restores the previous sidebar scroll from sessionStorage on each
+ * page load. That is intentional for long sidebars, but it can jump the menu
+ * when you click a link that was already on screen — and it never brings a
+ * deep-linked page into view.
+ *
+ * On sidebar clicks we remember the scroll position at click time. After
+ * Starlight’s restore we put that position back, so an already-visible target
+ * does not move. Deep links (no click memory) only scroll when the current
+ * page is outside the pane, and then only by the minimum needed.
+ */
+---
+
+<Default><slot /></Default>
+
+<script is:inline aria-hidden="true">
+	(() => {
+		const storageKey = 'sl-sidebar-click-scroll';
+		const sidebar = document.getElementById('starlight__sidebar');
+		if (!(sidebar instanceof HTMLElement)) return;
+
+		const isVisible = (el) => {
+			const pane = sidebar.getBoundingClientRect();
+			const link = el.getBoundingClientRect();
+			// Allow 1px of subpixel rounding at the pane edges.
+			return link.top >= pane.top - 1 && link.bottom <= pane.bottom + 1;
+		};
+
+		const ensureVisible = (el) => {
+			const pane = sidebar.getBoundingClientRect();
+			const link = el.getBoundingClientRect();
+			if (link.top < pane.top) sidebar.scrollTop -= pane.top - link.top;
+			else if (link.bottom > pane.bottom) sidebar.scrollTop += link.bottom - pane.bottom;
+		};
+
+		// Remember the scroll position before navigation. Capture phase runs
+		// before focus can change the scroll.
+		sidebar.addEventListener(
+			'click',
+			(event) => {
+				if (!(event.target instanceof Element)) return;
+				const link = event.target.closest('a[href]');
+				if (!link || !sidebar.contains(link)) return;
+				try {
+					sessionStorage.setItem(
+						storageKey,
+						JSON.stringify({ scroll: sidebar.scrollTop, href: link.getAttribute('href') }),
+					);
+				} catch {}
+			},
+			true,
+		);
+
+		let fromClick = null;
+		try {
+			fromClick = JSON.parse(sessionStorage.getItem(storageKey) || 'null');
+			sessionStorage.removeItem(storageKey);
+		} catch {}
+
+		if (fromClick && typeof fromClick.scroll === 'number') {
+			sidebar.scrollTop = fromClick.scroll;
+			return;
+		}
+
+		const current = sidebar.querySelector('a[aria-current="page"]');
+		if (current instanceof HTMLElement && !isVisible(current)) ensureVisible(current);
+	})();
+</script>

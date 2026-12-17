@@ -1,0 +1,23 @@
+{
+  "journal_id": "b7e2d1f0-3c4a-4b5d-8e6f-7a8b9c0d1e2f",
+  "entry_id": "e1000000-0000-4000-8000-000000000012",
+  "entry_type": "route",
+  "entry_datetime": "2026-04-06T20:00:00Z",
+  "revision": "2026-04-06T20:00:00Z",
+  "immutable": false,
+  "name": "Urk to southern grounds",
+  "waypoints": [
+    {
+      "id": 1,
+      "name": "Urk harbour exit",
+      "latitude": 52.6633,
+      "longitude": 5.6017
+    },
+    {
+      "id": 2,
+      "latitude": 53.2167,
+      "longitude": 4.8833,
+      "geometry_type": "RHUMB_LINE_LOXODROME"
+    }
+  ]
+}

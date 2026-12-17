@@ -1,0 +1,4 @@
+equipment-inventory.json: valid
+position.json: valid
+temperature.json: valid
+temperature.json: a device measurement must have immutable set to true (rule E5)

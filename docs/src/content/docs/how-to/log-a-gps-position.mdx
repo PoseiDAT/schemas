@@ -1,0 +1,140 @@
+---
+title: Log a GPS position
+description: Record a GPS fix as a device measurement, validate the entry, and submit it to a journal API.
+sidebar:
+  order: 3
+---
+
+import { Code, Steps } from '@astrojs/starlight/components';
+import position from '../../../../examples/entry/device-measurement/position.json?raw';
+import validatePosition from '../../../../samples/log-a-gps-position/validate-position.ts?raw';
+import validOutput from '../../../../samples/log-a-gps-position/output/valid.txt?raw';
+import storedOutput from '../../../../samples/log-a-gps-position/output/stored.txt?raw';
+import againOutput from '../../../../samples/log-a-gps-position/output/again.txt?raw';
+
+Record each GPS fix as a separate [device measurement](/reference/entry/device-measurement/).
+You’ll need the latitude and longitude of the fix and the device ID of the GNSS receiver that reported it.
+If you also need to set up the equipment inventory, [Record a measurement](/tutorials/record-a-measurement/) walks you through both tasks.
+
+## What you need
+
+- Node.js 24 or later.
+- A project with `@poseidat/schemas` installed. The examples use the `poseidat-journal` folder from [Your first journal](/tutorials/first-journal/).
+- The local receiver from [Build a small receiver](/tutorials/build-a-receiver/) or your own journal API.
+
+The `curl` examples use the local receiver, which implements four routes and doesn’t require a token.
+If your API follows the [recommended HTTP interface](/journal-api/http-interface/), replace `http://localhost:3000` with its base URL.
+Include the `Authorization: Bearer <token>` header in every request except `GET /system/version`. See [Authentication](/journal-api/http-interface/#authentication).
+
+## Steps
+
+<Steps>
+
+1. Save the following entry as `measurements/position.json`:
+
+   <Code code={position} lang="json" title="measurements/position.json" />
+
+   Set `entry_type` to `device-measurement`. Inside `value`, pair `type: "POSITION"` with the `position` payload.
+   The schema requires exactly one payload, but it doesn’t check that the payload matches `type`. Check that pairing in your code.
+
+   Use the `journal_id` of an existing journal. Only the operator can create journals ([rule J1](/journal-api/requirements/#j1-administrative-provisioning)).
+   The local receiver loads the example journal from its `journals` folder.
+
+2. Fill in `position` with the receiver’s readings. Only `latitude` and `longitude` are required:
+
+   | Field | Required | Unit or values |
+   | --- | --- | --- |
+   | `latitude` | yes | A number, in decimal degrees in this example |
+   | `longitude` | yes | A number, in decimal degrees in this example |
+   | `course_made_good` | no | Direction of travel in degrees |
+   | `speed_over_ground` | no | Speed in meters per second (m/s), not knots |
+   | `fix_quality` | no | [GNSS fix quality](/reference/enum/gnss-fix-quality/): `INVALID`, `GPS_FIX`, or `DGPS_FIX` |
+   | `fix_type` | no | [GNSS fix type](/reference/enum/gnss-fix-type/): `NOT_AVAILABLE`, `2D_FIX`, or `3D_FIX` |
+   | `number_of_satellites` | no | Number of satellites used for the fix |
+
+   The schema doesn’t specify units for latitude or longitude. All the examples on this site use decimal degrees.
+   For `fix_quality`, NMEA codes 0, 1, and 2 correspond to `INVALID`, `GPS_FIX`, and `DGPS_FIX`, respectively.
+   The [Position](/reference/core/measurement/position/) reference lists five more optional fields, including `hdop` and `antenna_altitude`. The schema rejects unlisted fields.
+
+3. Check the IDs, timestamps, and immutability of each measurement:
+
+   - Use the GNSS receiver’s `device_id` from the journal’s [equipment inventory](/reference/entry/equipment-inventory/).
+     An unknown ID makes the reading hard to trace. The schema doesn’t check the inventory, and the API isn’t required to, so verify the ID yourself.
+     See [Create the equipment inventory](/how-to/create-the-equipment-inventory/) to add the receiver.
+   - Set `immutable` to `true`. The API must reject a measurement with `immutable` set to `false` ([rule E5](/journal-api/requirements/#e5-immutability)).
+   - Give each fix a new `entry_id` (a version 4 UUID). Use UTC for `entry_datetime` and `revision`.
+
+   In Node.js, use `randomUUID()` for the ID and `toISOString()` for a UTC timestamp:
+
+   ```ts
+   import { randomUUID } from 'node:crypto';
+
+   const entryId = randomUUID();
+   const now = new Date().toISOString();
+   ```
+
+4. Validate the measurement. First, check that `entry_type` in the JSON file is `device-measurement`.
+   The `DeviceMeasurementEntry` constructor overwrites this field, so the script won’t catch a missing or incorrect type.
+
+   Create `validate-position.ts` in `poseidat-journal`:
+
+   <Code code={validatePosition} lang="ts" title="validate-position.ts" />
+
+   Run the script:
+
+   ```bash
+   node validate-position.ts
+   ```
+
+   When the entry passes schema validation, `validate()` returns an empty array and the script prints:
+
+   <Code code={validOutput} lang="text" />
+
+   If the script reports errors, see [Validate an entry](/how-to/validate-an-entry/) for help interpreting them.
+
+5. Submit the measurement. If you’re using your own API, skip the local setup and go straight to the `POST` request.
+
+   If the local receiver already has this position, the next submission will count as a duplicate. To repeat the example from scratch, stop the receiver with Ctrl+C. **Stopping it clears all entries, including the inventory.**
+
+   If the receiver isn’t running, start it from `poseidat-journal` in a second terminal:
+
+   ```bash
+   node server.ts
+   ```
+
+   Leave the receiver running. Back in the first terminal, send the measurement to `POST /journals/entries`:
+
+   ```bash
+   curl -s -X POST -H "Content-Type: application/json" --data @measurements/position.json http://localhost:3000/journals/entries
+   ```
+
+   The receiver stores the measurement and returns HTTP 200:
+
+   <Code code={storedOutput} lang="json" />
+
+</Steps>
+
+## Submit the same measurement again
+
+If the connection drops after the API stores a measurement, you might never receive the response.
+To simulate a retry, send the same file again without changing `entry_id` or `revision`:
+
+```bash
+curl -s -X POST -H "Content-Type: application/json" --data @measurements/position.json http://localhost:3000/journals/entries
+```
+
+The API recognizes the `entry_id` and `revision` pair and rejects the duplicate with HTTP 400 ([rule E3](/journal-api/requirements/#e3-duplicate-revision)):
+
+<Code code={againOutput} lang="json" />
+
+The `error.rule` field is specific to the local receiver. The recommended HTTP interface doesn’t require it.
+On this retry, a buffered client such as the on-board uploader treats the 400 response as confirmation that the measurement was already delivered. See [Retry behavior for buffered clients](/journal-api/http-interface/#retry-behavior-for-buffered-clients).
+
+## Related pages
+
+- [Create the equipment inventory](/how-to/create-the-equipment-inventory/) shows how to assign device IDs.
+- [Record a measurement](/tutorials/record-a-measurement/) walks you through an inventory and two measurements.
+- [The journal and its entries](/explanation/journal-and-entries/#measurements) explains how measurements fit into a journal.
+- [Device measurement](/reference/entry/device-measurement/), [Measurement value](/reference/core/measurement/measurement-value/), and [Position](/reference/core/measurement/position/) list the available fields.
+- [Recommended HTTP interface](/journal-api/http-interface/) lists the routes and status codes.
+- [Remove an entry](/how-to/remove-an-entry/) shows how to archive an incorrect measurement so it no longer appears in default results.

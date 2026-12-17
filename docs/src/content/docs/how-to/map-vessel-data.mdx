@@ -1,0 +1,88 @@
+---
+title: Map your own vessel data to a journal
+description: Map fields from an existing vessel record to the PoseiDAT schema, convert numbers and dates, and validate the resulting journal.
+sidebar:
+  order: 7
+---
+
+import { Code, Steps } from '@astrojs/starlight/components';
+import toJournal from '../../../../samples/map-vessel-data/to-journal.ts?raw';
+import vesselRecord from '../../../../samples/map-vessel-data/vessel-record.json?raw';
+import journalOutput from '../../../../samples/map-vessel-data/output/journal.txt?raw';
+
+If you already store vessel details in another system, you can reuse them to create a PoseiDAT [journal](/reference/core/journal/).
+This guide builds on [Create a journal](/how-to/create-a-journal/) and shows how to handle differences in field names and formats.
+
+Save this sample record as `vessel-record.json`:
+
+<Code code={vesselRecord} lang="json" title="vessel-record.json" />
+
+Renaming fields is only part of the mapping. Here, `grossTonnage` is a string and `registeredOn` includes a time.
+The [Vessel](/reference/core/vessel/) schema expects a number and a date, respectively. It also rejects the `null` value in `callSign` and has no field for `costCentre`.
+
+<Steps>
+
+1. Match each field in your record to a field in the Vessel schema.
+
+   | Field of the record | Property of the Vessel schema | Type |
+   |---|---|---|
+   | `vesselName` | `name` | text |
+   | `flag` | `flag_state` | text |
+   | `hullNo` | `hull_number` | text |
+   | `callSign` | `call_sign` | text |
+   | `grossTonnage` | `gross_tonnage` | number |
+   | `lengthOverAll` | `full_length` | number |
+   | `registeredOn` | `registration_date` | date |
+   | `costCentre` | none | not used |
+
+   Make sure your record supplies values for all three required fields: `name`, `hull_number`, and `flag_state`.
+
+2. Skip empty and unmapped fields.
+   The script leaves out `callSign` because it’s `null` and `costCentre` because it has no mapping.
+   It also skips missing values and strings that are empty or contain only whitespace.
+
+3. Convert each value to the expected type.
+
+   - For `gross_tonnage` and `full_length`, convert numeric strings such as `"402"` to numbers such as `402`. If the conversion fails, the script keeps the original value so validation can flag it.
+   - For `registration_date`, the script takes the first ten characters of the timestamp. This turns `2012-05-14T00:00:00Z` into `2012-05-14`.
+   - For text fields, the script converts the value to a string.
+
+4. Generate a `journal_id` once and store it with the vessel record. In Node.js, use `randomUUID()` from `node:crypto`:
+
+   ```ts
+   import { randomUUID } from 'node:crypto';
+
+   const journalId = randomUUID();
+   ```
+
+   Reuse the ID each time you export the same journal. A new ID identifies a different journal.
+   The example uses a fixed ID so you can compare your output with the sample below.
+
+5. Create `to-journal.ts` in the same folder as `vessel-record.json`.
+   The script calls `toJournal()` to map the fields, prints the resulting journal, and validates it:
+
+   <Code code={toJournal} lang="ts" title="to-journal.ts" />
+
+   Use Node.js 24 or later with `"type": "module"` in `package.json`, as in [Your first journal](/tutorials/first-journal/).
+   Run the script:
+
+   ```bash
+   node to-journal.ts
+   ```
+
+   <Code code={journalOutput} lang="text" />
+
+</Steps>
+
+If `validate()` reports errors, fix the mapping or the source record and run the script again.
+Once validation passes, send the journal document to the API operator. Only the operator can create the journal ([rule J1](/journal-api/requirements/#j1-administrative-provisioning)).
+
+Until the first `vessel-registration` entry, the API returns placeholders to show that the vessel details are unavailable.
+After that, it returns the details from the latest revision of that entry ([rule J3](/journal-api/requirements/#j3-derived-vessel-identity)).
+
+## Related pages
+
+- [Create a journal](/how-to/create-a-journal/) uses fixed values instead of a source record.
+- [Validate an entry](/how-to/validate-an-entry/) explains how to interpret errors from `validate()`.
+- [Vessel](/reference/core/vessel/) lists the available vessel fields.
+- [Journal](/reference/core/journal/) describes the journal document.

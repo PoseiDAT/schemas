@@ -1,0 +1,3 @@
+equipment-inventory.json: valid
+position.json: valid
+temperature.json: valid

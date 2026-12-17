@@ -1,0 +1,67 @@
+---
+title: Store entries and read the latest revision
+description: Store each revision as a complete document, enforce the entry lifecycle rules, and return the latest revision or the full history.
+sidebar:
+  order: 8
+---
+
+import { Code } from '@astrojs/starlight/components';
+import store from '../../../../samples/build-a-receiver/store.ts?raw';
+
+Store each revision of an [entry](/reference/core/base-entry/) as a separate record. That way you can return the latest revision when someone requests the entry and still show exactly what changed over time.
+
+Create `store.ts` in your receiver’s folder. This is the same file used in [Build a small receiver](/tutorials/build-a-receiver/).
+It keeps entries in memory and loses them when the process stops. For permanent retention, you’ll need durable storage.
+
+<Code code={store} lang="ts" title="store.ts" />
+
+Validate each entry against its schema before calling `add`. The schema describes a single document. The [requirements for a journal API](/journal-api/requirements/) determine whether you can accept it given what’s already in the journal.
+
+Use these steps to adapt the sample to your own store:
+
+1. **Preserve the submitted document.** Store the entire entry as submitted ([rule E1](/journal-api/requirements/#e1-submission)). The sample uses `StoredEntry.entry`; a database could use a JSON column.
+
+   The sample keeps a reference to the original object and returns references to stored records. If a caller changes one of those objects, it can change the stored data. Protect the records in your own implementation, for example by making deep copies on both writes and reads.
+
+2. **Make the fields you query easy to search.** Copy `journal_id`, `entry_id`, `entry_type`, `entry_datetime`, `revision`, and `immutable` into separate fields or columns alongside the document. Leave `entry_datetime` unset if the client omitted it.
+
+3. **Compare timestamps as instants, not strings.** Clients must submit UTC timestamps in RFC 3339 format, such as `2021-03-08T15:00:00Z`. The sample also recognizes other offsets. For example, `2021-03-08T17:00:00+02:00` represents the same instant.
+
+   The sample uses `Date.parse`, which has millisecond precision. Two revisions less than a millisecond apart can compare equal. If your clients send finer timestamps, preserve that precision when you compare, sort, and index revisions.
+
+4. **Check each submission before appending it.** [Rule E2](/journal-api/requirements/#e2-append-only-correction) requires permanent retention of every revision. Insert a new record for a correction. Never update or delete the previous one. The in-memory sample demonstrates the checks, but it can’t meet the retention requirement.
+
+   `add` starts with two checks specific to this receiver. It rejects a `revision` without an explicit offset or one it can’t parse (`unreadable-revision`), then checks whether another journal already uses the `entry_id` (`other-journal`). These rejections carry a reason rather than a rule identifier.
+
+   Next, `add` checks the following rules and returns the first one that fails:
+
+   - [E3](/journal-api/requirements/#e3-duplicate-revision): Reject a duplicate pair of `entry_id` and `revision`, even if the document has changed. In a database, enforce this with a unique key on the identifier and timestamp.
+   - [E5](/journal-api/requirements/#e5-immutability): Reject further submissions if any stored revision is immutable. Also reject a `device-measurement` with `immutable: false`.
+   - [E4](/journal-api/requirements/#e4-no-back-dating): Reject a revision older than the latest revision of that entry.
+   - [E6](/journal-api/requirements/#e6-singleton-entry-types): Allow at most one `vessel-registration` and one `equipment-inventory` per journal. Each can have multiple revisions, but they must share the same `entry_id` for that type.
+
+   The requirements don’t prescribe this order. Checking E3 first means the sample reports a repeat upload as a duplicate even when the entry is immutable.
+
+5. **Choose the right read for the caller.**
+
+   - `latest(entryId)` returns the latest revision of one entry, or `undefined` for an unknown ID ([rule E2](/journal-api/requirements/#e2-append-only-correction)).
+   - `revisions(entryId)` returns that entry’s history, oldest revision first.
+   - `list(journalId)` returns each revision as a separate item ([rule Q2](/journal-api/recommended-capabilities/#q2-revision-semantics-in-reads)). The sample lists them in the order it accepted them.
+
+6. **Consider keeping rejected submissions separately.** For entries that fail schema validation, this is a recommendation, not a requirement ([rule V4](/journal-api/requirements/#v4-rejected-payload-retention)).
+   The sample’s `reject` method saves the submission, the reason, and any validation errors so an operator can investigate or reprocess it. For a lifecycle rejection such as E5, the error list is empty.
+
+7. **Track archive status by `entry_id`.** `archive` marks all revisions of an entry without changing any document and rejects a second archive request ([rule E7](/journal-api/requirements/#e7-archiving)). In a database, use a separate column or table. [Revisions and archiving](/explanation/revisions-and-archiving/) explains why the flag belongs outside the document.
+
+   `list` excludes archived entries unless you set `includeArchived: true`. Both `latest` and `revisions` ignore the flag, so check `isArchived` before returning data to a client. Exclude archived entries by default, but let callers explicitly include them in listings and revision histories.
+
+   The rules don’t specify how to handle later submissions for an archived entry. The sample still counts archived entries when checking E3 through E6. If it accepts a new revision, that revision stays archived too.
+
+## Related pages
+
+- [Build a small receiver](/tutorials/build-a-receiver/) uses this store in a working service.
+- [Requirements](/journal-api/requirements/) defines the rules for a journal API.
+- [Revisions and archiving](/explanation/revisions-and-archiving/) explains how revisions, immutability, and archive status interact.
+- [Base entry](/reference/core/base-entry/) lists the fields shared by all entry types.
+- [Validate an entry](/how-to/validate-an-entry/) shows how to check a document before storing it.
+- [Correct an entry](/how-to/correct-an-entry/) and [Remove an entry](/how-to/remove-an-entry/) show how to try both operations against the sample receiver.

@@ -1,0 +1,4 @@
+arrival.json: valid
+departure.json: unknown entry type "depart"
+end-of-fishing.json: valid
+fishing-activity.json: valid

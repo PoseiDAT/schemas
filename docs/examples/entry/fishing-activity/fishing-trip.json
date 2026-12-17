@@ -1,0 +1,36 @@
+{
+  "journal_id": "6f1c2a52-8d3b-4a0e-9c1f-5b7e2d4a9c10",
+  "entry_id": "2c1d6f3b-8e25-4a7c-8b4f-3d9e6a2b8c02",
+  "entry_type": "fishing-activity",
+  "revision": "2021-03-08T11:30:00Z",
+  "immutable": false,
+  "trip": {
+    "date": "2021-03-08T11:30:00Z",
+    "trip_nr": "2021-011",
+    "record_nr": "2"
+  },
+  "tow": {
+    "activity_date_start": "2021-03-08T08:00:00Z",
+    "activity_date_end": "2021-03-08T10:30:00Z",
+    "zone": {
+      "economical_zone": "NLD",
+      "fao_area": "27",
+      "fao_subarea": "4",
+      "fao_division": "c",
+      "ices_rectangle": "33F2"
+    },
+    "fishing_gear": {
+      "code": "TBB"
+    },
+    "catches": [
+      {
+        "code": "PLE",
+        "weight": 320
+      },
+      {
+        "code": "SOL",
+        "weight": 45
+      }
+    ]
+  }
+}

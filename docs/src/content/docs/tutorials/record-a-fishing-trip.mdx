@@ -1,0 +1,137 @@
+---
+title: Record a fishing trip
+description: Record SeaDragon’s fishing trip in four entries and validate each one against its schema with the PoseiDAT npm package.
+sidebar:
+  order: 3
+---
+
+import { Code, Steps } from '@astrojs/starlight/components';
+import departure from '../../../../examples/entry/departure/fishing-trip.json?raw';
+import fishingActivity from '../../../../examples/entry/fishing-activity/fishing-trip.json?raw';
+import endOfFishing from '../../../../examples/entry/end-of-fishing/fishing-trip.json?raw';
+import arrival from '../../../../examples/entry/arrival/fishing-trip.json?raw';
+import validateTrip from '../../../../samples/record-a-fishing-trip/validate-trip.ts?raw';
+import departureOnlyOutput from '../../../../samples/record-a-fishing-trip/output/departure-only.txt?raw';
+import validOutput from '../../../../samples/record-a-fishing-trip/output/valid.txt?raw';
+import unknownTypeOutput from '../../../../samples/record-a-fishing-trip/output/unknown-type.txt?raw';
+
+Record a trip for `SeaDragon` in four entries: departure, fishing activity, end of fishing, and arrival.
+You’ll write a script that picks the right schema for each entry and reports the result for each file.
+Allow about 20 minutes.
+
+## What you need
+
+- Node.js 24 or later.
+- The `poseidat-journal` folder from [Record a measurement](/tutorials/record-a-measurement/).
+
+## Steps
+
+<Steps>
+
+1. From `poseidat-journal`, create a folder for the trip entries:
+
+   ```bash
+   mkdir trip
+   ```
+
+   `SeaDragon` leaves Urk (`NLURK`) at 04:00 UTC on 8 March. Record the departure in `trip/departure.json`:
+
+   <Code code={departure} lang="json" title="trip/departure.json" />
+
+   You’ll recognize the five required [base properties](/reference/core/base-entry/) from lesson 2: `journal_id`, `entry_id`, `entry_type`, `revision`, and `immutable`.
+   The `journal_id` links the departure to the journal you created in lesson 1.
+
+   Look at the `trip` object. All four entries share the same `trip_nr` (`2021-011`), but each has a unique `record_nr` within that trip. The departure is record `1`.
+
+   In a [departure](/reference/entry/departure/) entry, `anticipated_activity` describes what the crew plans to do. `FIS` means fishing.
+
+   This departure sets `immutable` to `true`, so the journal must reject any later revision. You’ll see what happens if you try to change the departure in lesson 4. For the underlying rules, see [Revisions and archiving](/explanation/revisions-and-archiving/).
+
+2. Create `validate-trip.ts` in `poseidat-journal`:
+
+   <Code code={validateTrip} lang="ts" title="validate-trip.ts" />
+
+   The script reads each `.json` file in `trip` and uses `entry_type` to select the class that validates it against the corresponding schema.
+   The order matters: each constructor overwrites `data.entry_type` with its own type, so the script checks the original value first.
+
+   The script validates each entry independently. It doesn’t check whether the trip is complete, whether the entries share a trip number, or whether their record numbers are unique.
+
+   Run the script with just the departure in `trip`:
+
+   ```bash
+   node validate-trip.ts
+   ```
+
+   You should see one result:
+
+   <Code code={departureOnlyOutput} lang="text" />
+
+3. Record the crew’s tow in `trip/fishing-activity.json`:
+
+   <Code code={fishingActivity} lang="json" title="trip/fishing-activity.json" />
+
+   A [fishing activity](/reference/entry/fishing-activity/) entry records one tow. Here, the crew used a beam trawl (`TBB`) in the southern North Sea from 08:00 to 10:30 UTC.
+   Along with the start and end times, zone, and gear, `tow` lists two catches. Each catch has a species code and a weight in kilograms.
+
+   Unlike the departure, this entry sets `immutable` to `false`. In lesson 4, you’ll correct one of the weights by writing a new revision. The journal keeps both revisions.
+
+4. The crew finishes fishing on 11 March. Create `trip/end-of-fishing.json`:
+
+   <Code code={endOfFishing} lang="json" title="trip/end-of-fishing.json" />
+
+   The next morning, `SeaDragon` returns to Urk. Record the arrival in `trip/arrival.json`:
+
+   <Code code={arrival} lang="json" title="trip/arrival.json" />
+
+   The [end of fishing](/reference/entry/end-of-fishing/) entry includes just the base properties, the `trip` object, and `activity_date`.
+   The [arrival](/reference/entry/arrival/) entry also identifies the port and the reason for returning. `LAN` means the crew is landing the catch.
+
+5. Run the script with all four files in `trip`:
+
+   ```bash
+   node validate-trip.ts
+   ```
+
+   The script prints one line per entry in filename order, so arrival appears before departure:
+
+   <Code code={validOutput} lang="text" />
+
+6. Try an unrecognized entry type. In `trip/departure.json`, change `entry_type` from `departure` to `depart` and rerun the script:
+
+   ```bash
+   node validate-trip.ts
+   ```
+
+   The script has no class for `depart`, so it reports an unknown entry type and continues with the remaining files:
+
+   <Code code={unknownTypeOutput} lang="text" />
+
+   Restore `entry_type` to `departure` and run the script again:
+
+   ```bash
+   node validate-trip.ts
+   ```
+
+   All four entries pass schema validation again:
+
+   <Code code={validOutput} lang="text" />
+
+</Steps>
+
+## What you learned
+
+- `journal_id` identifies the journal. Within a trip, all entries share a `trip_nr` and each has its own `record_nr`.
+- Use `entry_type` to choose the right class and schema before calling the constructor.
+- Validating individual entries doesn’t establish that they form a complete, consistent trip.
+- A journal must reject later revisions of an entry once `immutable` is `true`.
+
+## Next lesson
+
+In [Correct an entry](/tutorials/correct-an-entry/), you’ll fix a catch weight without overwriting the original fishing activity.
+
+## Related pages
+
+- See how entries fit together in [The journal and its entries](/explanation/journal-and-entries/).
+- For the rules behind `revision` and `immutable`, see [Revisions and archiving](/explanation/revisions-and-archiving/).
+- Compare the shared fields in [Base entry](/reference/core/base-entry/) with the fields specific to [Departure](/reference/entry/departure/) and [Fishing activity](/reference/entry/fishing-activity/).
+- [Validate an entry](/how-to/validate-an-entry/) walks through validation for a single document.

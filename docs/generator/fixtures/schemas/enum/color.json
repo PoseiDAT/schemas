@@ -1,0 +1,8 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://poseidat.org/schema/enum/color.json",
+  "title": "Color",
+  "description": "The color of a thing.",
+  "type": "string",
+  "enum": ["RED", "GRN"]
+}

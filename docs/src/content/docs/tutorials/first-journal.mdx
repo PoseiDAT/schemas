@@ -1,0 +1,106 @@
+---
+title: Your first journal
+description: Set up a Node.js project and validate SeaDragon’s journal with the PoseiDAT npm package.
+sidebar:
+  order: 1
+---
+
+import { Code, Steps } from '@astrojs/starlight/components';
+import journal from '../../../../examples/core/journal/minimal.json?raw';
+import validateJournal from '../../../../samples/first-journal/validate-journal.ts?raw';
+import validOutput from '../../../../samples/first-journal/output/valid.txt?raw';
+import missingHullNumberOutput from '../../../../samples/first-journal/output/missing-hull-number.txt?raw';
+
+Create a [journal](/reference/core/journal/) for `SeaDragon` and write a short validation script in TypeScript.
+You’ll then remove the vessel’s hull number to see how the validator reports a missing field.
+Allow about 15 minutes.
+
+## What you need
+
+- Node.js 24 or later. To see your version, run `node --version`.
+- A terminal and a text editor.
+
+## Steps
+
+<Steps>
+
+1. Create an empty project folder, configure the project to use ES modules, and install `@poseidat/schemas`:
+
+   ```bash
+   mkdir poseidat-journal
+   cd poseidat-journal
+   npm init -y
+   npm pkg set type=module
+   npm install @poseidat/schemas
+   ```
+
+   npm also installs [Ajv](https://ajv.js.org/), the library PoseiDAT uses to validate JSON documents against their schemas.
+
+2. Create `journal.json` in `poseidat-journal`:
+
+   <Code code={journal} lang="json" title="journal.json" />
+
+   Each journal belongs to one vessel. The [vessel](/reference/core/vessel/) object identifies `SeaDragon` by name, flag state, and hull number.
+
+   Keep the example `journal_id` so the entries in later lessons point to this journal. When you create your own journals, generate a fresh ID for each one with `randomUUID` from `node:crypto`.
+
+   This local file includes the vessel details directly. On a server, an administrator creates the journal outside the client-facing API ([rule J1](/journal-api/requirements/#j1-administrative-provisioning)).
+   The API marks the vessel details as unavailable until it receives a `vessel-registration` entry. After that, it gets them from the latest revision of that entry ([rule J3](/journal-api/requirements/#j3-derived-vessel-identity)).
+
+3. Create `validate-journal.ts` alongside `journal.json`:
+
+   <Code code={validateJournal} lang="ts" title="validate-journal.ts" />
+
+   The script reads `journal.json` from its own folder and passes the parsed JSON to the `Journal` constructor.
+   `validate()` returns an array of errors. An empty array means the journal matches the schema.
+
+4. Run the script:
+
+   ```bash
+   node validate-journal.ts
+   ```
+
+   You should see one line:
+
+   <Code code={validOutput} lang="text" />
+
+5. In `journal.json`, delete the `hull_number` line and the comma after `"NLD"` on the preceding line.
+   That leaves you with valid JSON but a missing required field. Run the script again:
+
+   ```bash
+   node validate-journal.ts
+   ```
+
+   The script prints one line per error:
+
+   <Code code={missingHullNumberOutput} lang="text" />
+
+   The first part of the line is Ajv’s `message`. The JSON that follows is `params`, where `missingProperty` identifies `hull_number` as the missing field.
+
+   Restore the comma and the `hull_number` line, then rerun the script:
+
+   ```bash
+   node validate-journal.ts
+   ```
+
+   The journal passes validation again:
+
+   <Code code={validOutput} lang="text" />
+
+</Steps>
+
+## What you learned
+
+- A journal belongs to one vessel. Its `journal_id` links the entries you’ll write to that journal.
+- `journal.validate()` checks the document against the journal schema and returns an empty array on success.
+- If validation fails, read `message` for a description of each error and `params` for details such as the missing field name.
+
+## Next lesson
+
+In [Record a measurement](/tutorials/record-a-measurement/), you’ll list the equipment on board `SeaDragon` and log two readings from its devices.
+
+## Related pages
+
+- See how entries fit together in [The journal and its entries](/explanation/journal-and-entries/).
+- Look up the fields in [Journal](/reference/core/journal/) and [Vessel](/reference/core/vessel/).
+- [Create a journal](/how-to/create-a-journal/) directly in TypeScript.
