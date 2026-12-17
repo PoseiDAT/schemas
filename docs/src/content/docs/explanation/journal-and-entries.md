@@ -79,6 +79,7 @@ A journal holds at most one `equipment-inventory` entry, and the journal API mus
 The one entry is still revisable: when equipment is installed, replaced, or decommissioned, a new revision of the entry records the change, and the latest revision is the current equipment of the vessel.
 Event entries can refer to equipment, for example for sensor data.
 For that reason, equipment should never be removed from the inventory, but marked with a status instead, for example installed or replaced.
+The guide [Create the equipment inventory](/how-to/create-the-equipment-inventory/) shows how to write, submit, and change the inventory.
 
 ### Vessel registration
 

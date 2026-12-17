@@ -2,7 +2,7 @@
 title: Log a GPS position
 description: Write the position of a GNSS receiver as a device measurement, validate it, and submit it to a journal API.
 sidebar:
-  order: 1
+  order: 2
 ---
 
 import { Code, Steps } from '@astrojs/starlight/components';
@@ -57,6 +57,7 @@ That receiver has four routes of the [recommended HTTP interface](/journal-api/h
      It should hold the `device_id` of a device in the [equipment inventory](/reference/entry/equipment-inventory/) of the journal, so that the measurement stays traceable to its hardware.
      Schema validation does not check this, and the rules do not ask a journal API to check it, but producers and consumers of the data should treat a `device_id` that names no device as a data-quality defect.
      In the example, the device is the GNSS receiver of the inventory of the lesson.
+     [Create the equipment inventory](/how-to/create-the-equipment-inventory/) shows how to write and submit the inventory.
    - `immutable` is `true`, because a device measurement is always immutable.
      A journal API must reject a measurement with `immutable` set to `false` ([rule E5](/journal-api/requirements/#e5-immutability)).
    - Each new measurement gets a new `entry_id`, a UUID of version 4, and `entry_datetime` and `revision` are times in UTC.
@@ -123,6 +124,7 @@ A buffered client, such as the on-board uploader, treats the status 400 as "alre
 
 ## Related pages
 
+- [Create the equipment inventory](/how-to/create-the-equipment-inventory/) writes the inventory that gives each device its `device_id`.
 - [Record a measurement](/tutorials/record-a-measurement/) is the lesson that writes an equipment inventory and two measurements.
 - [The journal and its entries](/explanation/journal-and-entries/#measurements) explains the basics of a measurement.
 - [Device measurement](/reference/entry/device-measurement/), [Measurement value](/reference/core/measurement/measurement-value/), and [Position](/reference/core/measurement/position/) list all the properties.

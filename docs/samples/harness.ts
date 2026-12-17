@@ -26,7 +26,8 @@ export interface ReaderFolder {
   put(readerPath: string, repoPath: string): void;
   write(readerPath: string, content: string): void;
   remove(readerPath: string): void;
-  run(file: string, options?: { cwd?: string; env?: Record<string, string> }): RunResult;
+  /** Runs a file of the folder with Node.js. `args` are the arguments after the file, as the reader types them. */
+  run(file: string, options?: { cwd?: string; env?: Record<string, string>; args?: string[] }): RunResult;
   start(file: string, env?: Record<string, string>): Promise<{ stop(): Promise<void>; stdout(): string }>;
   dispose(): void;
 }
@@ -154,7 +155,7 @@ export function makeReaderFolder(): ReaderFolder {
       rmSync(inFolder(readerPath));
     },
     run(file, options = {}) {
-      const result = spawnSync(process.execPath, [inFolder(file)], {
+      const result = spawnSync(process.execPath, [inFolder(file), ...(options.args ?? [])], {
         cwd: options.cwd ?? dir,
         env: { ...process.env, ...options.env },
         encoding: 'utf8',

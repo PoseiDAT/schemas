@@ -1,0 +1,7 @@
+{
+  "code": 409,
+  "message": "The journal already has an entry of this type.",
+  "error": {
+    "rule": "E6"
+  }
+}

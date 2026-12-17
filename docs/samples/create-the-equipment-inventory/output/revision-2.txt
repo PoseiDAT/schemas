@@ -1,0 +1,10 @@
+The inventory is valid.
+Main GNSS (GNSS)
+  a2f5d8a3-7c4a-4e96-8d1f-3a8b6c9e2d12  GNSS receiver (RECEIVER)
+  a3a6e9b4-8d5b-4fa7-9e2a-4b9c7d0f3e13  Bridge chart display (DISPLAY)
+Main engine (ENGINE)
+  b2d8a1b6-0f7d-4b19-a04c-6d1e9f2b5a22  Engine coolant temperature sensor (SENSOR)
+  b3e9b2c7-1a8e-4c2a-b15d-7e2f0a3c6b23  Fuel econometer (ECONOMETER)
+Fish hold scale (SCALE)
+  c2a1d4e9-3c0a-4e4c-b37f-9a4b2c5e8d32  Scale weighing sensor (SCALE)
+  c3b2e5fa-4d1b-4f5d-848a-0b5c3d6f9e33  Scale operator display (DISPLAY)

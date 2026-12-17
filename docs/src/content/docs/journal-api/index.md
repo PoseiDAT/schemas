@@ -18,6 +18,7 @@ In practice, device measurements make up most of the data in a journal, because 
 A [device measurement](/reference/entry/device-measurement/) records a physical observation of one device, for example a temperature or a position, and it is always immutable ([rule E5](/journal-api/requirements/#e5-immutability)).
 [Measurements](/explanation/journal-and-entries/#measurements) explains the basics of a measurement.
 The lesson [Record a measurement](/tutorials/record-a-measurement/) writes and validates two measurements, and the guide [Log a GPS position](/how-to/log-a-gps-position/) writes one position and submits it to a journal API.
+The guide [Create the equipment inventory](/how-to/create-the-equipment-inventory/) writes the inventory that lists the devices of the measurements.
 
 ## Reading order
 

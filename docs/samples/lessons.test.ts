@@ -1215,6 +1215,229 @@ function guideOutput(guide: string, name: string): string {
   return `samples/${guide}/output/${name}`;
 }
 
+// The guide "Create the equipment inventory".
+
+const inventoryGuide = 'create-the-equipment-inventory';
+const inventoryPage = 'how-to/create-the-equipment-inventory.mdx';
+const inventoryExample = 'examples/entry/equipment-inventory/gnss-and-engine.json';
+const inventoryRevision2Example = 'examples/entry/equipment-inventory/gnss-and-engine-revision-2.json';
+const inventoryRevision2 = 'equipment-inventory-revision-2.json';
+const uuidV4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+interface InventoryDevice { device_id: string; name: string; [key: string]: unknown }
+interface InventoryEquipment { equipment_id: string; name: string; devices: InventoryDevice[]; [key: string]: unknown }
+
+/** The equipment of an inventory document. */
+function equipmentOf(inventory: Record<string, unknown>): InventoryEquipment[] {
+  return inventory.equipment as InventoryEquipment[];
+}
+
+/** The reader's folder with the two inventory files and the file of the guide. */
+function inventoryFolder(t: TestContext): ReaderFolder {
+  const folder = makeReaderFolder();
+  t.after(() => folder.dispose());
+  putReaderFiles(folder, lessonFiles, ['measurements/equipment-inventory.json', inventoryRevision2, 'validate-inventory.ts']);
+  return folder;
+}
+
+test('how-to: create the equipment inventory: the requests of the page, in page order', async (t) => {
+  const receiver = await startReceiver(t);
+
+  // Step 5.
+  const stored = await receiver.send('measurements/equipment-inventory.json');
+  assertStored(stored);
+  matchOutput(stored.body, guideOutput(inventoryGuide, 'stored.txt'));
+
+  // The read of the entry gives the document, with each device_id.
+  const first = await receiver.get(`/journals/entries/${inventoryId}`);
+  assert.equal(first.status, 200, first.body);
+  assert.deepEqual(JSON.parse(first.body), readDocsJson(inventoryExample));
+
+  // The receiver does not have the parameter entryType: its list gives the entries of all types.
+  assertStored(await receiver.send('measurements/position.json'));
+  const filtered = await receiver.get(`/journals/entries?journalId=${journalId}&entryType=equipment-inventory`);
+  assert.equal(filtered.status, 200, filtered.body);
+  const types = (JSON.parse(filtered.body) as { items: { entry_type: string }[] }).items.map((item) => item.entry_type);
+  assert.deepEqual(types.sort(), ['device-measurement', 'equipment-inventory']);
+
+  // Change the inventory: the second revision has the same answer as step 5.
+  const revision2 = await receiver.send(inventoryRevision2);
+  assertStored(revision2);
+  assert.equal(revision2.body, stored.body);
+  const latest = await receiver.get(`/journals/entries/${inventoryId}`);
+  assert.deepEqual(JSON.parse(latest.body), readDocsJson(inventoryRevision2Example));
+  // The list gives every revision as a separate item (Q2).
+  const list = await receiver.get(`/journals/entries?journalId=${journalId}`);
+  const items = (JSON.parse(list.body) as { items: { entry_id: string; revision: string }[] }).items;
+  assert.deepEqual(items.filter((item) => item.entry_id === inventoryId).map((item) => item.revision), ['2021-03-08T03:30:00Z', '2021-03-15T10:00:00Z']);
+
+  // A second inventory: another entry_id in the same journal (E6).
+  const second = await sendChanged(receiver, inventoryRevision2, { entry_id: '7b6c1e8a-3d7a-4f2b-9a9e-8c4d1f7a3b07', revision: '2021-03-16T09:00:00Z' });
+  assertRefused(second, 409, 'E6');
+  matchOutput(second.body, guideOutput(inventoryGuide, 'second.txt'));
+  // The journal still has the second revision of the first inventory.
+  assert.deepEqual(JSON.parse((await receiver.get(`/journals/entries/${inventoryId}`)).body), readDocsJson(inventoryRevision2Example));
+});
+
+test('how-to: create the equipment inventory: an inventory with immutable true accepts no equipment change', async (t) => {
+  const receiver = await startReceiver(t);
+  assertStored(await sendChanged(receiver, 'measurements/equipment-inventory.json', { immutable: true }));
+
+  // A later revision of the immutable entry (E5), and an inventory with another entry_id (E6).
+  assertRefused(await receiver.send(inventoryRevision2), 423, 'E5');
+  assertRefused(await sendChanged(receiver, inventoryRevision2, { entry_id: '7b6c1e8a-3d7a-4f2b-9a9e-8c4d1f7a3b07' }), 409, 'E6');
+});
+
+test('how-to: create the equipment inventory: the receiver stores a measurement before the inventory, and of a device that the inventory does not list, with an empty warning', async (t) => {
+  const receiver = await startReceiver(t);
+
+  // The journal has no inventory. assertStored also compares the warning array.
+  assertStored(await receiver.send('measurements/position.json'));
+  assertStored(await receiver.send('measurements/equipment-inventory.json'));
+  // The weighing sensor is a device of the second revision only.
+  const sensor = equipmentOf(readDocsJson(inventoryRevision2Example))[2]?.devices[0]?.device_id;
+  assert.ok(sensor !== undefined && !JSON.stringify(readDocsJson(inventoryExample)).includes(sensor));
+  const next = { entry_id: '3f8e2a6c-5b1d-4c7e-9a0f-1d2e3c4b5a69', device_id: sensor, entry_datetime: '2021-03-08T09:20:00Z', revision: '2021-03-08T09:20:00Z' };
+  assertStored(await sendChanged(receiver, 'measurements/position.json', next));
+});
+
+test('how-to: create the equipment inventory: validate-inventory.ts prints that the inventory is valid, and each device with its device_id', (t) => {
+  const folder = inventoryFolder(t);
+
+  const result = folder.run('validate-inventory.ts');
+  // The file finds the inventory also from another working directory.
+  const elsewhere = folder.run('validate-inventory.ts', { cwd: tmpdir() });
+
+  assert.equal(result.status, 0, result.stderr);
+  const lines = result.stdout.trimEnd().split('\n');
+  assert.equal(lines[0], 'The inventory is valid.');
+  const equipment = equipmentOf(readDocsJson(inventoryExample));
+  const devices = equipment.flatMap((item) => item.devices);
+  assert.equal(lines.length, 1 + equipment.length + devices.length, result.stdout);
+  for (const device of devices) assert.ok(lines.some((line) => line.includes(device.device_id) && line.includes(device.name)), device.name);
+  assert.equal(elsewhere.stdout, result.stdout, elsewhere.stderr);
+  matchOutput(result.stdout, guideOutput(inventoryGuide, 'valid.txt'));
+});
+
+test('how-to: create the equipment inventory: with a path, validate-inventory.ts prints the devices of the scale after the devices of the first revision', (t) => {
+  const folder = inventoryFolder(t);
+
+  const first = folder.run('validate-inventory.ts');
+  const result = folder.run('validate-inventory.ts', { args: [inventoryRevision2] });
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(result.stdout.startsWith(first.stdout), result.stdout);
+  const scale = equipmentOf(readDocsJson(inventoryRevision2Example))[2];
+  assert.equal(scale?.name, 'Fish hold scale');
+  const added = result.stdout.slice(first.stdout.length).trimEnd().split('\n');
+  assert.equal(added.length, 3, result.stdout);
+  for (const device of scale.devices) assert.ok(added.some((line) => line.includes(device.device_id)), device.name);
+  matchOutput(result.stdout, guideOutput(inventoryGuide, 'revision-2.txt'));
+});
+
+test('how-to: create the equipment inventory: an identifier that occurs two times is valid for the schema, and validate-inventory.ts names it', (t) => {
+  const folder = inventoryFolder(t);
+  const inventory = readReaderJson(folder, 'measurements/equipment-inventory.json');
+  const [gnss, engine] = equipmentOf(inventory);
+  assert.ok(gnss?.devices[0] !== undefined && engine?.devices[1] !== undefined);
+  // A copy of a device: the fuel econometer gets the device_id of the GNSS receiver.
+  engine.devices[1].device_id = gnss.devices[0].device_id;
+  folder.write('copy.json', JSON.stringify(inventory));
+
+  const result = folder.run('validate-inventory.ts', { args: ['copy.json'] });
+
+  assert.equal(result.status, 0, result.stderr);
+  const lines = result.stdout.trimEnd().split('\n');
+  assert.equal(lines[0], 'The inventory is valid.');
+  assert.equal(lines[1], `The identifier ${gnss.devices[0].device_id} occurs 2 times.`);
+  // The valid inventory of the guide gets no such line.
+  assert.ok(!folder.run('validate-inventory.ts').stdout.includes('occurs'));
+});
+
+test('how-to: create the equipment inventory: equipment with one device, and a device with a field for its state, are not valid for the schema', (t) => {
+  const folder = inventoryFolder(t);
+  const oneDevice = readReaderJson(folder, 'measurements/equipment-inventory.json');
+  equipmentOf(oneDevice)[0]?.devices.pop();
+  folder.write('one-device.json', JSON.stringify(oneDevice));
+  const withStatus = readReaderJson(folder, 'measurements/equipment-inventory.json');
+  const device = equipmentOf(withStatus)[0]?.devices[0];
+  assert.ok(device !== undefined);
+  device.status = 'replaced';
+  folder.write('with-status.json', JSON.stringify(withStatus));
+
+  const few = folder.run('validate-inventory.ts', { args: ['one-device.json'] });
+  const extra = folder.run('validate-inventory.ts', { args: ['with-status.json'] });
+
+  assert.ok(!few.stdout.includes('The inventory is valid.'), few.stdout);
+  assert.match(few.stdout, /NOT have fewer than 2 items/);
+  assert.ok(!extra.stdout.includes('The inventory is valid.'), extra.stdout);
+  assert.match(extra.stdout, /additionalProperty: 'status'/);
+});
+
+test('how-to: create the equipment inventory: the ts code block of step 2 runs', (t) => {
+  const folder = makeReaderFolder();
+  t.after(() => folder.dispose());
+  const blocks = tsBlocks(readPage(inventoryPage));
+  assert.equal(blocks.length, 1, 'The guide has another number of ts code blocks.');
+  folder.write('step-2.ts', `${blocks[0]}\nconsole.log(equipmentId, deviceId);\n`);
+
+  const result = folder.run('step-2.ts');
+
+  assert.equal(result.status, 0, result.stderr);
+  const [equipmentId = '', deviceId = ''] = result.stdout.trim().split(' ');
+  assert.match(equipmentId, uuidV4);
+  assert.match(deviceId, uuidV4);
+  assert.notEqual(equipmentId, deviceId);
+});
+
+test('how-to: the field tables of the inventory guide agree with the Equipment and Device schemas', () => {
+  const schemaDir = resolve(import.meta.dirname, '..', '..', 'src', 'schema');
+  const readSchema = (path: string) => JSON.parse(readFileSync(join(schemaDir, path), 'utf8')) as { properties: Record<string, { minItems?: number }>; required: string[]; enum: string[]; additionalProperties: boolean };
+  const text = readPage(inventoryPage).text;
+  // A table is a run of lines that start with "|". The two field tables have the columns Field, Required, Values.
+  const tables = (text.match(/(?:^ *\|.*\n)+/gm) ?? []).filter((table) => /^ *\| Field \| Required \| Values \|/.test(table));
+  assert.equal(tables.length, 2, 'The guide has another number of field tables.');
+
+  for (const [index, name] of ['equipment', 'device'].entries()) {
+    const schema = readSchema(`core/equipment/${name}.json`);
+    const codes = readSchema(`enum/${name}-type.json`).enum;
+    const rows = [...(tables[index] ?? '').matchAll(/^ *\| `(\w+)` \| (yes|no) \| (.*) \|$/gm)];
+
+    // The page says that the schema accepts no other field, so the table has every property.
+    assert.deepEqual(rows.map((row) => row[1]).sort(), Object.keys(schema.properties).sort());
+    assert.equal(schema.additionalProperties, false);
+    for (const [, field = '', required, values = ''] of rows) {
+      assert.equal(required === 'yes', schema.required.includes(field), `The column "Required" of ${field} of the ${name} is wrong.`);
+      if (field !== 'type') continue;
+      const named = [...values.matchAll(/`([A-Z0-9_]+)`/g)].map((match) => match[1] ?? '');
+      assert.ok(named.length > 0, `The row "type" of the ${name} names no code.`);
+      for (const code of named) assert.ok(codes.includes(code), `${code} is not a code of the ${name} type.`);
+    }
+  }
+  // "at least two" devices, and "at least one piece of equipment".
+  assert.equal(readSchema('core/equipment/equipment.json').properties.devices?.minItems, 2);
+  assert.equal(readSchema('entry/equipment-inventory.json').properties.equipment?.minItems, 1);
+});
+
+test('how-to: create the equipment inventory: the identifiers on the page are those of the examples', () => {
+  const text = readPage(inventoryPage).text;
+  const inventory = readDocsJson(inventoryExample);
+  const position = readDocsJson('examples/entry/device-measurement/position.json');
+
+  assert.equal(inventory.entry_id, inventoryId);
+  assert.ok(text.includes(`http://localhost:3000/journals/entries/${inventoryId}\n`));
+  assert.ok(text.includes(`journalId=${journalId}&entryType=equipment-inventory`));
+  // Step 6: the position names the GNSS receiver of the inventory.
+  const receiverDevice = equipmentOf(inventory).flatMap((item) => item.devices).find((device) => device.device_id === position.device_id);
+  assert.equal(receiverDevice?.name, 'GNSS receiver');
+  assert.ok(text.includes(`\`${String(position.device_id)}\`, which is the GNSS receiver`));
+  // The second revision keeps the entry, and each identifier of the first revision.
+  const revision2 = readDocsJson(inventoryRevision2Example);
+  for (const key of ['journal_id', 'entry_id', 'entry_type']) assert.equal(revision2[key], inventory[key]);
+  assert.deepEqual(equipmentOf(revision2).slice(0, 2), equipmentOf(inventory));
+  assert.ok(Date.parse(String(revision2.revision)) > Date.parse(String(inventory.revision)));
+});
+
 test('how-to: log a GPS position: the requests of the page, in page order', async (t) => {
   const receiver = await startReceiver(t);
 
@@ -1399,7 +1622,7 @@ for (const [page, success, readerPaths] of guidesWithCode) {
 test('pages: each titled code block of a lesson is a file of the reader folder', () => {
   // The guides about the journal API work in the folder of the lessons, so they use its table.
   const groups = [
-    { pages: [...readPages('tutorials'), readPage('how-to/log-a-gps-position.mdx'), readPage('how-to/correct-an-entry.mdx')], table: lessonFiles },
+    { pages: [...readPages('tutorials'), readPage('how-to/create-the-equipment-inventory.mdx'), readPage('how-to/log-a-gps-position.mdx'), readPage('how-to/correct-an-entry.mdx')], table: lessonFiles },
     { pages: [readPage('how-to/map-vessel-data.mdx')], table: vesselGuideFiles },
   ];
   for (const { pages, table } of groups) {
