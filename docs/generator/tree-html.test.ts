@@ -287,7 +287,7 @@ test('the stylesheet has a rule for every class of the tree, and no rule for a c
 
 test('every class and attribute that the script looks for is in the tree', () => {
   const html = everyForm();
-  const script = read('../public/schema-tree.js');
+  const script = read('../public/property-tree.js');
   const selectors = [...script.matchAll(/(?:querySelector|querySelectorAll|closest)\(\s*'([^']+)'/g)].map(match => match[1]);
   assert.ok(selectors.length >= 5, 'the test found the selectors of the script');
   const classes = selectors.flatMap(selector => [...classesOf(selector)]);
