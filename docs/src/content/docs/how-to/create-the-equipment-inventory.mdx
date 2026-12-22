@@ -1,0 +1,227 @@
+---
+title: Create the equipment inventory
+description: Create and update a vessel’s equipment inventory, submit it to a journal API, and use device IDs to trace measurements back to their source.
+sidebar:
+  order: 2
+---
+
+import { Code, Steps } from '@astrojs/starlight/components';
+import inventory from '../../../../examples/entry/equipment-inventory/gnss-and-engine.json?raw';
+import inventoryRevision2 from '../../../../examples/entry/equipment-inventory/gnss-and-engine-revision-2.json?raw';
+import validateInventory from '../../../../samples/create-the-equipment-inventory/validate-inventory.ts?raw';
+import validOutput from '../../../../samples/create-the-equipment-inventory/output/valid.txt?raw';
+import storedOutput from '../../../../samples/create-the-equipment-inventory/output/stored.txt?raw';
+import revision2Output from '../../../../samples/create-the-equipment-inventory/output/revision-2.txt?raw';
+import secondOutput from '../../../../samples/create-the-equipment-inventory/output/second.txt?raw';
+
+The [equipment inventory](/reference/entry/equipment-inventory/) groups a vessel’s devices by the equipment they belong to.
+Use the same `device_id` in the inventory and in each [device measurement](/reference/entry/device-measurement/) so you can trace a reading back to the receiver or sensor that produced it.
+For a walkthrough that includes two measurements, see [Record a measurement](/tutorials/record-a-measurement/).
+
+## What you need
+
+- Node.js 24 or later.
+- A project with `@poseidat/schemas` installed. The examples use the `poseidat-journal` folder from [Your first journal](/tutorials/first-journal/).
+- The local receiver from [Build a small receiver](/tutorials/build-a-receiver/) or your own journal API.
+
+The `curl` examples use the local receiver, which implements four routes and doesn’t require a token.
+If your API follows the [recommended HTTP interface](/journal-api/http-interface/), replace `http://localhost:3000` with its base URL.
+Include the `Authorization: Bearer <token>` header in every request except `GET /system/version`. See [Authentication](/journal-api/http-interface/#authentication).
+
+## Steps
+
+<Steps>
+
+1. List the vessel’s equipment and the devices that make up each system.
+
+   For example, the GNSS (satellite navigation) system is a piece of equipment. Its receiver and display are separate devices.
+   Measurements refer to individual devices, so list each sensor separately, even when several belong to the same engine.
+
+   Use these fields for each piece of [equipment](/reference/core/equipment/equipment/):
+
+   | Field | Required | Values |
+   | --- | --- | --- |
+   | `equipment_id` | yes | A version 4 UUID for this system |
+   | `name` | yes | A descriptive name, such as “Main engine” |
+   | `type` | yes | An [equipment type](/reference/enum/equipment-type/) such as `GNSS`, `ENGINE`, or `SCALE` |
+   | `devices` | yes | An array of at least two devices |
+   | `supplier` | no | The company that supplied the equipment |
+   | `installer` | no | The company that installed the equipment |
+   | `maintainer` | no | The company that maintains the equipment |
+
+   For each [device](/reference/core/equipment/device/) in the array, use these fields:
+
+   | Field | Required | Values |
+   | --- | --- | --- |
+   | `device_id` | yes | A version 4 UUID that links measurements to this device |
+   | `name` | yes | A descriptive name, such as “Engine coolant temperature sensor” |
+   | `type` | yes | A [device type](/reference/enum/device-type/) such as `RECEIVER`, `SENSOR`, or `DISPLAY` |
+   | `brand` | no | Brand name |
+   | `product_no` | no | Product number |
+   | `serial_no` | no | Serial number |
+   | `supplier` | no | The company that supplied the device |
+   | `installer` | no | The company that installed the device |
+   | `maintainer` | no | The company that maintains the device |
+
+   If you include `supplier`, `installer`, or `maintainer`, provide a [company](/reference/core/persona/company/) with a `company_id` and a `name` for each.
+   Both schemas reject fields outside these tables.
+
+2. Generate an `equipment_id` for each piece of equipment and a `device_id` for each device. In Node.js, `randomUUID()` returns a version 4 UUID:
+
+   ```ts
+   import { randomUUID } from 'node:crypto';
+
+   const equipmentId = randomUUID();
+   const deviceId = randomUUID();
+   ```
+
+   Generate each ID once and save it in the vessel system’s configuration.
+   Reuse each `device_id` in measurements and in later revisions of the inventory.
+
+3. Save the inventory as `measurements/equipment-inventory.json`. This example lists the GNSS system and the main engine:
+
+   <Code code={inventory} lang="json" title="measurements/equipment-inventory.json" />
+
+   Set `entry_type` to `equipment-inventory` and include at least one item in `equipment`.
+   Use the `journal_id` of an existing journal. Only the operator can create journals ([rule J1](/journal-api/requirements/#j1-administrative-provisioning)).
+   The local receiver loads the example journal from its `journals` folder.
+
+   Two fields determine whether you can update the inventory later:
+
+   - Generate `entry_id` once and reuse it for every revision. A journal can have only one inventory ([rule E6](/journal-api/requirements/#e6-singleton-entry-types)).
+   - Keep `immutable` set to `false`. Once the API stores a revision with `immutable` set to `true`, it rejects all further revisions ([rule E5](/journal-api/requirements/#e5-immutability)).
+     You can’t start over with a different `entry_id` either, because that would create a second inventory.
+
+   Use UTC for both `entry_datetime` and `revision`.
+
+4. Validate the inventory. First, check that `entry_type` in the JSON file is `equipment-inventory`.
+   The `EquipmentInventoryEntry` constructor overwrites this field, so the script won’t catch a missing or incorrect type.
+
+   Create `validate-inventory.ts` in `poseidat-journal`:
+
+   <Code code={validateInventory} lang="ts" title="validate-inventory.ts" />
+
+   Run the script:
+
+   ```bash
+   node validate-inventory.ts
+   ```
+
+   If `validate()` returns an empty array, the inventory passes schema validation. The script then lists each device and its `device_id`:
+
+   <Code code={validOutput} lang="text" />
+
+   The script also reports duplicate IDs, which the schema doesn’t check. This can happen if you copy a device in the JSON file and forget to change its ID.
+   For help with schema errors, see [Validate an entry](/how-to/validate-an-entry/).
+
+5. Submit the inventory. If you’re using your own API, skip the local setup and go straight to the `POST` request.
+
+   If the local receiver already has this inventory, skip to step 6 to keep your existing entries. To repeat the submission from scratch, stop the receiver with Ctrl+C. **Stopping it clears all entries.**
+
+   If the receiver isn’t running, start it from `poseidat-journal` in a second terminal:
+
+   ```bash
+   node server.ts
+   ```
+
+   Leave the receiver running. Back in the first terminal, send the inventory to `POST /journals/entries`:
+
+   ```bash
+   curl -s -X POST -H "Content-Type: application/json" --data @measurements/equipment-inventory.json http://localhost:3000/journals/entries
+   ```
+
+   The receiver stores the inventory and returns HTTP 200:
+
+   <Code code={storedOutput} lang="json" />
+
+6. Copy the `device_id` from the inventory into each reading from that device.
+   For example, [Log a GPS position](/how-to/log-a-gps-position/) uses `a2f5d8a3-7c4a-4e96-8d1f-3a8b6c9e2d12`, which is the GNSS receiver’s ID.
+
+</Steps>
+
+## Read the inventory from the journal API
+
+If you know the inventory’s `entry_id`, fetch it with `GET /journals/entries/{entryId}`:
+
+```bash
+curl -s http://localhost:3000/journals/entries/5f4a9c6e-1b58-4d0f-9e7c-6a2b9d5e1f05
+```
+
+This request returns only the latest revision ([rule Q2](/journal-api/recommended-capabilities/#q2-revision-semantics-in-reads)).
+Look under `equipment` in the response to find each system’s `devices` and their IDs.
+
+If you don’t know the ID, list the journal’s entries first. The recommended HTTP interface lets you filter by `entryType`:
+
+```text
+GET /journals/entries?journalId=6f1c2a52-8d3b-4a0e-9c1f-5b7e2d4a9c10&entryType=equipment-inventory
+```
+
+The local receiver ignores `entryType`, so check each item’s `entry_type` yourself.
+Use `limit` and `skip` to page through the results until you find an `equipment-inventory` entry.
+The list includes every revision as a separate item, so the first match may be out of date. Take its `entry_id` and use the `GET` request above to fetch the latest revision.
+
+## Change the inventory
+
+When you install, replace, or decommission equipment, submit a new revision of the complete inventory ([rule E2](/journal-api/requirements/#e2-append-only-correction)).
+Start with the latest revision. Keep `journal_id`, `entry_id`, and `entry_type` unchanged, and set `revision` to a later UTC timestamp.
+Reuse the IDs of existing equipment and devices.
+
+This revision adds a scale in the fish hold, along with its weighing sensor, display, and supplier details.
+Save it as `equipment-inventory-revision-2.json` in `poseidat-journal`:
+
+<Code code={inventoryRevision2} lang="json" title="equipment-inventory-revision-2.json" />
+
+Pass the new file’s path to the validation script:
+
+```bash
+node validate-inventory.ts equipment-inventory-revision-2.json
+```
+
+The scale’s two devices appear at the end of the list:
+
+<Code code={revision2Output} lang="text" />
+
+Submit the revision to the same endpoint:
+
+```bash
+curl -s -X POST -H "Content-Type: application/json" --data @equipment-inventory-revision-2.json http://localhost:3000/journals/entries
+```
+
+The API returns HTTP 200. Fetching the inventory by ID now returns the revision with the scale.
+Use the weighing sensor’s `device_id` when you record a weight.
+See [Correct an entry](/how-to/correct-an-entry/) for how the API handles duplicate or older revisions.
+
+### Equipment that leaves the vessel
+
+Keep replaced or decommissioned equipment in `equipment` so you can still trace older measurements to their devices.
+Neither the Equipment nor the Device schema has a status field, so the inventory alone can’t tell you which devices are still in service.
+See [The journal and its entries](/explanation/journal-and-entries/#equipment-inventory) for more on retaining equipment history.
+
+## A second inventory in the same journal
+
+If the journal already has an inventory, the API rejects an inventory with a different `entry_id` and returns HTTP 409 ([rule E6](/journal-api/requirements/#e6-singleton-entry-types)):
+
+<Code code={secondOutput} lang="json" />
+
+This can happen if your system generates a new `entry_id` on every update or loses the saved ID after a reinstall.
+To recover, [read the inventory from the journal API](#read-the-inventory-from-the-journal-api), reuse its `entry_id`, and submit your changes as a new revision.
+
+The `error.rule` field is specific to the local receiver. The recommended HTTP interface doesn’t require it.
+Buffered clients such as the on-board uploader don’t retry an unchanged request after a 409 response. See [Retry behavior for buffered clients](/journal-api/http-interface/#retry-behavior-for-buffered-clients).
+
+## Measurements before the inventory
+
+A vessel can start sending measurements before you submit the inventory or add a new device.
+Schema validation doesn’t check `device_id` against the inventory, and the API isn’t required to check it either.
+
+Treat an unknown `device_id` as a data quality issue even if the API accepts the measurement.
+An API can flag the missing device in the `warning` array of a successful response. The local receiver skips this check and always returns an empty `warning` array.
+
+## Related pages
+
+- [Log a GPS position](/how-to/log-a-gps-position/) shows how to submit a reading from the GNSS receiver in this inventory.
+- [Record a measurement](/tutorials/record-a-measurement/) walks you through an inventory and two measurements.
+- [The journal and its entries](/explanation/journal-and-entries/#equipment-inventory) explains how the inventory fits into a journal.
+- [Equipment inventory](/reference/entry/equipment-inventory/), [Equipment](/reference/core/equipment/equipment/), and [Device](/reference/core/equipment/device/) list the available fields.
+- [Correct an entry](/how-to/correct-an-entry/) covers revisions.
+- [Recommended HTTP interface](/journal-api/http-interface/) lists the routes and status codes.

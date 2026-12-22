@@ -1,0 +1,11 @@
+{
+  "lightningcss": {
+    "licence": "MPL-2.0",
+    "reason": "Build-time CSS tool of the documentation site (through Vite). Not part of the published package.",
+    "withOptionalDependencies": true
+  },
+  "@img/sharp-libvips-linux-x64": {
+    "licence": "LGPL-3.0-or-later",
+    "reason": "Build-time image library of the documentation site (through sharp). Not part of the published package."
+  }
+}

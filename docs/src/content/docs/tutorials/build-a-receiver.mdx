@@ -1,0 +1,311 @@
+---
+title: Build a small receiver
+description: Build an HTTP service that validates and stores journal entries in memory, then use it to retrieve revisions and archive a measurement.
+sidebar:
+  order: 5
+---
+
+import { Code, Steps } from '@astrojs/starlight/components';
+import entryClasses from '../../../../samples/build-a-receiver/entry-classes.ts?raw';
+import store from '../../../../samples/build-a-receiver/store.ts?raw';
+import server from '../../../../samples/build-a-receiver/server.ts?raw';
+import arrivalWithoutPort from '../../../../samples/build-a-receiver/arrival-without-port.json?raw';
+import startOutput from '../../../../samples/build-a-receiver/output/start.txt?raw';
+import storedOutput from '../../../../samples/build-a-receiver/output/stored.txt?raw';
+import arrivalWithoutPortOutput from '../../../../samples/build-a-receiver/output/arrival-without-port.txt?raw';
+import revision2AgainOutput from '../../../../samples/build-a-receiver/output/fishing-activity-revision-2-again.txt?raw';
+import departureRevision2Output from '../../../../samples/build-a-receiver/output/departure-revision-2.txt?raw';
+import listOutput from '../../../../samples/build-a-receiver/output/list.txt?raw';
+import latestOutput from '../../../../samples/build-a-receiver/output/latest.txt?raw';
+import positionAgainOutput from '../../../../samples/build-a-receiver/output/position-again.txt?raw';
+import archiveOutput from '../../../../samples/build-a-receiver/output/archive.txt?raw';
+import archivedOutput from '../../../../samples/build-a-receiver/output/archived.txt?raw';
+
+So far you’ve saved the entries for `SeaDragon` as local files. Now you’ll build the **receiver**, an HTTP service that accepts [entries](/reference/core/base-entry/) from the vessel and stores them.
+
+You’ll send the four trip entries and the corrected catch weight to the receiver. Then you’ll see why a request for the fishing activity returns 302 kg, while the journal history shows both 320 kg and 302 kg.
+
+The receiver uses Node’s built-in `node:http` module and implements four routes from the [recommended HTTP interface](/journal-api/http-interface/). It demonstrates the [journal API rules](/journal-api/requirements/) for submissions and revisions, but it’s a teaching example. It keeps entries in memory, so they disappear when you stop the service.
+
+Allow about 40 minutes.
+
+## What you need
+
+- Node.js 24 or later.
+- The `poseidat-journal` folder from [Correct an entry](/tutorials/correct-an-entry/).
+- Two terminal windows with a POSIX shell. On Windows, use WSL or Git Bash.
+- `curl` to send HTTP requests.
+
+## Steps
+
+<Steps>
+
+1. Start by choosing the right schema for each submission. Create `entry-classes.ts` in `poseidat-journal`:
+
+   <Code code={entryClasses} lang="ts" title="entry-classes.ts" />
+
+   You’ve already worked with six of the ten supported entry types. `entryFor` looks up the class for the submitted `entry_type` and returns an instance you can validate. If it doesn’t recognize the type, it returns `undefined`.
+
+   The order matters here. Each constructor overwrites `entry_type`, so you need to read the original value before you call the constructor.
+
+2. Next, create `store.ts` in the same folder. The store keeps every accepted revision so you can retrieve both the latest version and the full history:
+
+   <Code code={store} lang="ts" title="store.ts" />
+
+   `add` stores the complete document alongside a few fields it uses for lookups, including `entry_id` and `revision`. It appends a new record for each correction instead of updating the old one.
+
+   Before it accepts a revision, `add` checks that it can parse the timestamp and that no other journal uses the same `entry_id`. These are choices specific to this receiver.
+
+   The examples use UTC timestamps ending in `Z`. The store also recognizes offsets such as `+02:00` and uses `Date.parse()` to compare timestamps with millisecond precision.
+
+   Next, `add` checks for duplicate revisions, immutable entries, older revisions, and a second inventory or registration. It stops at the first failure. You’ll see the effect of this order when you send the same position twice: even though the position is immutable, the receiver reports a duplicate.
+
+   The other methods handle reads, archiving, and rejected submissions:
+
+   - `list` returns revisions in the order the store accepted them. By default, it excludes archived entries.
+   - `latest` returns the most recent revision of one entry, even if it’s archived. The server checks `isArchived` before returning the document.
+   - `archive` marks all revisions of an entry without changing the documents themselves ([rule E7](/journal-api/requirements/#e7-archiving)).
+   - `reject` keeps the rejected submission, the reason, and any validation errors so an operator can investigate.
+
+   This store still counts archived entries when it checks new submissions. For example, if you archive an inventory, you still can’t create another one with a different `entry_id`. A new revision of the original inventory stays archived too.
+
+3. Connect the validator and store to the HTTP routes. Create `server.ts` alongside the other two files:
+
+   <Code code={server} lang="ts" title="server.ts" />
+
+   The server reads the journal IDs from the `.json` files in `journals` at startup. This is how you register a journal outside the client-facing API ([rule J1](/journal-api/requirements/#j1-administrative-provisioning)).
+   If the folder is missing, contains no `.json` files, or contains an invalid journal document, the server prints an error and stops.
+
+   `POST /journals/entries` accepts one entry per request. The receiver checks the document against its schema before it looks at the journal’s history. Here’s how it responds to the first problem it finds:
+
+   | Problem | HTTP status | `error.rule` or reason |
+   | --- | --- | --- |
+   | The request body isn’t a JSON object. | 422 | [V1](/journal-api/requirements/#v1-schema-validation) |
+   | `entry_type` is missing or unknown. | 422 | V1 |
+   | The document fails schema validation. | 422 | V1 |
+   | The receiver doesn’t recognize `journal_id`. | 404 | [J1](/journal-api/requirements/#j1-administrative-provisioning) |
+   | The store can’t parse `revision` as a timestamp with an explicit offset. | 422 | `unreadable-revision` |
+   | Another journal already uses this `entry_id`. | 422 | `other-journal` |
+   | The store already has this `entry_id` and revision time. | 400 | [E3](/journal-api/requirements/#e3-duplicate-revision) |
+   | A stored revision is immutable, or the client submitted a `device-measurement` with `immutable: false`. | 423 | [E5](/journal-api/requirements/#e5-immutability) |
+   | The revision predates the latest stored revision of this entry. | 400 | [E4](/journal-api/requirements/#e4-no-back-dating) |
+   | The journal already has an inventory or registration of the same type under a different `entry_id`. | 409 | [E6](/journal-api/requirements/#e6-singleton-entry-types) |
+
+   On success, the receiver stores the entry and returns HTTP 200. If it rejects the entry, the response includes `code`, `message`, and `error`. The `code` repeats the HTTP status.
+
+   The [uploader contract](/journal-api/http-interface/#the-uploader-contract) defines the standard submission statuses. This receiver uses `error.rule` to identify the rule that failed. For its two extra checks, it returns HTTP 422 with `error.reason` instead. It avoids HTTP 400 for those checks because a buffered client could mistake the response for a duplicate.
+
+   You’ll also use three other routes:
+
+   - `GET /journals/entries?journalId=<id>` returns a page of revisions as `items`, along with `limit`, `skip`, and `total` ([rule Q2](/journal-api/recommended-capabilities/#q2-revision-semantics-in-reads)). Add `includeArchived=true` to include archived entries.
+     The defaults are `limit=10` and `skip=0`. Both must be whole numbers from 0 to 999999999. Invalid values or a missing `journalId` result in HTTP 400. An unknown journal results in HTTP 404.
+   - `GET /journals/entries/<entryId>` returns the latest revision of one entry.
+   - `DELETE /journals/entries/<entryId>` archives the entry ([rule E7](/journal-api/requirements/#e7-archiving)).
+
+   Both single-entry routes return HTTP 404 for an unknown entry and HTTP 410 for an archived one. The server returns HTTP 404 for any unrecognized route.
+
+4. In your first terminal, open `poseidat-journal`. Create the `journals` folder and copy in the journal from lesson 1:
+
+   ```bash
+   mkdir journals
+   cp journal.json journals/
+   ```
+
+   Then start the service:
+
+   ```bash
+   node server.ts
+   ```
+
+   The server prints the journal IDs it recognizes and the address it’s listening on:
+
+   <Code code={startOutput} lang="text" />
+
+   If port 3000 is busy, run `PORT=3001 node server.ts` and use port 3001 in the `curl` commands below.
+
+   Leave the server running. If you restart it, you’ll need to resubmit the entries.
+
+   In your second terminal, open `poseidat-journal` and send the [departure](/reference/entry/departure/) from lesson 3:
+
+   ```bash
+   curl -s -X POST -H "Content-Type: application/json" --data @trip/departure.json http://localhost:3000/journals/entries
+   ```
+
+   You’ll see the response body. Add `-i` to the `curl` command if you also want to see the HTTP status and headers.
+
+   <Code code={storedOutput} lang="json" />
+
+   The receiver stored the departure. The `warning` array is always empty in this example.
+
+5. In the same terminal, send the other three trip entries:
+
+   ```bash
+   curl -s -X POST -H "Content-Type: application/json" --data @trip/fishing-activity.json http://localhost:3000/journals/entries
+   curl -s -X POST -H "Content-Type: application/json" --data @trip/end-of-fishing.json http://localhost:3000/journals/entries
+   curl -s -X POST -H "Content-Type: application/json" --data @trip/arrival.json http://localhost:3000/journals/entries
+   ```
+
+   You should see the same success response three times. The receiver now has all four trip entries.
+
+6. What happens if you leave out a required field? Create a folder for invalid submissions so you can keep the original trip files intact:
+
+   ```bash
+   mkdir refused
+   ```
+
+   Create `refused/arrival-without-port.json`:
+
+   <Code code={arrivalWithoutPort} lang="json" title="refused/arrival-without-port.json" />
+
+   This version omits `port`, a required field in the [Arrival](/reference/entry/arrival/) schema. Send it to the receiver:
+
+   ```bash
+   curl -s -X POST -H "Content-Type: application/json" --data @refused/arrival-without-port.json http://localhost:3000/journals/entries
+   ```
+
+   The receiver rejects the entry with HTTP 422 ([rule V1](/journal-api/requirements/#v1-schema-validation)). Look at `error.issues` for the details ([rule V2](/journal-api/requirements/#v2-structured-validation-errors)):
+
+   <Code code={arrivalWithoutPortOutput} lang="json" />
+
+   The empty `path` points to the top level of the document. `params.missingProperty` tells you which field is missing: `port`.
+
+7. Submit the corrected [fishing activity](/reference/entry/fishing-activity/) from lesson 4:
+
+   ```bash
+   curl -s -X POST -H "Content-Type: application/json" --data @trip/fishing-activity-revision-2.json http://localhost:3000/journals/entries
+   ```
+
+   The receiver accepts the new revision. Now send the same file again:
+
+   ```bash
+   curl -s -X POST -H "Content-Type: application/json" --data @trip/fishing-activity-revision-2.json http://localhost:3000/journals/entries
+   ```
+
+   This time the receiver returns HTTP 400. The combination of `entry_id` and `revision` already exists ([rule E3](/journal-api/requirements/#e3-duplicate-revision)):
+
+   <Code code={revision2AgainOutput} lang="json" />
+
+   Now try the change of departure port that your local script ignored in lesson 4:
+
+   ```bash
+   curl -s -X POST -H "Content-Type: application/json" --data @trip/departure-revision-2.json http://localhost:3000/journals/entries
+   ```
+
+   The timestamp is newer, but the original departure is immutable. The receiver rejects the change with HTTP 423 ([rule E5](/journal-api/requirements/#e5-immutability)):
+
+   <Code code={departureRevision2Output} lang="json" />
+
+8. List the revisions in `SeaDragon`’s journal:
+
+   ```bash
+   curl -s "http://localhost:3000/journals/entries?journalId=6f1c2a52-8d3b-4a0e-9c1f-5b7e2d4a9c10"
+   ```
+
+   Look for `total: 5`. You submitted four entries and one successful correction. The list shows them in the order the receiver accepted them, so the fishing activity appears twice: first with 320 kg of plaice, then with 302 kg. The departure port is still `NLURK`:
+
+   <Code code={listOutput} lang="json" />
+
+   Compare that with a request for the fishing activity by `entry_id`:
+
+   ```bash
+   curl -s http://localhost:3000/journals/entries/2c1d6f3b-8e25-4a7c-8b4f-3d9e6a2b8c02
+   ```
+
+   This request returns only the latest revision, with the corrected weight of 302 kg:
+
+   <Code code={latestOutput} lang="json" />
+
+9. Send the equipment inventory and the position measurement from lesson 2:
+
+   ```bash
+   curl -s -X POST -H "Content-Type: application/json" --data @measurements/equipment-inventory.json http://localhost:3000/journals/entries
+   curl -s -X POST -H "Content-Type: application/json" --data @measurements/position.json http://localhost:3000/journals/entries
+   ```
+
+   Both submissions succeed. Imagine the vessel loses its connection before the second response arrives. It can’t tell whether the receiver stored the position, so it sends the same document again:
+
+   ```bash
+   curl -s -X POST -H "Content-Type: application/json" --data @measurements/position.json http://localhost:3000/journals/entries
+   ```
+
+   Which rule applies here? The position is immutable, but it’s also a duplicate. This receiver checks E3 before E5, so it returns HTTP 400:
+
+   <Code code={positionAgainOutput} lang="json" />
+
+   For an unchanged retry like this one, the on-board uploader treats the entry as already delivered. HTTP 400 alone doesn’t prove a correction was saved: the receiver also uses it for older revisions and for changed data with a timestamp it’s already seen. See [Retry behavior for buffered clients](/journal-api/http-interface/#retry-behavior-for-buffered-clients).
+
+10. Suppose the crew discovers a fault in the position receiver. You can’t revise the reading, but you can exclude it from future queries by default. Use `DELETE` to archive the position without erasing it ([rule E7](/journal-api/requirements/#e7-archiving)):
+
+    ```bash
+    curl -s -X DELETE http://localhost:3000/journals/entries/6a5b0d7f-2c69-4e1a-8f8d-7b3c0e6f2a06
+    ```
+
+    The receiver confirms that it archived the entry:
+
+    <Code code={archiveOutput} lang="json" />
+
+    Request the position by ID again:
+
+    ```bash
+    curl -s http://localhost:3000/journals/entries/6a5b0d7f-2c69-4e1a-8f8d-7b3c0e6f2a06
+    ```
+
+    You’ll get HTTP 410, which distinguishes an archived entry from an unknown one (HTTP 404):
+
+    <Code code={archivedOutput} lang="json" />
+
+    Repeat the list request from step 8. The position no longer appears. Add `&includeArchived=true` inside the closing quote of the URL and run it again to see the archived position alongside the other entries.
+
+    When you’re done, press Ctrl+C in the first terminal. This clears the entries from memory but leaves your JSON files untouched.
+
+</Steps>
+
+## The conformance samples
+
+The [conformance samples](/journal-api/conformance-samples/) let you compare your receiver’s behavior with the expected result for each submission. The site’s tests load two sample journals into `journals` and submit the entries in the order listed in the manifest.
+
+This receiver accepts and rejects those submissions as expected. The samples cover specific cases, not every requirement for a journal API.
+
+## What this receiver leaves out
+
+The example stops short of a conforming journal API in several ways:
+
+- **Permanent storage.** [Rule E2](/journal-api/requirements/#e2-append-only-correction) requires permanent retention of all revisions. This receiver loses them on restart.
+- **Journal details.** Clients must be able to retrieve their journals ([J1](/journal-api/requirements/#j1-administrative-provisioning)). The API must derive vessel details from the latest registration or report them as unavailable ([J3](/journal-api/requirements/#j3-derived-vessel-identity)). The receiver only loads journal IDs.
+- **Validation details.** Only errors from `validate()` include `error.issues`. For example, a missing `entry_type` gets a message and a rule identifier, but no field path or constraint.
+
+It also simplifies the recommended HTTP interface:
+
+- **Access control.** Any program on your computer can submit, read, or archive entries. Before serving external clients, review [authentication](/journal-api/http-interface/#authentication), [journal grants](/journal-api/recommended-capabilities/#a1-authenticated-clients-with-per-journal-grants), [entry-type permissions](/journal-api/recommended-capabilities/#a2-entry-type-allowlists), and [revocation](/journal-api/recommended-capabilities/#a3-mechanism-is-free-revocation-is-not).
+- **Queries.** The receiver lists revisions in acceptance order, first to last. It doesn’t support the [filters and sorting options](/journal-api/recommended-capabilities/#q1-scoped-listing) or the [default descending sort order](/journal-api/http-interface/#conventions).
+- **Routes.** There are no dedicated routes for journals, a single entry’s revision history, or the service version. See the [full route list](/journal-api/http-interface/#routes).
+
+## What you learned
+
+- Use `entry_type` to choose the schema. Validate the document before applying the [entry lifecycle rules](/journal-api/requirements/#e1-submission).
+- A missing port and a change to an immutable departure fail for different reasons. Clients must be able to tell those failures apart ([rule V3](/journal-api/requirements/#v3-distinguishable-failures)). This receiver uses `error.rule`.
+- Retrying the same submission after a lost response won’t create a duplicate.
+- List revisions to see the history. Request one entry by ID to see its latest revision.
+- Archiving hides an entry from default results without erasing its history.
+
+## Next steps
+
+You’ve now built both sides of the exchange. To try another task with this receiver, start with one of these guides:
+
+- [Create the equipment inventory](/how-to/create-the-equipment-inventory/)
+- [Log a GPS position](/how-to/log-a-gps-position/)
+- [Correct an entry](/how-to/correct-an-entry/)
+- [Remove an entry](/how-to/remove-an-entry/)
+
+To adapt the examples to your own data or storage system:
+
+- [Create a journal](/how-to/create-a-journal/)
+- [Map your own vessel data to a journal](/how-to/map-vessel-data/)
+- [Validate an entry](/how-to/validate-an-entry/)
+- [Store entries and read the latest revision](/how-to/store-entries/)
+
+## Related pages
+
+- Compare the [requirements for a journal API](/journal-api/requirements/) with the [recommended HTTP routes and status codes](/journal-api/http-interface/).
+- See [Revisions and archiving](/explanation/revisions-and-archiving/) for how corrections and archived entries affect the history.
+- Review [The journal and its entries](/explanation/journal-and-entries/) or look up the shared fields in [Base entry](/reference/core/base-entry/).

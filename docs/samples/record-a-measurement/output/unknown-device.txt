@@ -1,0 +1,4 @@
+equipment-inventory.json: valid
+position.json: valid
+temperature.json: valid
+position.json: device_id "a1e4c7f2-6b39-4d85-9c0e-2f7a5b8d1c11" is not a device of the equipment inventory

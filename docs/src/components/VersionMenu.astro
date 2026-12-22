@@ -1,0 +1,136 @@
+---
+import { Icon } from '@astrojs/starlight/components';
+
+/*
+ * The menu stays hidden until the script has read `/versions.json` and found two or more versions.
+ * Without that file, for example on the development server, the page looks as it did before.
+ * The look follows Starlight's own `Select.astro`, so the menu matches the theme menu next to it.
+ */
+---
+
+<div data-version-menu data-base={import.meta.env.BASE_URL} hidden>
+  <label>
+    <span class="sr-only">Version</span>
+    <span class="icon label-icon"><Icon name="code-branch" /></span>
+    <select autocomplete="off"></select>
+    <Icon name="down-caret" class="icon caret" />
+  </label>
+</div>
+
+<style>
+  label {
+    --sl-label-icon-size: 0.875rem;
+    --sl-caret-size: 1.25rem;
+    --sl-inline-padding: 0.5rem;
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    color: var(--sl-color-gray-2);
+  }
+
+  label:hover {
+    color: var(--sl-color-white);
+  }
+
+  .icon {
+    display: flex;
+    position: absolute;
+    pointer-events: none;
+  }
+
+  .label-icon {
+    font-size: var(--sl-label-icon-size);
+    inset-inline-start: 0;
+  }
+
+  .caret {
+    font-size: var(--sl-caret-size);
+    inset-inline-end: 0;
+  }
+
+  select {
+    border: 0;
+    padding-block: 0.625rem;
+    padding-inline: calc(var(--sl-label-icon-size) + var(--sl-inline-padding) + 0.25rem)
+      calc(var(--sl-caret-size) + var(--sl-inline-padding) + 0.25rem);
+    margin-inline: calc(var(--sl-inline-padding) * -1);
+    background-color: transparent;
+    text-overflow: ellipsis;
+    color: inherit;
+    cursor: pointer;
+    appearance: none;
+  }
+
+  /* The script creates the options, so they carry no scope attribute. */
+  select :global(option) {
+    background-color: var(--sl-color-bg-nav);
+    color: var(--sl-color-gray-1);
+  }
+
+  @media (min-width: 50rem) {
+    select {
+      font-size: var(--sl-text-sm);
+    }
+  }
+</style>
+
+<script>
+  import { menuEntries, targetUrl } from './version-menu.ts';
+
+  async function loadVersions(): Promise<unknown> {
+    try {
+      const response = await fetch('/versions.json');
+      return response.ok ? await response.json() : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async function pageExists(url: string): Promise<boolean> {
+    try {
+      return (await fetch(url, { method: 'HEAD' })).ok;
+    } catch {
+      return false;
+    }
+  }
+
+  function setUpMenu(menu: HTMLElement, versions: unknown): void {
+    const select = menu.querySelector('select');
+    const base = menu.dataset.base;
+    if (select === null || base === undefined) return;
+
+    const entries = menuEntries(versions, base);
+    if (entries.length < 2) return;
+
+    for (const [index, entry] of entries.entries()) {
+      const option = document.createElement('option');
+      option.value = String(index);
+      option.textContent = entry.label;
+      select.append(option);
+    }
+
+    // The back button can restore a page with a stale choice in the select.
+    const selectCurrent = (): void => {
+      select.selectedIndex = entries.findIndex((entry) => entry.current);
+    };
+    selectCurrent();
+    window.addEventListener('pageshow', selectCurrent);
+
+    select.addEventListener('change', async () => {
+      const entry = entries[select.selectedIndex];
+      if (entry === undefined || entry.current) return;
+      const url = targetUrl(location.pathname, base, entry.path);
+      location.href = (await pageExists(url)) ? url : entry.path;
+    });
+
+    menu.hidden = false;
+  }
+
+  const menus = document.querySelectorAll<HTMLElement>('[data-version-menu]');
+  if (menus.length > 0) {
+    void loadVersions().then((versions) => {
+      for (const menu of menus) setUpMenu(menu, versions);
+    });
+  }
+</script>

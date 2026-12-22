@@ -1,0 +1,16 @@
+{
+  "code": 422,
+  "message": "The entry is not valid for its schema.",
+  "error": {
+    "rule": "V1",
+    "issues": [
+      {
+        "path": "",
+        "message": "should have required property 'port'",
+        "params": {
+          "missingProperty": "port"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "journal_id": "6f1c2a52-8d3b-4a0e-9c1f-5b7e2d4a9c10",
+  "entry_id": "b3a8e1d4-2f6c-4b79-8a15-0c9d7e3f1a22",
+  "entry_type": "arrival",
+  "revision": "2021-01-01T01:00:00Z",
+  "immutable": false,
+  "activity_date": "2021-01-01T01:00:00Z",
+  "trip": {
+    "date": "2021-01-01T01:00:00Z",
+    "trip_nr": "NLD",
+    "record_nr": "NLD"
+  },
+  "port": {
+    "code": "NLURK"
+  },
+  "reason_arrival": "LAN"
+}

@@ -1,0 +1,97 @@
+---
+title: Correct an entry
+description: Correct a catch weight, display the latest revision of each trip entry, and see why the original departure still stands.
+sidebar:
+  order: 4
+---
+
+import { Code, Steps } from '@astrojs/starlight/components';
+import revision2 from '../../../../examples/entry/fishing-activity/fishing-trip-revision-2.json?raw';
+import journalView from '../../../../samples/correct-an-entry/journal-view.ts?raw';
+import departureRevision2 from '../../../../samples/correct-an-entry/departure-revision-2.json?raw';
+import afterCorrectionOutput from '../../../../samples/correct-an-entry/output/after-correction.txt?raw';
+import afterRefusedOutput from '../../../../samples/correct-an-entry/output/after-refused-revision.txt?raw';
+
+The crew of `SeaDragon` logged 320 kg for `PLE`, but the correct weight was 302 kg.
+You’ll fix the weight without losing the original record, then write a script to show the latest revision of each trip entry.
+Allow about 15 minutes.
+
+## What you need
+
+- Node.js 24 or later.
+- The `poseidat-journal` folder from [Record a fishing trip](/tutorials/record-a-fishing-trip/).
+
+## Steps
+
+<Steps>
+
+1. Leave the files from lesson 3 untouched. To correct an entry, add a new revision instead of editing the original in place.
+   Create `trip/fishing-activity-revision-2.json`:
+
+   <Code code={revision2} lang="json" title="trip/fishing-activity-revision-2.json" />
+
+   Compare this file with `trip/fishing-activity.json`. Both use the same `entry_id`, so they describe the same fishing activity.
+   The new file has a later `revision` timestamp and changes the weight for `PLE` from `320` to `302`.
+
+2. Create `journal-view.ts` in `poseidat-journal`:
+
+   <Code code={journalView} lang="ts" title="journal-view.ts" />
+
+   The script reads only the `.json` files in `trip`. It won’t include the inventory or measurements from lesson 2.
+   It assumes all the files belong to one journal and groups them by `entry_id`, so each group contains the revisions of one entry.
+
+   Within each group, the script uses `Date.parse()` to sort revisions by time. Sorting the strings directly can put revisions in the wrong order if one timestamp ends in `Z` and another ends in `+02:00`.
+
+   The script displays the latest revision in each group, with one exception: once it reaches a revision with `immutable` set to `true`, it ignores all later revisions of that entry.
+
+3. Run the script:
+
+   ```bash
+   node journal-view.ts
+   ```
+
+   The script prints one line per entry, ordered by the time of each entry’s first revision.
+   There are five files in `trip` but only four entries. Look for `2 revisions` and `PLE 302` on the fishing activity line:
+
+   <Code code={afterCorrectionOutput} lang="text" />
+
+4. Now try to change the departure port. Unlike the fishing activity, the departure you recorded in lesson 3 has `immutable` set to `true`.
+   Create `trip/departure-revision-2.json`:
+
+   <Code code={departureRevision2} lang="json" title="trip/departure-revision-2.json" />
+
+   The new file keeps the `entry_id` from `trip/departure.json`, sets a later `revision`, and changes the port to `NLHAR`.
+   On its own, this document passes the [Departure](/reference/entry/departure/) schema check.
+
+5. Run the script again:
+
+   ```bash
+   node journal-view.ts
+   ```
+
+   The departure still shows just one revision. The last line tells you which revision the script ignored and why:
+
+   <Code code={afterRefusedOutput} lang="text" />
+
+   The script leaves the extra file on disk but excludes the revision from the view. A journal API must reject the revision when you submit it ([rule E5](/journal-api/requirements/#e5-immutability)).
+   You’ll see that rejection in the next lesson. For more on how `revision` and `immutable` work together, see [Revisions and archiving](/explanation/revisions-and-archiving/).
+
+</Steps>
+
+## What you learned
+
+- To correct an entry, keep its `entry_id` and use a later `revision` timestamp. Here, each revision has its own file.
+- The latest accepted revision shows the current state of the entry. Earlier revisions preserve its history.
+- Compare timestamps as points in time, not as strings, so different UTC offsets don’t affect the order.
+- The local view ignores revisions after an immutable revision. A journal API must reject them on submission.
+
+## Next lesson
+
+Next, [build a small receiver](/tutorials/build-a-receiver/) and send it the trip entries over HTTP.
+
+## Related pages
+
+- For the submission steps and expected API responses, see [Correct an entry](/how-to/correct-an-entry/).
+- [Revisions and archiving](/explanation/revisions-and-archiving/) covers when you can revise an entry.
+- See how entries fit together in [The journal and its entries](/explanation/journal-and-entries/).
+- Look up fields in [Base entry](/reference/core/base-entry/), [Departure](/reference/entry/departure/), and [Fishing activity](/reference/entry/fishing-activity/).

@@ -1,0 +1,16 @@
+{
+  "journal_id": "6f1c2a52-8d3b-4a0e-9c1f-5b7e2d4a9c10",
+  "entry_id": "d41e7a90-5c28-4e3b-b6f2-8a1c0e9d3b57",
+  "entry_type": "departure",
+  "revision": "2021-01-01T01:00:00Z",
+  "immutable": false,
+  "activity_date": "2021-01-01T01:00:00Z",
+  "trip": {
+    "date": "2021-01-01T01:00:00Z",
+    "trip_nr": "NLD",
+    "record_nr": "NLD"
+  },
+  "port": {
+    "code": "NLURK"
+  }
+}

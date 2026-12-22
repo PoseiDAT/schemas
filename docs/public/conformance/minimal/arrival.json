@@ -1,0 +1,17 @@
+{
+  "journal_id": "f0e1d2c3-b4a5-4687-9899-aabbccddeeff",
+  "entry_id": "f2000000-0000-4000-8000-000000000001",
+  "entry_type": "arrival",
+  "revision": "2026-05-01T12:00:00Z",
+  "immutable": false,
+  "trip": {
+    "date": "2026-05-01T12:00:00Z",
+    "trip_nr": "2026-020",
+    "record_nr": "2026-020-004"
+  },
+  "activity_date": "2026-05-01T12:00:00Z",
+  "port": {
+    "code": "NLURK"
+  },
+  "reason_arrival": "LAN"
+}

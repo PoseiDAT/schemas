@@ -1,0 +1,1 @@
+should have required property 'hull_number' {"missingProperty":"hull_number"}

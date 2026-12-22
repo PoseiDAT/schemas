@@ -22,3 +22,13 @@ poseidat-schemas-*.tgz
 
 # Local-only Claude Code permission overrides (not shared policy)
 .claude/settings.local.json
+
+# Local planning documents (design, plan, wiki copy). Not part of the repository.
+planning/
+
+# Documentation site: generated files and build output
+docs/src/content/docs/reference/
+docs/public/schema/
+docs/dist/
+docs/site/
+docs/.astro/

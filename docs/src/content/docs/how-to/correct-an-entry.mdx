@@ -1,0 +1,111 @@
+---
+title: Correct an entry
+description: Submit a corrected entry, check the latest revision, and confirm that the journal still has the original.
+sidebar:
+  order: 5
+---
+
+import { Code, Steps } from '@astrojs/starlight/components';
+import revision2 from '../../../../examples/entry/fishing-activity/fishing-trip-revision-2.json?raw';
+import storedOutput from '../../../../samples/correct-an-entry-guide/output/stored.txt?raw';
+import latestOutput from '../../../../samples/correct-an-entry-guide/output/latest.txt?raw';
+import departureRevision2Output from '../../../../samples/correct-an-entry-guide/output/departure-revision-2.txt?raw';
+
+To correct an entry, submit the complete document again with the same `entry_id` and a later `revision`.
+The journal API keeps every revision permanently, so you can’t overwrite the original ([rule E2](/journal-api/requirements/#e2-append-only-correction)).
+For a step-by-step walkthrough, see the [Correct an entry tutorial](/tutorials/correct-an-entry/).
+
+Here you’ll correct a catch weight from [Record a fishing trip](/tutorials/record-a-fishing-trip/) using the files in `poseidat-journal` and the receiver from [Build a small receiver](/tutorials/build-a-receiver/).
+The sample receiver implements four routes from the [recommended HTTP interface](/journal-api/http-interface/) and skips authentication.
+If you’re using the full interface, add the `Authorization: Bearer <token>` header to every request except `GET /system/version`. See [Authentication](/journal-api/http-interface/#authentication).
+
+The sample receiver stores entries in memory. **Stopping it clears all entries.**
+To start with an empty journal, stop any running copy with Ctrl+C, then run `node server.ts` in the `poseidat-journal` folder.
+In a second terminal, open the same folder and submit the four original trip entries as in steps 4 and 5 of [Build a small receiver](/tutorials/build-a-receiver/#steps).
+
+<Steps>
+
+1. Fetch the latest revision with `GET /journals/entries/{entryId}`. For the sample fishing activity, use the first `curl` command in step 5.
+   Start with the complete JSON document from the response. A revision is a full entry, not a list of changes.
+
+2. Edit the catch weight. Leave `journal_id`, `entry_id`, and `entry_type` unchanged.
+
+3. Set `revision` to the current time in UTC. Check that it’s later than the latest revision on the server.
+
+   For this example, save the following file. It corrects the weight of plaice (`PLE`) from 320 kg to 302 kg and advances `revision` from `11:30` to `15:00` UTC. The trip and tow times stay the same.
+
+   <Code code={revision2} lang="json" title="trip/fishing-activity-revision-2.json" />
+
+4. Submit the revision to the same route you used for the original entry:
+
+   ```bash
+   curl -s -X POST -H "Content-Type: application/json" --data @trip/fishing-activity-revision-2.json http://localhost:3000/journals/entries
+   ```
+
+   The receiver stores the revision and returns HTTP 200:
+
+   <Code code={storedOutput} lang="json" />
+
+5. Fetch the entry again to check the correction:
+
+   ```bash
+   curl -s http://localhost:3000/journals/entries/2c1d6f3b-8e25-4a7c-8b4f-3d9e6a2b8c02
+   ```
+
+   The response contains only the latest revision. Look for `302` in the catch for `PLE`:
+
+   <Code code={latestOutput} lang="json" />
+
+   Now list the journal entries. This route returns each revision as a separate item ([rule Q2](/journal-api/recommended-capabilities/#q2-revision-semantics-in-reads)):
+
+   ```bash
+   curl -s "http://localhost:3000/journals/entries?journalId=6f1c2a52-8d3b-4a0e-9c1f-5b7e2d4a9c10"
+   ```
+
+   You should see the same fishing activity twice, once with `320` and once with `302`.
+   The recommended HTTP interface also lets you request the history of just this entry with `GET /journals/entries/{entryId}/revisions`. The sample receiver doesn’t implement that route.
+
+</Steps>
+
+## HTTP responses to a correction
+
+Use this table to tell whether the API accepted your correction or which rule prevented it. For other errors, such as a failed schema check or a missing token, see the [uploader contract](/journal-api/http-interface/#the-uploader-contract).
+
+| Status | Rule | What happened |
+| --- | --- | --- |
+| 200 | | The API stored the new revision. |
+| 400 | [E3](/journal-api/requirements/#e3-duplicate-revision) | The same `entry_id` and `revision` already exist, even if the contents differ. |
+| 400 | [E4](/journal-api/requirements/#e4-no-back-dating) | The submitted `revision` predates the latest revision of this entry. |
+| 423 | [E5](/journal-api/requirements/#e5-immutability) | A stored revision has `immutable: true`. |
+| 409 | [E6](/journal-api/requirements/#e6-singleton-entry-types) | The journal already has a `vessel-registration` or `equipment-inventory` entry of the submitted type under a different `entry_id`. |
+
+If you get a 409, check `entry_id` and `entry_type`. With a different `entry_id`, you’re submitting a new entry, not a correction.
+
+**A 400 response doesn’t prove that the API stored your changes.**
+Buffered clients such as the on-board uploader treat 400 as “already delivered” and stop retrying.
+If you changed the weight but reused the original `revision`, the API rejected the correction under E3. Read the latest revision before trying again.
+
+## What you cannot correct
+
+Once the API stores a revision with `immutable: true`, it must reject every further submission for that `entry_id` ([rule E5](/journal-api/requirements/#e5-immutability)).
+Device measurements are always immutable. To exclude an incorrect measurement from default reads, follow [Remove an entry](/how-to/remove-an-entry/).
+
+The trip’s departure is immutable, too. To see how the receiver handles a correction, send the second departure revision from the Correct an entry tutorial:
+
+```bash
+curl -s -X POST -H "Content-Type: application/json" --data @trip/departure-revision-2.json http://localhost:3000/journals/entries
+```
+
+The receiver rejects it with HTTP 423:
+
+<Code code={departureRevision2Output} lang="json" />
+
+The sample receiver identifies the violated rule in `error.rule`. The recommended HTTP interface doesn’t prescribe that field.
+
+## Related pages
+
+- [Correct an entry](/tutorials/correct-an-entry/) walks you through creating a revision.
+- [Revisions and archiving](/explanation/revisions-and-archiving/) explains how `revision` and `immutable` work together.
+- [Requirements](/journal-api/requirements/#entry-lifecycle) defines the entry lifecycle rules.
+- [Recommended HTTP interface](/journal-api/http-interface/) lists the routes and status codes.
+- [Remove an entry](/how-to/remove-an-entry/) shows how to archive an entry.

@@ -1,0 +1,15 @@
+{
+  "journal_id": "6f1c2a52-8d3b-4a0e-9c1f-5b7e2d4a9c10",
+  "entry_id": "7b6c1e8a-3d7a-4f2b-a09e-8c4d1f7a3b07",
+  "entry_type": "device-measurement",
+  "entry_datetime": "2021-03-08T09:20:00Z",
+  "revision": "2021-03-08T09:20:00Z",
+  "immutable": true,
+  "device_id": "b2d8a1b6-0f7d-4b19-a04c-6d1e9f2b5a22",
+  "value": {
+    "type": "TEMPERATURE",
+    "numeric": {
+      "value": 84.5
+    }
+  }
+}

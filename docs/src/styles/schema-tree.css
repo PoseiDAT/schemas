@@ -1,0 +1,338 @@
+/*
+ * The tree of properties on a reference page. The generator writes the HTML (generator/tree-html.ts).
+ * The colors and the fonts are those of Starlight, so the tree follows the light and the dark theme.
+ */
+.schema-tree {
+  --st-line: var(--sl-color-gray-5);
+  --st-muted: var(--sl-color-gray-3);
+  --st-indent: 1.5rem;
+  /* The two marks at the right of a row. Each pair has a contrast of at least 4.5 to 1 on the page background. */
+  --st-required: hsl(32, 95%, 64%);
+  --st-choice: hsl(265, 90%, 80%);
+  border: 1px solid var(--sl-color-hairline);
+  border-radius: 0.5rem;
+  padding: 0.5rem 1rem 0.75rem 1.5rem;
+  font-size: var(--sl-text-sm);
+  line-height: 1.5;
+}
+
+:root[data-theme='light'] .schema-tree {
+  --st-required: hsl(24, 90%, 34%);
+  --st-choice: hsl(265, 55%, 42%);
+}
+
+/* The toolbar. It is hidden until the script shows it. */
+.schema-tree .st-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin: 0.25rem 0 0;
+}
+.schema-tree .st-toolbar[hidden] {
+  display: none;
+}
+.schema-tree .st-toolbar button {
+  font: inherit;
+  font-size: var(--sl-text-xs);
+  color: var(--sl-color-gray-2);
+  background: transparent;
+  border: 1px solid var(--sl-color-hairline);
+  border-radius: 0.25rem;
+  padding: 0.125rem 0.625rem;
+  cursor: pointer;
+}
+.schema-tree .st-toolbar button:hover {
+  color: var(--sl-color-white);
+  border-color: var(--sl-color-gray-3);
+}
+
+/* Rows. */
+.schema-tree .st-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.schema-tree .st-row {
+  position: relative;
+  margin: 0;
+  padding: 0.625rem 0;
+}
+.schema-tree .st-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.625rem;
+}
+.schema-tree .st-name {
+  font-family: var(--__sl-font-mono);
+  font-size: var(--sl-text-sm);
+  font-weight: 600;
+  color: var(--sl-color-white);
+  background: none;
+  border: 0;
+  padding: 0;
+  /* A name is a literal value: it keeps its spaces. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.schema-tree .st-type {
+  color: var(--st-muted);
+}
+.schema-tree .st-type a {
+  color: var(--sl-color-text-accent);
+  text-decoration: none;
+}
+.schema-tree .st-type a:hover {
+  text-decoration: underline;
+}
+.schema-tree .st-flag {
+  margin-inline-start: auto;
+  font-size: var(--sl-text-xs);
+  white-space: nowrap;
+}
+.schema-tree .st-required {
+  color: var(--st-required);
+}
+.schema-tree .st-choice {
+  color: var(--st-choice);
+}
+.schema-tree .st-desc {
+  display: block;
+  margin-top: 0.125rem;
+  color: var(--sl-color-text);
+  max-width: 44rem;
+}
+
+/*
+ * The link to a row. It is at the end of the type, and it shows when the pointer or the keyboard focus is on the row.
+ * A touch screen has no pointer that hovers, so there the link always shows.
+ */
+.schema-tree .st-type .st-anchor {
+  color: var(--st-muted);
+  text-decoration: none;
+  opacity: 0;
+}
+.schema-tree .st-head:hover .st-anchor,
+.schema-tree .st-row:target > .st-head .st-anchor,
+.schema-tree .st-type .st-anchor:focus-visible {
+  opacity: 1;
+}
+.schema-tree .st-type .st-anchor:hover {
+  color: var(--sl-color-text-accent);
+  text-decoration: none;
+}
+@media (hover: none) {
+  .schema-tree .st-type .st-anchor {
+    opacity: 1;
+  }
+}
+/* The row that the address of the page names. */
+.schema-tree .st-row:target > .st-head {
+  background: var(--sl-color-accent-low);
+  border-radius: 0.25rem;
+  box-shadow: 0 0 0 0.25rem var(--sl-color-accent-low);
+}
+/* The muted text needs more contrast on the highlight. */
+.schema-tree .st-row:target > .st-head .st-type,
+.schema-tree .st-row:target > .st-head .st-type .st-anchor {
+  color: var(--sl-color-gray-2);
+}
+
+/* Facts: allowed values, default, pattern, length. */
+.schema-tree .st-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin-top: 0.375rem;
+}
+.schema-tree .st-fact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.375rem;
+}
+.schema-tree .st-fact-label {
+  font-size: var(--sl-text-xs);
+  color: var(--st-muted);
+}
+.schema-tree .st-fact-values {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  font-size: var(--sl-text-xs);
+}
+.schema-tree .st-fact-values code,
+.schema-tree .st-chips code,
+.schema-tree .st-codes code,
+.schema-tree .st-note code {
+  font-family: var(--__sl-font-mono);
+  font-size: var(--sl-text-xs);
+  color: var(--sl-color-gray-2);
+  background: var(--sl-color-bg-inline-code);
+  border: 1px solid var(--sl-color-hairline);
+  border-radius: 0.25rem;
+  padding: 0 0.3125rem;
+  /* A literal value keeps its spaces. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/*
+ * A row that opens. The switch is the arrow at the left of the row: a small button with a name for a screen reader.
+ * The script of the site also lets a click on the head of the row open and close it.
+ */
+.schema-tree summary {
+  position: absolute;
+  inset-inline-start: -1.5rem;
+  top: 0.5625rem;
+  /* A little less wide than high, so that the focus ring does not touch the name. */
+  width: 1.375rem;
+  height: 1.5rem;
+  display: block;
+  list-style: none;
+  cursor: pointer;
+  border-radius: 0.25rem;
+}
+.schema-tree summary::-webkit-details-marker {
+  display: none;
+}
+.schema-tree summary:focus-visible {
+  outline: 2px solid var(--sl-color-text-accent);
+  outline-offset: -2px;
+}
+.schema-tree summary::before {
+  content: '';
+  position: absolute;
+  inset: 0.375rem 0.3125rem;
+  background-color: var(--st-muted);
+  -webkit-mask: var(--st-chevron) center / contain no-repeat;
+  mask: var(--st-chevron) center / contain no-repeat;
+  transition: transform 0.15s ease;
+}
+.schema-tree {
+  --st-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M5.5 2.5 11 8l-5.5 5.5' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.schema-tree summary:hover::before {
+  background-color: var(--sl-color-white);
+}
+/* A rule of its own: a browser that does not know :has() drops the whole rule. */
+.schema-tree[data-st-ready] .st-branch:has(> .st-head:hover) > details > summary::before {
+  background-color: var(--sl-color-white);
+}
+.schema-tree details[open] > summary::before {
+  transform: rotate(90deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .schema-tree summary::before {
+    transition: none;
+  }
+}
+.schema-tree[data-st-ready] .st-branch > .st-head {
+  cursor: pointer;
+}
+/* The name of the switch, for a screen reader only. */
+.schema-tree .st-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* What is under an open row, with the lines of the tree. */
+.schema-tree .st-children {
+  margin: 0.625rem 0 0 0.25rem;
+  padding-inline-start: var(--st-indent);
+  border-inline-start: 1px solid var(--st-line);
+}
+.schema-tree .st-children .st-row::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: calc(-1 * var(--st-indent));
+  top: 1.3125rem;
+  width: 1rem;
+  border-top: 1px solid var(--st-line);
+}
+.schema-tree .st-children .st-row.st-branch::before {
+  width: 0.25rem;
+}
+.schema-tree .st-children > .st-rows > .st-row:last-child {
+  padding-bottom: 0.125rem;
+}
+
+/* The label over the inherited rows. */
+.schema-tree .st-group {
+  margin: 0.5rem 0 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--sl-color-hairline);
+  font-size: var(--sl-text-xs);
+  color: var(--st-muted);
+}
+.schema-tree .st-group a,
+.schema-tree .st-note a {
+  color: var(--sl-color-text-accent);
+}
+
+/* Notes about the object: the choice, the names without a property, the additional properties. */
+.schema-tree .st-note {
+  margin: 0.5rem 0;
+  font-size: var(--sl-text-xs);
+  color: var(--sl-color-gray-2);
+  max-width: 44rem;
+}
+.schema-tree .st-rows + .st-note {
+  margin-top: 0.25rem;
+}
+
+/* The codes of a referenced enum. */
+.schema-tree .st-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin: 0.25rem 0;
+}
+.schema-tree .st-codes {
+  display: grid;
+  /* The code takes at most half of the width, so that a long code leaves room for its meaning on a phone. */
+  grid-template-columns: fit-content(50%) minmax(0, 1fr);
+  gap: 0.25rem 1rem;
+  margin: 0.25rem 0;
+}
+.schema-tree .st-chips + .st-codes {
+  margin-top: 0.5rem;
+}
+.schema-tree .st-codes > div {
+  display: contents;
+}
+.schema-tree .st-codes dt,
+.schema-tree .st-codes dd {
+  margin: 0;
+}
+.schema-tree .st-codes dd {
+  color: var(--sl-color-text);
+  overflow-wrap: anywhere;
+}
+
+/*
+ * On paper, every row is open and no switch shows. The first rule opens the rows in a browser
+ * that knows ::details-content. The script of the site opens them in the other browsers.
+ */
+@media print {
+  .schema-tree details::details-content {
+    content-visibility: visible;
+    display: block;
+  }
+  .schema-tree .st-toolbar,
+  .schema-tree summary {
+    display: none;
+  }
+  .schema-tree .st-head,
+  .schema-tree .st-desc,
+  .schema-tree .st-facts {
+    break-inside: avoid;
+  }
+  .schema-tree .st-head {
+    break-after: avoid;
+  }
+}
