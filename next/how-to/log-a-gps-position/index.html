@@ -191,7 +191,7 @@ The <a href="/next/reference/core/measurement/position/">Position</a> reference 
 <li>Use the GNSS receiver’s <code dir="auto">device_id</code> from the journal’s <a href="/next/reference/entry/equipment-inventory/">equipment inventory</a>.
 An unknown ID makes the reading hard to trace. The schema doesn’t check the inventory, and the API isn’t required to, so verify the ID yourself.
 See <a href="/next/how-to/create-the-equipment-inventory/">Create the equipment inventory</a> to add the receiver.</li>
-<li>Set <code dir="auto">immutable</code> to <code dir="auto">true</code>. The API must reject a measurement with <code dir="auto">immutable</code> set to <code dir="auto">false</code> (<a href="/next/journal-api/requirements/#e5-immutability">rule E5</a>).</li>
+<li>Set <code dir="auto">immutable</code> to <code dir="auto">true</code>. The API rejects a position with <code dir="auto">immutable</code> set to <code dir="auto">false</code>, or stores it as immutable anyway (<a href="/next/journal-api/requirements/#e5-immutability">rule E5</a>).</li>
 <li>Give each fix a new <code dir="auto">entry_id</code> (a version 4 UUID). Use UTC for <code dir="auto">entry_datetime</code> and <code dir="auto">revision</code>.</li>
 </ul>
 <p>In Node.js, use <code dir="auto">randomUUID()</code> for the ID and <code dir="auto">toISOString()</code> for a UTC timestamp:</p>

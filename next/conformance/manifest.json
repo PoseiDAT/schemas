@@ -14,6 +14,8 @@
     { "file": "trip/10-end-of-fishing.json", "schema": "valid", "outcome": "accepted" },
     { "file": "trip/11-arrival.json", "schema": "valid", "outcome": "accepted" },
     { "file": "trip/12-route.json", "schema": "valid", "outcome": "accepted" },
+    { "file": "trip/13-device-measurement-scale-mutable.json", "schema": "valid", "outcome": "accepted" },
+    { "file": "trip/14-device-measurement-scale-revision.json", "schema": "valid", "outcome": "accepted" },
     { "file": "minimal/arrival.json", "schema": "valid", "outcome": "accepted" },
     { "file": "minimal/departure.json", "schema": "valid", "outcome": "accepted" },
     { "file": "minimal/device-measurement.json", "schema": "valid", "outcome": "accepted" },
@@ -28,7 +30,6 @@
     { "file": "invalid/duplicate-revision.json", "schema": "valid", "outcome": "rejected", "rule": "E3", "after": "trip/03-departure.json" },
     { "file": "invalid/backdated-revision.json", "schema": "valid", "outcome": "rejected", "rule": "E4", "after": "trip/01-vessel-registration.json" },
     { "file": "invalid/immutable-revision.json", "schema": "valid", "outcome": "rejected", "rule": "E5", "after": "trip/08-device-measurement-scale.json" },
-    { "file": "invalid/mutable-device-measurement.json", "schema": "valid", "outcome": "rejected", "rule": "E5" },
     { "file": "invalid/duplicate-singleton.json", "schema": "valid", "outcome": "rejected", "rule": "E6", "after": "trip/01-vessel-registration.json" }
   ]
 }

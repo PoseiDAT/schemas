@@ -296,15 +296,19 @@
 <ul class="st-rows">
 <li class="st-row" id="p-scale.haul_date_start">
 <div class="st-head"><code class="st-name">haul_date_start</code> <span class="st-type">string&lt;date-time&gt;<a class="st-anchor" href="#p-scale.haul_date_start" aria-label="Link to the property haul_date_start" data-pagefind-ignore>&nbsp;#</a></span></div>
-<div class="st-desc">The datetime the haul started in UTC</div>
+<div class="st-desc">The datetime the haul started in UTC. The fishing activity of tow_entry_id takes precedence</div>
 </li>
 <li class="st-row" id="p-scale.haul_date_end">
 <div class="st-head"><code class="st-name">haul_date_end</code> <span class="st-type">string&lt;date-time&gt;<a class="st-anchor" href="#p-scale.haul_date_end" aria-label="Link to the property haul_date_end" data-pagefind-ignore>&nbsp;#</a></span></div>
-<div class="st-desc">The datetime the haul ended in UTC</div>
+<div class="st-desc">The datetime the haul ended in UTC. The fishing activity of tow_entry_id takes precedence</div>
 </li>
 <li class="st-row" id="p-scale.haul_number">
-<div class="st-head"><code class="st-name">haul_number</code> <span class="st-type">number<a class="st-anchor" href="#p-scale.haul_number" aria-label="Link to the property haul_number" data-pagefind-ignore>&nbsp;#</a></span> <span class="st-flag st-required">required</span></div>
-<div class="st-desc">The number of the haul the product was caught in</div>
+<div class="st-head"><code class="st-name">haul_number</code> <span class="st-type">number<a class="st-anchor" href="#p-scale.haul_number" aria-label="Link to the property haul_number" data-pagefind-ignore>&nbsp;#</a></span></div>
+<div class="st-desc">The number of the haul the product was caught in. The fishing activity of tow_entry_id takes precedence</div>
+</li>
+<li class="st-row" id="p-scale.tow_entry_id">
+<div class="st-head"><code class="st-name">tow_entry_id</code> <span class="st-type">string&lt;uuid&gt;<a class="st-anchor" href="#p-scale.tow_entry_id" aria-label="Link to the property tow_entry_id" data-pagefind-ignore>&nbsp;#</a></span></div>
+<div class="st-desc">The entry_id of the fishing activity that holds the tow (or haul) the product was caught in</div>
 </li>
 <li class="st-row" id="p-scale.weight">
 <div class="st-head"><code class="st-name">weight</code> <span class="st-type">number<a class="st-anchor" href="#p-scale.weight" aria-label="Link to the property weight" data-pagefind-ignore>&nbsp;#</a></span> <span class="st-flag st-required">required</span></div>
@@ -327,6 +331,10 @@
 <div class="st-head"><code class="st-name">product</code> <span class="st-type">string<a class="st-anchor" href="#p-scale.product" aria-label="Link to the property product" data-pagefind-ignore>&nbsp;#</a></span> <span class="st-flag st-required">required</span></div>
 <div class="st-desc">The type of the product, e.g. a type of fish</div>
 <div class="st-facts"><span class="st-fact"><span class="st-fact-label">Length:</span> <span class="st-fact-values">exactly 3 characters</span></span> <span class="st-fact"><span class="st-fact-label">Pattern:</span> <span class="st-fact-values"><code>^([A-Z]{3})$</code></span></span></div>
+</li>
+<li class="st-row" id="p-scale.product_description">
+<div class="st-head"><code class="st-name">product_description</code> <span class="st-type">string<a class="st-anchor" href="#p-scale.product_description" aria-label="Link to the property product_description" data-pagefind-ignore>&nbsp;#</a></span></div>
+<div class="st-desc">A description of the appearance, sorting, quality or other grading information of the product. This is a free form text value whose purpose and format is dictated by the data source.</div>
 </li>
 <li class="st-row st-branch" id="p-scale.processed">
 <div class="st-head"><code class="st-name">processed</code> <span class="st-type"><a href="/next/reference/core/fishing-catch-processed/">Fishing catch processed</a><a class="st-anchor" href="#p-scale.processed" aria-label="Link to the property processed" data-pagefind-ignore>&nbsp;#</a></span></div>

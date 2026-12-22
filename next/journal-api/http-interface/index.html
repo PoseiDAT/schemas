@@ -179,7 +179,12 @@
 <p>The on-board uploader queues entries while the vessel is offline. When the connection returns, it submits them one at a time to <code dir="auto">POST /journals/entries</code>.</p>
 <p><strong>Request.</strong> Send the <a href="#authentication">bearer token</a> in the <code dir="auto">Authorization</code> header. The JSON body contains exactly one complete PoseiDAT entry, including the <a href="/next/reference/core/base-entry/">shared entry fields</a> and the fields specific to its type.</p>
 <p><strong>Success.</strong> Return HTTP 200 with <code dir="auto">{ "code": 200, "message": &lt;string&gt;, "warning": &lt;string[]&gt; }</code>. Include the <code dir="auto">warning</code> array even when it’s empty. It holds non-fatal notices.</p>
-<p>Some older services use warnings to report changes they made to incoming data. A conforming API <a href="/next/journal-api/requirements/#e1-submission">stores the entry as submitted or rejects it</a>. It can always return an empty <code dir="auto">warning</code> array.</p>
+<p>Use a warning in these cases:</p>
+<ul>
+<li>The API stored a device measurement as immutable, although the client submitted <code dir="auto">immutable: false</code> (<a href="/next/journal-api/requirements/#e5-immutability">E5</a>).</li>
+<li>The API can’t find the fishing activity that <code dir="auto">tow_entry_id</code> refers to (<a href="/next/journal-api/requirements/#e8-tow-references">E8</a>).</li>
+</ul>
+<p>Some older services also use warnings to report other changes they made to incoming data. A conforming API <a href="/next/journal-api/requirements/#e1-submission">stores the entry as submitted or rejects it</a>.</p>
 <p><strong>Failure.</strong> Use the <a href="#conventions">error response format</a> with one of these status codes:</p>
 <table>
 <thead>
@@ -222,7 +227,7 @@
 </tr>
 <tr>
 <td>423</td>
-<td>The entry is immutable, or the client submitted a device measurement with <code dir="auto">immutable: false</code>.</td>
+<td>The entry is immutable, or the API rejects a device measurement with <code dir="auto">immutable: false</code>. This doesn’t apply to type <code dir="auto">SCALE</code>.</td>
 <td><a href="/next/journal-api/requirements/#e5-immutability">E5</a></td>
 </tr>
 <tr>
