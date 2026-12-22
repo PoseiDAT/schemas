@@ -13,6 +13,12 @@ export function parseReleaseTag(tag: string): { tag: string; version: string; li
   return { tag, version: `${match[1]}.${match[2]}.${match[3]}`, line: `${match[1]}.${match[2]}` };
 }
 
+/** The release that a package version leads to: `0.3.0-next.1` on the branch next gives `0.3.0`. */
+export function plannedRelease(packageVersion: string): string {
+  // Removes the prerelease part: the first hyphen and everything after it.
+  return parseReleaseTag(`v${packageVersion.replace(/-.*$/, '')}`).version;
+}
+
 /** Puts the base path in front of root-absolute `href` and `src` values, unless they already have it. */
 export function prefixBase(html: string, base: string): string {
   const bare = base.replace(/^\//, '');
@@ -167,7 +173,7 @@ function buildRelease(ref: string, out: string): string {
 /** Builds the complete published tree of the working tree into `docs/site/`. */
 function buildPreview(): void {
   const pkg = JSON.parse(readFileSync(join(repoDir, 'package.json'), 'utf8')) as { version: string };
-  const packageVersion = parseReleaseTag(`v${pkg.version}`).version;
+  const packageVersion = plannedRelease(pkg.version);
   const versions = packageVersion.startsWith('0.0.') ? [packageVersion] : ['0.0.0', packageVersion];
   const work = mkdtempSync(join(tmpdir(), 'poseidat-preview-'));
   try {
