@@ -92,14 +92,15 @@ gh-pages
 ├── index.html, tutorials/, ...   the latest release
 ├── 0.2/                          the last release of line 0.2
 ├── 0.1/                          the last release of line 0.1
-├── next/                         master
+├── next/                         the branch next
 ├── schema/                       the schema files of the latest release
 ├── schemas/                      a copy of schema/, see "The server behind poseidat.org"
 ├── versions.json                 the list that the version menu reads
 └── .nojekyll                     tells Pages to serve the files unchanged
 ```
 
-A merge into `master` writes `/next/` and `versions.json`.
+A merge into `next` writes `/next/` and `versions.json`.
+A merge into `master` writes nothing, and neither does a prerelease.
 A release writes the folder of its line and `versions.json`.
 For example, 0.2.1 writes `/0.2/`.
 If the release is in the highest line, it also writes `/`.
@@ -114,7 +115,7 @@ After that merge, `docs/` on `master` holds only the source of the site.
 
 1. Create the branch `gh-pages` with the content of the live site, and push it. The workflow does not create the branch.
 2. On GitHub, open Settings, then Pages. Select "Deploy from a branch", the branch `gh-pages` and the folder `/ (root)`.
-3. Merge into `master`. The workflow writes `/next/`. The old site stays at `/`.
+3. Merge into `master`, then push the branch `next`. The workflow writes `/next/`. The old site stays at `/`.
 4. Merge the release pull request. The workflow replaces the old site at `/` with the new site. The release also publishes the npm package.
 
 A tag without the docs project, such as `v0.1.0`, cannot be published.
@@ -208,7 +209,7 @@ git push origin gh-pages
 ```
 
 The next merge or the next release overwrites a rollback.
-Thus also correct the cause in `master`.
+Thus also correct the cause in `next` or `master`.
 
 #### Publish again
 
@@ -223,8 +224,22 @@ gh workflow run docs.yml -f target=v0.2.1
 
 ### Branch strategy
 
-All changes reach the `master` branch through a reviewed pull request.
-Do not push to `master` directly.
+There are two long-lived branches:
+
+| Branch   | Contains                                     | npm dist-tag | Documentation |
+| -------- | -------------------------------------------- | ------------ | ------------- |
+| `master` | the released version, and fixes for it       | `latest`     | `/`           |
+| `next`   | planned schema changes for the next release  | `next`       | `/next/`      |
+
+All changes reach these branches through a reviewed pull request.
+Do not push to them directly.
+
+Schemas on `next` can change at any time, without backwards compatibility.
+To try them, install the prerelease:
+
+```bash
+npm install @poseidat/schemas@next
+```
 
 ### Commit messages
 
@@ -239,12 +254,50 @@ Never publish from a laptop.
 2. release-please opens or updates a release pull request with the version bump and changelog
 3. Merging the release pull request creates the tag and GitHub release, and the release workflow runs `npm publish`
 
+Before version 1.0.0, a breaking change raises the minor version: 0.2.1 becomes 0.3.0.
+
+#### Prereleases on next
+
+The branch `next` works the same way, with its own `release-please-config.next.json` and `.release-please-manifest.next.json`.
+A release from `next` is a prerelease such as `0.3.0-next.0`.
+It has no entry in `CHANGELOG.md`. Its notes are in the GitHub release.
+
+#### Release the content of next
+
+1. Open a pull request from `next` to `master` and squash it.
+   The changelog gets only the title of this pull request.
+   To list each change, put this in the description of the pull request, with one conventional commit per line and an empty line between them:
+
+   ```text
+   BEGIN_COMMIT_OVERRIDE
+   feat(scale)!: first change
+
+   feat: second change
+   END_COMMIT_OVERRIDE
+   ```
+
+   Only the first entry can have a `!`. For another breaking change, add a line that starts with `BREAKING CHANGE:` below its entry, after an empty line.
+
+2. Merge the release pull request on `master`.
+3. Bring `next` up to date with `master`, as described below.
+
+#### Bring next up to date with master
+
+Do this after every release on `master`.
+Without it, `next` continues with an old version number.
+
+1. Make a branch from `next` and merge `master` into it: `git merge origin/master`.
+   On a conflict in `package.json` or `package-lock.json`, take the version of `master`.
+2. If the released version is equal to or higher than the version in `.release-please-manifest.next.json`, set that file to the released version.
+   For example, `0.3.0` is higher than `0.3.0-next.3`.
+3. Open a pull request to `next` and merge it with a merge commit. Do not squash it, because release-please looks for the release commit of `master` in the history of `next`.
+
 See [trusted publishing](https://docs.npmjs.com/trusted-publishers) for background.
 
 One-time setup:
 
 - npm: trusted publisher for this repository, workflow `release.yml` and environment `npm-publish`
-- GitHub: the `npm-publish` environment, limited to `master`
+- GitHub: the `npm-publish` environment, limited to `master` and `next`
 - GitHub: an organization GitHub App with write access to contents, pull requests and issues on this repository
   - its client id as the `RELEASE_APP_CLIENT_ID` repository variable
   - its private key as the `RELEASE_APP_PRIVATE_KEY` repository secret

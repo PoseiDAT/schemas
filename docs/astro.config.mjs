@@ -20,7 +20,9 @@ export default defineConfig({
       social: [
         { icon: 'github', label: 'GitHub', href: 'https://github.com/PoseiDAT/schemas' },
       ],
-      editLink: { baseUrl: 'https://github.com/PoseiDAT/schemas/edit/master/docs/' },
+      editLink: {
+        baseUrl: `https://github.com/PoseiDAT/schemas/edit/${variant.kind === 'next' ? 'next' : 'master'}/docs/`,
+      },
       customCss: ['./src/styles/custom.css', './src/styles/schema-tree.css'],
       components: {
         ThemeSelect: './src/components/ThemeSelect.astro',

@@ -4,7 +4,14 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { parseArgs, parseReleaseTag, prefixBase } from './build-site.ts';
+import { parseArgs, parseReleaseTag, plannedRelease, prefixBase } from './build-site.ts';
+
+test('plannedRelease removes the prerelease part of a package version', () => {
+  assert.equal(plannedRelease('0.2.1'), '0.2.1');
+  assert.equal(plannedRelease('0.3.0-next.0'), '0.3.0');
+  assert.equal(plannedRelease('0.3.0-next.12'), '0.3.0');
+  assert.throws(() => plannedRelease('next'), /Not a release tag/);
+});
 
 test('prefixBase moves root-absolute links under the base', () => {
   assert.equal(prefixBase('<a href="/reference/entry/departure/">', '/next/'), '<a href="/next/reference/entry/departure/">');

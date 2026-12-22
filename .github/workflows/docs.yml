@@ -5,7 +5,7 @@
 #
 #   /               the latest release, built for the path /
 #   /0.2/, /0.1/    one folder per release line, with the last release of it
-#   /next/          master
+#   /next/          the branch next
 #   /schemas/       a copy of /schema/ for the server behind poseidat.org, see
 #                   README.md
 #   versions.json   the list of versions that the version menu reads
@@ -14,33 +14,36 @@
 #
 # What each trigger publishes:
 #
-# - A push to master writes /next/ and versions.json.
+# - A push to next writes /next/ and versions.json.
 # - A published release with the tag vX.Y.Z writes /X.Y/ and versions.json. If
 #   X.Y is the highest line, it also writes /. So / changes only on a release,
 #   and a patch release of an older line leaves / alone.
+# - A published prerelease such as v0.3.0-next.0 writes nothing. The push to next
+#   already published /next/.
 # - A manual run takes the target `next` or a release tag and publishes it
 #   again, as a push or a release does. Use it after a failed run or after a
 #   rollback.
 #
 # If a publication changes no file, the run makes no commit and still succeeds.
 #
-# The scripts always come from master, on every trigger. For a release event,
-# GitHub reads this file from the tag commit, so an old tag brings an old copy
-# of this file. That is why the file stays thin: it fetches master and starts
-# docs/scripts/build-site.ts and docs/scripts/publish-site.ts. One current copy
-# of the publication rules writes the branch, also for a tag of an older line.
-# The tag gives only the site source.
+# The publish scripts always come from master, on every trigger. The build
+# scripts come from master for a release, and from next for /next/. For a
+# release event, GitHub reads this file from the tag commit, so an old tag
+# brings an old copy of this file. That is why the file stays thin: it fetches a
+# branch and starts docs/scripts/build-site.ts and docs/scripts/publish-site.ts.
+# One current copy of the publication rules writes the branch, also for a tag of
+# an older line. The tag gives only the site source.
 #
 # Each target has its own concurrency group: docs-next, or docs-<tag>. A group
 # holds one running and one queued run, and a newer queued run replaces an older
 # queued one. With one shared group, a release run can drop out of the queue
-# behind a push to master. A run of docs-next can be cancelled, because a newer
-# master replaces an older one. A cancelled run leaves gh-pages whole, because
+# behind a push to next. A run of docs-next can be cancelled, because a newer
+# commit on next replaces an older one. A cancelled run leaves gh-pages whole, because
 # a push lands completely or not at all. A release run is never cancelled. If
 # two runs push at the same time, the publish script fetches gh-pages again,
 # applies its publication again and pushes again, with up to five tries. A
-# re-run of an older `next` run publishes nothing when master has moved on,
-# because the run of the newer master publishes /next/.
+# re-run of an older `next` run publishes nothing when next has moved on,
+# because the run of the newer commit publishes /next/.
 #
 # The build job runs npm ci and so the install scripts of dependencies. It has
 # only read permission and keeps no token in the git config. The publish job
@@ -67,7 +70,7 @@ name: docs
 
 on:
   push:
-    branches: [master]
+    branches: [next]
   release:
     types: [published]
   workflow_dispatch:
@@ -93,23 +96,26 @@ concurrency:
 
 jobs:
   build:
+    # A prerelease has no folder on the site. The publish job needs this job, so
+    # it does not run either.
+    if: github.event_name != 'release' || !github.event.release.prerelease
     runs-on: ubuntu-latest
     permissions:
       contents: read
     outputs:
       # The source for the commit message on gh-pages: the first seven
-      # characters of the built master commit, or the release tag.
+      # characters of the built commit of next, or the release tag.
       source: ${{ steps.build.outputs.source }}
     steps:
-      # master on every trigger: a release event would otherwise check out the
-      # tag, with its old scripts. fetch-depth 0 fetches all history and all
+      # master for a release: the event would otherwise check out the tag, with
+      # its old scripts. /next/ builds the checkout itself, so that is next. fetch-depth 0 fetches all history and all
       # tags, and the release build makes a git worktree of the tag.
       # persist-credentials is off: the job runs the install scripts of
       # dependencies, and the build uses only local git commands, so no step
       # needs the token in the git config.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: master
+          ref: ${{ env.TARGET == 'next' && 'next' || 'master' }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -122,12 +128,12 @@ jobs:
       - run: npm ci
         working-directory: docs
 
-      # `next` builds master into site/next/. A release tag builds the tag two
+      # `next` builds the branch next into site/next/. A release tag builds the tag two
       # times, into site/root/ and site/line/. The script rejects a target that
       # is not a release tag such as v0.2.1. It also installs the dependencies
       # of the tag in its worktree. The source of `next` is exactly seven
       # characters, because the publish job compares it with the head of
-      # master. `git rev-parse --short` can give more characters. The plain
+      # next. `git rev-parse --short` can give more characters. The plain
       # assignment lets `bash -e` stop on a failed git command, which a command
       # substitution inside the echo argument would not do.
       - id: build
@@ -188,9 +194,9 @@ jobs:
       # script writes no result, it did not publish, and the step fails.
       #
       # For `next`, the step first compares the built commit with the head of
-      # master in source/. They differ when this run is a re-run of an older
+      # next on GitHub. They differ when this run is a re-run of an older
       # run. Then the step publishes nothing and succeeds, because the run of
-      # the newer master publishes /next/. A re-run would otherwise put an
+      # the newer commit publishes /next/. A re-run would otherwise put an
       # older build over a newer /next/.
       #
       # A release takes its version from the tag: v0.2.1 gives 0.2.1. The
@@ -200,9 +206,9 @@ jobs:
           SOURCE: ${{ needs.build.outputs.source }}
         run: |
           if [ "$TARGET" = next ]; then
-            head="$(git -C source rev-parse HEAD)"
+            head="$(git -C source ls-remote --exit-code origin refs/heads/next)"
             if [ "${head:0:7}" != "$SOURCE" ]; then
-              echo "::notice::master is now at ${head:0:7}, newer than the build of $SOURCE. The run of that master publishes /next/, so this run publishes nothing."
+              echo "::notice::next is now at ${head:0:7}, newer than the build of $SOURCE. The run of that commit publishes /next/, so this run publishes nothing."
               exit 0
             fi
             node source/docs/scripts/publish-site.ts next \

@@ -6,6 +6,11 @@
 # package to npm. Nothing is pushed to master directly, so this works with the
 # branch rulesets. Never publish from a laptop.
 #
+# The branch next has the same flow with its own config and version file
+# (release-please-config.next.json, .release-please-manifest.next.json). Its
+# releases are prereleases such as 0.3.0-next.0, and npm gets them under the
+# dist-tag `next`. The dist-tag `latest` always comes from master.
+#
 # release-please starts from bootstrap-sha in release-please-config.json (the
 # 0.0.15 commit), because the earlier versions have tags but no GitHub release
 # for it to find.
@@ -15,7 +20,7 @@ name: release
 
 on:
   push:
-    branches: [master]
+    branches: [master, next]
 
 # Repository writes (release pull request, tag, GitHub release) use the GitHub
 # App token, so the default token only needs to read.
@@ -25,7 +30,7 @@ permissions:
 # Two merges in quick succession must not run release-please side by side.
 # Never cancel: a cancelled run could leave a release created but not published.
 concurrency:
-  group: release
+  group: release-${{ github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -50,12 +55,16 @@ jobs:
         uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
         with:
           token: ${{ steps.app-token.outputs.token }}
+          target-branch: ${{ github.ref_name }}
+          config-file: ${{ github.ref_name == 'next' && 'release-please-config.next.json' || 'release-please-config.json' }}
+          manifest-file: ${{ github.ref_name == 'next' && '.release-please-manifest.next.json' || '.release-please-manifest.json' }}
 
   publish:
     needs: release-please
     if: ${{ needs.release-please.outputs.release_created == 'true' }}
     runs-on: ubuntu-latest
-    # Deployment branch policy allows master only, and admins cannot bypass it.
+    # Deployment branch policy allows master and next only, and admins cannot
+    # bypass it.
     # The npm trusted publisher may also be bound to this environment name.
     environment: npm-publish
     permissions:
@@ -84,4 +93,13 @@ jobs:
 
       # Authenticates through OIDC (trusted publishing), so no npm token is
       # stored anywhere. Trusted publishing adds provenance automatically.
-      - run: npm publish --access public
+      #
+      # Without --tag, npm publishes to `latest` and refuses a prerelease
+      # version. So a prerelease version that reaches master by mistake stops
+      # here and does not become the default version.
+      - run: |
+          if [ "$GITHUB_REF_NAME" = next ]; then
+            npm publish --access public --tag next
+          else
+            npm publish --access public
+          fi
