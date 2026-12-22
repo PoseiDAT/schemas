@@ -26,6 +26,10 @@ const jsonSchemas = findSchemas(Object.values(schemas));
 
 // Our validator instance
 //
+// Callers need every validation error, not only the first one.
+// Services that accept untrusted data must limit the request size.
+//
+// nosemgrep: javascript.ajv.security.audit.ajv-allerrors-true.ajv-allerrors-true
 const validator = new Ajv({
   $data: true,
   allErrors: true,
