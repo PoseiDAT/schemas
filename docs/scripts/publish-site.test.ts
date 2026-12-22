@@ -170,6 +170,12 @@ test('publishRelease also writes the schema files of the root to schemas/', () =
   });
 });
 
+test('no page or file at the root of the site has a name that the server behind poseidat.org rewrites', () => {
+  // The server changes every path that starts with /schema, so only the folder schema/ can have such a name.
+  const rootNames = ['../public', '../src/content/docs'].flatMap((folder) => readdirSync(join(import.meta.dirname, folder)));
+  assert.deepEqual(rootNames.filter((name) => name.startsWith('schema') && name !== 'schema'), []);
+});
+
 test('a patch on the same line replaces the line and the root', () => {
   withDirs((fromDir, pagesDir) => {
     release(fromDir, '0.1.1');

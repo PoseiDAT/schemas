@@ -126,6 +126,7 @@ It points to an nginx server that gets each page from `poseidat.github.io/schema
 Thus the Pages settings have no custom domain.
 
 - The server reads `/schema/` from the folder `schemas/`. The `$id` URLs of the schemas start with `/schema/`, so a release also copies `schema/` to `schemas/`.
+- The server does this for every path that starts with `/schema`. Do not give another page or file at the root of the site a name that starts with `schema`. The server cannot find it.
 - A URL of a folder without a slash at the end redirects to `poseidat.github.io`. The styles of the site do not load there. Always write the slash in a link.
 
 #### Contract for maintainers

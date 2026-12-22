@@ -28,7 +28,7 @@ export default defineConfig({
       },
       head: [
         // The script for the tree of properties on the reference pages. The tree works without it.
-        { tag: 'script', attrs: { src: `${variant.base}schema-tree.js`, defer: true } },
+        { tag: 'script', attrs: { src: `${variant.base}property-tree.js`, defer: true } },
         ...(variant.kind !== 'root' ? [{ tag: 'meta', attrs: { name: 'robots', content: 'noindex' } }] : []),
       ],
       routeMiddleware: variant.kind !== 'root' ? './src/banner.ts' : undefined,

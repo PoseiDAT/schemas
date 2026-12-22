@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import vm from 'node:vm';
 
 /**
- * Runs the script of the tree (public/schema-tree.js) against a small stand-in for the page.
+ * Runs the script of the tree (public/property-tree.js) against a small stand-in for the page.
  * The stand-in has only what the script uses. A check in a real browser is not part of the tests.
  */
 
@@ -116,7 +116,7 @@ function page(hash = '') {
     decodeURIComponent,
     Math,
   };
-  vm.runInNewContext(readFileSync(fileURLToPath(new URL('../public/schema-tree.js', import.meta.url)), 'utf8'), context);
+  vm.runInNewContext(readFileSync(fileURLToPath(new URL('../public/property-tree.js', import.meta.url)), 'utf8'), context);
   const byId = (id: string) => {
     const found = context.document.getElementById(id);
     if (found === null) assert.fail(`no element has the id ${id}`);
