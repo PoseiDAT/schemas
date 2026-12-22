@@ -1,0 +1,18 @@
+{
+  "journal_id": "b7e2d1f0-3c4a-4b5d-8e6f-7a8b9c0d1e2f",
+  "entry_id": "e1000000-0000-4000-8000-000000000008",
+  "entry_type": "device-measurement",
+  "entry_datetime": "2026-04-07T09:15:00Z",
+  "revision": "2026-04-07T09:15:00Z",
+  "immutable": true,
+  "device_id": "d0000000-0000-4000-8000-000000000005",
+  "value": {
+    "type": "SCALE",
+    "scale": {
+      "haul_number": 1,
+      "weight": 84.2,
+      "category": "FISH",
+      "product": "SOL"
+    }
+  }
+}
