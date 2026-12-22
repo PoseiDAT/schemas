@@ -1,0 +1,17 @@
+{
+  "journal_id": "b7e2d1f0-3c4a-4b5d-8e6f-7a8b9c0d1e2f",
+  "entry_id": "e1000000-0000-4000-8000-000000000001",
+  "entry_type": "vessel-registration",
+  "entry_datetime": "2026-04-01T08:00:00Z",
+  "revision": "2026-04-01T08:00:00Z",
+  "immutable": false,
+  "vessel": {
+    "name": "Nautilus",
+    "flag_state": "NLD",
+    "hull_number": "ZZ-99",
+    "cfr": "NLD000099999",
+    "call_sign": "PZZZ9",
+    "full_length": 24.5,
+    "gross_tonnage": 120
+  }
+}

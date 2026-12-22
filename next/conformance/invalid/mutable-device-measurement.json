@@ -1,0 +1,16 @@
+{
+  "journal_id": "b7e2d1f0-3c4a-4b5d-8e6f-7a8b9c0d1e2f",
+  "entry_id": "e1000000-0000-4000-8000-000000000101",
+  "entry_type": "device-measurement",
+  "entry_datetime": "2026-04-07T11:00:00Z",
+  "revision": "2026-04-07T11:00:00Z",
+  "immutable": false,
+  "remarks": "Device measurements must be submitted as immutable",
+  "device_id": "d0000000-0000-4000-8000-000000000008",
+  "value": {
+    "type": "TEMPERATURE",
+    "numeric": {
+      "value": 88.1
+    }
+  }
+}

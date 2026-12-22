@@ -1,0 +1,20 @@
+{
+  "journal_id": "f0e1d2c3-b4a5-4687-9899-aabbccddeeff",
+  "entry_id": "f2000000-0000-4000-8000-000000000006",
+  "entry_type": "fishing-activity",
+  "revision": "2026-05-01T12:00:00Z",
+  "immutable": false,
+  "trip": {
+    "date": "2026-05-01T12:00:00Z",
+    "trip_nr": "2026-020",
+    "record_nr": "2026-020-002"
+  },
+  "tow": {
+    "activity_date_start": "2026-05-01T10:00:00Z",
+    "zone": {
+      "fao_area": "27",
+      "fao_subarea": "4",
+      "fao_division": "b"
+    }
+  }
+}
