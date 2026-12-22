@@ -159,7 +159,7 @@ Allow about 15 minutes.
 
    <Code code={mutableOutput} lang="text" />
 
-   A device measurement preserves what the sensor actually reported. You can’t revise that observation later, so a journal API must reject any device measurement with `immutable` set to `false` ([rule E5](/journal-api/requirements/#e5-immutability)).
+   A device measurement preserves what the sensor actually reported. You can’t revise that observation later, so a journal API rejects a temperature with `immutable` set to `false`, or stores it as immutable anyway ([rule E5](/journal-api/requirements/#e5-immutability)). Only a measurement of type `SCALE` can stay open for revisions.
 
    Set `immutable` back to `true` and run the script once more:
 
@@ -179,7 +179,7 @@ Allow about 15 minutes.
 - The journal keeps every revision and returns the latest one by default. Once a revision sets `immutable` to `true`, the journal must reject later revisions.
 - The schema requires exactly one payload in `value`. The producer must choose the right payload for the measurement `type`.
 - Check `device_id` against the inventory to trace a reading to its source. The schema can’t check that link.
-- A journal API must reject a device measurement with `immutable` set to `false`, even if the entry passes schema validation.
+- A journal API never stores a device measurement as an entry you can revise, unless its type is `SCALE`. The schema doesn’t check this.
 
 ## Next lesson
 

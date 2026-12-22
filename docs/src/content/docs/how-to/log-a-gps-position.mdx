@@ -61,7 +61,7 @@ Include the `Authorization: Bearer <token>` header in every request except `GET 
    - Use the GNSS receiver’s `device_id` from the journal’s [equipment inventory](/reference/entry/equipment-inventory/).
      An unknown ID makes the reading hard to trace. The schema doesn’t check the inventory, and the API isn’t required to, so verify the ID yourself.
      See [Create the equipment inventory](/how-to/create-the-equipment-inventory/) to add the receiver.
-   - Set `immutable` to `true`. The API must reject a measurement with `immutable` set to `false` ([rule E5](/journal-api/requirements/#e5-immutability)).
+   - Set `immutable` to `true`. The API rejects a position with `immutable` set to `false`, or stores it as immutable anyway ([rule E5](/journal-api/requirements/#e5-immutability)).
    - Give each fix a new `entry_id` (a version 4 UUID). Use UTC for `entry_datetime` and `revision`.
 
    In Node.js, use `randomUUID()` for the ID and `toISOString()` for a UTC timestamp:

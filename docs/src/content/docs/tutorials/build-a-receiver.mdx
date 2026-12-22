@@ -87,7 +87,7 @@ Allow about 40 minutes.
    | The store can’t parse `revision` as a timestamp with an explicit offset. | 422 | `unreadable-revision` |
    | Another journal already uses this `entry_id`. | 422 | `other-journal` |
    | The store already has this `entry_id` and revision time. | 400 | [E3](/journal-api/requirements/#e3-duplicate-revision) |
-   | A stored revision is immutable, or the client submitted a `device-measurement` with `immutable: false`. | 423 | [E5](/journal-api/requirements/#e5-immutability) |
+   | A stored revision is immutable, or the client submitted a `device-measurement` with `immutable: false` and a type other than `SCALE`. | 423 | [E5](/journal-api/requirements/#e5-immutability) |
    | The revision predates the latest stored revision of this entry. | 400 | [E4](/journal-api/requirements/#e4-no-back-dating) |
    | The journal already has an inventory or registration of the same type under a different `entry_id`. | 409 | [E6](/journal-api/requirements/#e6-singleton-entry-types) |
 

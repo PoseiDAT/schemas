@@ -15,7 +15,7 @@ To conform, your API must meet the [requirements](/journal-api/requirements/). Y
 
 A single trip can generate thousands of position reports but only one departure and one arrival. That’s why [device measurements](/reference/entry/device-measurement/) often account for most of the entries your API handles.
 
-Each measurement records what a device reported at a particular moment. Unlike a catch report, it’s always immutable ([rule E5](/journal-api/requirements/#e5-immutability)).
+Each measurement records what a device reported at a particular moment. Unlike a catch report, it’s immutable, except for a measurement of type `SCALE` ([rule E5](/journal-api/requirements/#e5-immutability)).
 
 See [Measurements](/explanation/journal-and-entries/#measurements) for how a reading links to a device. To try it yourself, follow [Record a measurement](/tutorials/record-a-measurement/) or go straight to the guides [Create the equipment inventory](/how-to/create-the-equipment-inventory/) and [Log a GPS position](/how-to/log-a-gps-position/).
 

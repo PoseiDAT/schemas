@@ -28,6 +28,7 @@ const requiredRules = [
   '### E5. Immutability',
   '### E6. Singleton entry types',
   '### E7. Archiving',
+  '### E8. Tow references',
   '### V1. Schema validation',
   '### V2. Structured validation errors',
   '### V3. Distinguishable failures',
@@ -62,7 +63,7 @@ function requirementAnchors(): Map<string, string> {
   return anchors;
 }
 
-test('rules: the requirements page has one heading for each of J1 to J3, E1 to E7, V1 to V4, with the fixed titles', () => {
+test('rules: the requirements page has one heading for each of J1 to J3, E1 to E8, V1 to V4, with the fixed titles', () => {
   assert.deepEqual(ruleHeadings(readJournalApiPage('requirements.md')), requiredRules);
 });
 

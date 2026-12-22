@@ -56,8 +56,10 @@ The `trip/` samples follow `Nautilus` from Urk to the fishing grounds and back. 
 | 10 | [`10-end-of-fishing.json`](/conformance/trip/10-end-of-fishing.json) | The end of fishing for this trip |
 | 11 | [`11-arrival.json`](/conformance/trip/11-arrival.json) | Return to Urk for landing, with the weight of each species on board |
 | 12 | [`12-route.json`](/conformance/trip/12-route.json) | A route planned in the electronic chart system, independent of the trip sequence |
+| 13 | [`13-device-measurement-scale-mutable.json`](/conformance/trip/13-device-measurement-scale-mutable.json) | A second weighing, submitted with `immutable: false` and only a haul number |
+| 14 | [`14-device-measurement-scale-revision.json`](/conformance/trip/14-device-measurement-scale-revision.json) | A revision of sample 13 that links the weighing to the tow in sample 07 |
 
-To trace the readings back to their devices, compare `device_id` in samples 05, 06, and 08 with the inventory in sample 02. Each ID identifies a specific sensor or receiver. See [Measurements](/explanation/journal-and-entries/#measurements) for why this matters.
+To trace the readings back to their devices, compare `device_id` in samples 05, 06, 08, 13, and 14 with the inventory in sample 02. Each ID identifies a specific sensor or receiver. See [Measurements](/explanation/journal-and-entries/#measurements) for why this matters.
 
 ## Minimal entries
 
@@ -88,10 +90,11 @@ The API must reject every submission in `invalid/`. Use the trip journal without
 | [`duplicate-revision.json`](/conformance/invalid/duplicate-revision.json) | [E3](/journal-api/requirements/#e3-duplicate-revision) | [trip 03](/conformance/trip/03-departure.json) | The departure repeats the stored `entry_id` and `revision`. |
 | [`backdated-revision.json`](/conformance/invalid/backdated-revision.json) | [E4](/journal-api/requirements/#e4-no-back-dating) | [trip 01](/conformance/trip/01-vessel-registration.json) | The registration predates the stored revision. |
 | [`immutable-revision.json`](/conformance/invalid/immutable-revision.json) | [E5](/journal-api/requirements/#e5-immutability) | [trip 08](/conformance/trip/08-device-measurement-scale.json) | The submission tries to revise an immutable scale reading. |
-| [`mutable-device-measurement.json`](/conformance/invalid/mutable-device-measurement.json) | [E5](/journal-api/requirements/#e5-immutability) | | The device measurement sets `immutable` to `false`. |
 | [`duplicate-singleton.json`](/conformance/invalid/duplicate-singleton.json) | [E6](/journal-api/requirements/#e6-singleton-entry-types) | [trip 01](/conformance/trip/01-vessel-registration.json) | The journal already has a registration with a different `entry_id`. |
 
-Only `schema-violation.json` fails schema validation. The other five documents pass validation but violate lifecycle rules. Clients must be able to tell these failures apart ([V3](/journal-api/requirements/#v3-distinguishable-failures)).
+Only `schema-violation.json` fails schema validation. The other four documents pass validation but violate lifecycle rules. Clients must be able to tell these failures apart ([V3](/journal-api/requirements/#v3-distinguishable-failures)).
+
+There’s no sample for a measurement of another type than `SCALE` with `immutable: false`, because [E5](/journal-api/requirements/#e5-immutability) allows an API to reject it or to store it as immutable.
 
 ## Access control scenario
 

@@ -88,7 +88,7 @@ If you changed the weight but reused the original `revision`, the API rejected t
 ## What you cannot correct
 
 Once the API stores a revision with `immutable: true`, it must reject every further submission for that `entry_id` ([rule E5](/journal-api/requirements/#e5-immutability)).
-Device measurements are always immutable. To exclude an incorrect measurement from default reads, follow [Remove an entry](/how-to/remove-an-entry/).
+Device measurements are immutable, except for type `SCALE`. To exclude an incorrect measurement from default reads, follow [Remove an entry](/how-to/remove-an-entry/).
 
 The trip’s departure is immutable, too. To see how the receiver handles a correction, send the second departure revision from the Correct an entry tutorial:
 

@@ -91,7 +91,14 @@ The journal API validates individual entries. It doesn’t check that an arrival
 
 A [device measurement](/reference/entry/device-measurement/) records one observation, such as a position, a temperature, or a weight. A receiver can report thousands of positions during a single tow, so measurements often account for most of the entries in a journal.
 
-Unlike a catch report, a measurement records what the instrument reported at that moment. It’s always immutable. A journal API must reject a `device-measurement` with `immutable: false` ([rule E5](/journal-api/requirements/#e5-immutability)).
+Unlike a catch report, a measurement records what the instrument reported at that moment. That’s why it’s immutable: a journal API never stores it as an entry you can revise ([rule E5](/journal-api/requirements/#e5-immutability)).
+
+A `SCALE` measurement is the exception. You can revise it for as long as `immutable` is `false`, because details about the catch often become known after the weighing. There are two ways to say which haul the product came from, and you can combine them:
+
+- **In the measurement itself.** Set `haul_number`, `haul_date_start`, and `haul_date_end`. This works without any other entry.
+- **Through a related entry.** Set `tow_entry_id` to the `entry_id` of the [fishing activity](/reference/entry/fishing-activity/) that holds the tow. If the two disagree, the fishing activity takes precedence.
+
+If the fishing activity doesn’t exist yet at the time of weighing, submit the measurement with the haul fields. Add `tow_entry_id` in a later revision.
 
 To trace a reading back to its source, look up its `device_id` in the journal’s [equipment inventory](#equipment-inventory). The schema accepts any string here. If you can’t find the [device](/reference/core/equipment/device/), flag the reading for review. [Design principles](/explanation/design-principles/) explains why these links matter.
 

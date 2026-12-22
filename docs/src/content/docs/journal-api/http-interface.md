@@ -56,7 +56,12 @@ The on-board uploader queues entries while the vessel is offline. When the conne
 
 **Success.** Return HTTP 200 with `{ "code": 200, "message": <string>, "warning": <string[]> }`. Include the `warning` array even when it’s empty. It holds non-fatal notices.
 
-Some older services use warnings to report changes they made to incoming data. A conforming API [stores the entry as submitted or rejects it](/journal-api/requirements/#e1-submission). It can always return an empty `warning` array.
+Use a warning in these cases:
+
+- The API stored a device measurement as immutable, although the client submitted `immutable: false` ([E5](/journal-api/requirements/#e5-immutability)).
+- The API can’t find the fishing activity that `tow_entry_id` refers to ([E8](/journal-api/requirements/#e8-tow-references)).
+
+Some older services also use warnings to report other changes they made to incoming data. A conforming API [stores the entry as submitted or rejects it](/journal-api/requirements/#e1-submission).
 
 **Failure.** Use the [error response format](#conventions) with one of these status codes:
 
@@ -68,7 +73,7 @@ Some older services use warnings to report changes they made to incoming data. A
 | 404 | The journal doesn’t exist or the client can’t access it. | [A1](/journal-api/recommended-capabilities/#a1-authenticated-clients-with-per-journal-grants), [J1](/journal-api/requirements/#j1-administrative-provisioning) |
 | 409 | The journal already has an entry of the same singleton type (`vessel-registration` or `equipment-inventory`) with a different `entry_id`. | [E6](/journal-api/requirements/#e6-singleton-entry-types) |
 | 422 | Schema validation failed. `error.issues` identifies the fields and constraints involved. | [V1](/journal-api/requirements/#v1-schema-validation), [V2](/journal-api/requirements/#v2-structured-validation-errors) |
-| 423 | The entry is immutable, or the client submitted a device measurement with `immutable: false`. | [E5](/journal-api/requirements/#e5-immutability) |
+| 423 | The entry is immutable, or the API rejects a device measurement with `immutable: false`. This doesn’t apply to type `SCALE`. | [E5](/journal-api/requirements/#e5-immutability) |
 | 500 | The server encountered an unexpected error. | |
 
 ## Retry behavior for buffered clients
