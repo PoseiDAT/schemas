@@ -41,7 +41,7 @@ function filesOnDisk(): string[] {
 test('manifest: each file of trip/, minimal/ and invalid/ is in the manifest, and each manifest file exists', () => {
   const listed = readManifest().samples.map((sample) => sample.file).sort();
   assert.deepEqual(listed, filesOnDisk());
-  assert.equal(listed.length, 28);
+  assert.equal(listed.length, 29);
 });
 
 test('manifest: each sample validates as its schema column says', () => {

@@ -35,7 +35,7 @@ Until the first registration arrives, the API must use a defined placeholder tha
 The API provides a single write operation for all [implemented entry types](/explanation/journal-and-entries/#entry-schemas-in-the-package).
 The client supplies the complete entry document, including `entry_id` (a version 4 UUID) and `revision` (an RFC 3339 timestamp in UTC).
 
-The API must either store the document exactly as submitted or reject it. It must not convert values, repair invalid data, or fill in defaults. For example, if the client omits the optional `entry_datetime` field, the stored entry must omit it too.
+The API must either store the document exactly as submitted or reject it. It must not convert values, repair invalid data, or fill in defaults. For example, if the client omits the optional `entry_datetime` field, the stored entry must omit it too. The only exception is the `immutable` field of a device measurement ([E5](#e5-immutability)).
 
 ### E2. Append-only correction
 
@@ -55,7 +55,12 @@ The API must reject a submission if its `revision` is earlier than the latest st
 
 Once the API stores a revision with `immutable: true`, it must reject every subsequent submission for that `entry_id`.
 
-A [`device-measurement`](/reference/entry/device-measurement/) records what a device reported at a particular moment. It’s always immutable. The API must reject a `device-measurement` with `immutable: false`, even on the first submission.
+A [`device-measurement`](/reference/entry/device-measurement/) records what a device reported at a particular moment. It’s always immutable, except for a measurement of type `SCALE`. If a client submits any other type with `immutable: false`, the API must do one of the following:
+
+- Reject the submission, even the first one for that `entry_id`.
+- Store the entry with `immutable: true` and tell the client about the change, for example in a warning.
+
+A `SCALE` measurement can have `immutable: false`. The API must accept it, and later revisions of it too. For example, a revision can add the tow that the catch came from. Once a revision has `immutable: true`, the first rule applies.
 
 ### E6. Singleton entry types
 
@@ -71,6 +76,12 @@ By default, reads and listings exclude archived entries. Clients must be able to
 
 - Distinguish a response for an archived entry from one for an entry that never existed.
 - Explicitly include archived entries in listings and revision histories.
+
+### E8. Tow references
+
+The `tow_entry_id` of a [scale](/reference/core/measurement/scale/) measurement refers to a [`fishing-activity`](/reference/entry/fishing-activity/) entry. The schema only checks that it’s a UUID.
+
+The API should check that the entry exists in the same journal and is a `fishing-activity`. If it isn’t there yet, the API must not reject the measurement for that reason, because entries can arrive in any order. It should store the measurement and tell the client, for example in a warning.
 
 ## Validation
 

@@ -21,7 +21,7 @@ For a correction to be accepted, its timestamp must be later than the latest rev
 
 Timestamps put revisions in order, but they don’t prevent conflicting edits. Suppose two clients start with the original catch. One corrects the weight at 15:00. The other corrects the fishing area at 15:05, still using the original weight. If the API accepts both in that order, the latest revision shows 320 kg again. The history preserves both edits, but the API doesn’t merge them.
 
-Most catch entries allow corrections. Once any stored revision has `immutable: true`, however, the API must reject every further submission for that `entry_id`. A [device measurement](/explanation/journal-and-entries/#measurements) is always immutable because it records a physical observation ([rule E5](/journal-api/requirements/#e5-immutability)).
+Most catch entries allow corrections. Once any stored revision has `immutable: true`, however, the API must reject every further submission for that `entry_id`. A [device measurement](/explanation/journal-and-entries/#measurements) is immutable because it records a physical observation. Only a `SCALE` measurement can accept revisions ([rule E5](/journal-api/requirements/#e5-immutability)).
 
 Two entry types also have a limit per journal: there can be at most one `vessel-registration` and one `equipment-inventory` ([rule E6](/journal-api/requirements/#e6-singleton-entry-types)). The limit applies to entries, not revisions. A journal can hold years of inventory revisions under one `entry_id`, but the API must reject a second inventory with a different ID.
 

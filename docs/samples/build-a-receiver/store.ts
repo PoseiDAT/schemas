@@ -30,6 +30,11 @@ function time(item: StoredEntry): number {
   return Date.parse(item.revision);
 }
 
+// True for a measurement of a scale. Such a measurement can get later revisions (rule E5).
+function isScale(entry: Record<string, unknown>): boolean {
+  return (entry.value as { type?: string } | undefined)?.type === 'SCALE';
+}
+
 export class EntryStore {
   // Each accepted revision, in the order of acceptance.
   private readonly stored: StoredEntry[] = [];
@@ -73,8 +78,9 @@ export class EntryStore {
     // E5. Immutability: after an immutable revision, the entry gets no further revision.
     if (revisions.some((stored) => stored.immutable)) return { stored: false, rule: 'E5' };
 
-    // E5. A device-measurement is always immutable.
-    if (item.entry_type === 'device-measurement' && item.immutable !== true) return { stored: false, rule: 'E5' };
+    // E5. A device-measurement is immutable, except for a measurement of type SCALE.
+    // The rule also allows a receiver to store it as immutable. This store refuses it.
+    if (item.entry_type === 'device-measurement' && item.immutable !== true && !isScale(entry)) return { stored: false, rule: 'E5' };
 
     // E4. No back-dating: a revision must not be older than the newest stored revision.
     const newest = revisions[revisions.length - 1];

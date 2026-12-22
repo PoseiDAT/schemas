@@ -36,7 +36,7 @@ Use these steps to adapt the sample to your own store:
    Next, `add` checks the following rules and returns the first one that fails:
 
    - [E3](/journal-api/requirements/#e3-duplicate-revision): Reject a duplicate pair of `entry_id` and `revision`, even if the document has changed. In a database, enforce this with a unique key on the identifier and timestamp.
-   - [E5](/journal-api/requirements/#e5-immutability): Reject further submissions if any stored revision is immutable. Also reject a `device-measurement` with `immutable: false`.
+   - [E5](/journal-api/requirements/#e5-immutability): Reject further submissions if any stored revision is immutable. Also reject a `device-measurement` with `immutable: false`, unless its type is `SCALE`. The rule also allows an API to store such a measurement as immutable. The sample rejects it.
    - [E4](/journal-api/requirements/#e4-no-back-dating): Reject a revision older than the latest revision of that entry.
    - [E6](/journal-api/requirements/#e6-singleton-entry-types): Allow at most one `vessel-registration` and one `equipment-inventory` per journal. Each can have multiple revisions, but they must share the same `entry_id` for that type.
 

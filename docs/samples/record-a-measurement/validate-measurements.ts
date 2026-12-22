@@ -65,8 +65,8 @@ if (deviceIds === undefined) {
   console.log('No valid equipment inventory in the folder measurements. The file cannot check device_id.');
 }
 for (const { name, data } of measurements) {
-  // Rule E5: a measurement is always immutable. A journal API rejects one with immutable false.
-  if (data.immutable !== true) {
+  // Rule E5: a measurement is immutable, except for a measurement of type SCALE.
+  if (data.immutable !== true && data.value.type !== 'SCALE') {
     console.log(`${name}: a device measurement must have immutable set to true (rule E5)`);
   }
 

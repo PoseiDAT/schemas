@@ -474,11 +474,17 @@ test('store: E5 refuses a newer revision once a stored revision is immutable, an
   assert.deepEqual(store.add(storeEntry('b', '2021-03-08T05:00:00Z', true)), { stored: true });
   assert.deepEqual(store.add(storeEntry('b', '2021-03-08T06:00:00Z', false)), { stored: false, rule: 'E5' });
 
-  // A device-measurement is always immutable, also as the first revision of an entry.
-  const measurement = { entry_type: 'device-measurement' };
+  // A device-measurement is immutable, also as the first revision of an entry.
+  const measurement = { entry_type: 'device-measurement', value: { type: 'TEMPERATURE' } };
   assert.deepEqual(store.add(storeEntry('m', '2021-03-08T09:15:00Z', false, measurement)), { stored: false, rule: 'E5' });
   assert.deepEqual(store.revisions('m'), []);
   assert.deepEqual(store.add(storeEntry('m', '2021-03-08T09:15:00Z', true, measurement)), { stored: true });
+
+  // A scale measurement accepts revisions until one of them is immutable.
+  const scale = { entry_type: 'device-measurement', value: { type: 'SCALE' } };
+  assert.deepEqual(store.add(storeEntry('s', '2021-03-08T09:15:00Z', false, scale)), { stored: true });
+  assert.deepEqual(store.add(storeEntry('s', '2021-03-08T09:30:00Z', true, scale)), { stored: true });
+  assert.deepEqual(store.add(storeEntry('s', '2021-03-08T09:45:00Z', false, scale)), { stored: false, rule: 'E5' });
 });
 
 test('store: E6 refuses a second vessel-registration and a second equipment-inventory with another entry_id in the same journal, accepts one in another journal, and accepts a newer revision of the first', () => {
@@ -841,7 +847,7 @@ test('lesson 5: the measurements of lesson 2, a repeated upload, and a copy with
   assertStored(await receiver.send('measurements/equipment-inventory.json'));
   assertStored(await receiver.send('measurements/position.json'));
   assertRefused(await receiver.send('measurements/position.json'), 400, 'E3');
-  // A new measurement with immutable false. E5: a device-measurement is always immutable.
+  // A new measurement with immutable false. E5: a position is always immutable.
   const mutable = { entry_id: '9d3c1b7a-4e2f-4a6b-8c5d-0e1f2a3b4c5d', immutable: false };
   assertRefused(await sendChanged(receiver, 'measurements/position.json', mutable), 423, 'E5');
   // A second inventory with another entry_id. E6: one equipment-inventory for each journal.
