@@ -6,6 +6,8 @@
 #   /               the latest release, built for the path /
 #   /0.2/, /0.1/    one folder per release line, with the last release of it
 #   /next/          master
+#   /schemas/       a copy of /schema/ for the server behind poseidat.org, see
+#                   README.md
 #   versions.json   the list of versions that the version menu reads
 #   .nojekyll       tells Pages to serve the files unchanged
 #   CNAME           the custom domain, kept if it exists

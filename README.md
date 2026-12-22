@@ -93,9 +93,10 @@ gh-pages
 ├── 0.2/                          the last release of line 0.2
 ├── 0.1/                          the last release of line 0.1
 ├── next/                         master
+├── schema/                       the schema files of the latest release
+├── schemas/                      a copy of schema/, see "The server behind poseidat.org"
 ├── versions.json                 the list that the version menu reads
-├── .nojekyll                     tells Pages to serve the files unchanged
-└── CNAME                         the custom domain
+└── .nojekyll                     tells Pages to serve the files unchanged
 ```
 
 A merge into `master` writes `/next/` and `versions.json`.
@@ -105,6 +106,27 @@ If the release is in the highest line, it also writes `/`.
 Thus `/` changes only on a release.
 A release line keeps its folder. A new line adds a folder and leaves the older folders in place.
 If a publication changes no file, the workflow makes no commit.
+
+#### Set up the publication for the first time
+
+Do these steps in this order. Do steps 1 and 2 before the first merge that brings the site to `master`.
+After that merge, `docs/` on `master` holds only the source of the site.
+
+1. Create the branch `gh-pages` with the content of the live site, and push it. The workflow does not create the branch.
+2. On GitHub, open Settings, then Pages. Select "Deploy from a branch", the branch `gh-pages` and the folder `/ (root)`.
+3. Merge into `master`. The workflow writes `/next/`. The old site stays at `/`.
+4. Merge the release pull request. The workflow replaces the old site at `/` with the new site. The release also publishes the npm package.
+
+A tag without the docs project, such as `v0.1.0`, cannot be published.
+
+#### The server behind poseidat.org
+
+The domain `poseidat.org` does not point to GitHub Pages.
+It points to an nginx server that gets each page from `poseidat.github.io/schemas/`.
+Thus the Pages settings have no custom domain.
+
+- The server reads `/schema/` from the folder `schemas/`. The `$id` URLs of the schemas start with `/schema/`, so a release also copies `schema/` to `schemas/`.
+- A URL of a folder without a slash at the end redirects to `poseidat.github.io`. The styles of the site do not load there. Always write the slash in a link.
 
 #### Contract for maintainers
 

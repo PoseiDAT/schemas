@@ -161,6 +161,15 @@ test('the first publishRelease replaces the old site and keeps the reserved name
   });
 });
 
+test('publishRelease also writes the schema files of the root to schemas/', () => {
+  withDirs((fromDir, pagesDir) => {
+    release(fromDir, '0.2.0', { 'root/schema/core/b.json': 'schema b' });
+    publishRelease(fromDir, pagesDir, '0.2.0');
+    assert.equal(readFileSync(join(pagesDir, 'schema/core/b.json'), 'utf8'), 'schema b');
+    assert.equal(readFileSync(join(pagesDir, 'schemas/core/b.json'), 'utf8'), 'schema b');
+  });
+});
+
 test('a patch on the same line replaces the line and the root', () => {
   withDirs((fromDir, pagesDir) => {
     release(fromDir, '0.1.1');

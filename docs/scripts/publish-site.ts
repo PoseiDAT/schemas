@@ -144,6 +144,10 @@ export function publishRelease(fromDir: string, pagesDir: string, version: strin
     for (const name of rootEntries) {
       if (name !== '.nojekyll') cpSync(join(fromDir, 'root', name), join(pagesDir, name), { recursive: true });
     }
+    // The server behind poseidat.org reads /schema/ from the folder schemas/ of this branch.
+    // Without this copy, the $id URLs of the schemas give a 404.
+    const schemaDir = join(fromDir, 'root', 'schema');
+    if (existsSync(schemaDir)) cpSync(schemaDir, join(pagesDir, 'schemas'), { recursive: true });
   }
   writeMeta(pagesDir, versions);
   return { root };
