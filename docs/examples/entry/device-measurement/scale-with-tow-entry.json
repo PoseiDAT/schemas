@@ -1,0 +1,19 @@
+{
+  "journal_id": "6f1c2a52-8d3b-4a0e-9c1f-5b7e2d4a9c10",
+  "entry_id": "9d8e3a0c-5f9c-4b4d-82b0-0e6f3b9c5d09",
+  "entry_type": "device-measurement",
+  "entry_datetime": "2021-03-08T10:50:00Z",
+  "revision": "2021-03-08T10:50:00Z",
+  "immutable": true,
+  "device_id": "c4f1a3d8-2b9f-4d3b-8c6e-8f3a1b4d7c34",
+  "value": {
+    "type": "SCALE",
+    "scale": {
+      "tow_entry_id": "2c1d6f3b-8e25-4a7c-8b4f-3d9e6a2b8c02",
+      "weight": 38.6,
+      "category": "FISH",
+      "product": "PLE",
+      "product_description": "Sorted by hand, no damage"
+    }
+  }
+}
